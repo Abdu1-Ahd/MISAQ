@@ -11,7 +11,7 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'prompt',
-      includeAssets: ['favicon.svg'],
+      includeAssets: ['favicon.png'],
       manifest: {
         id: '/',
         name: 'MISAQ e Amanat',
@@ -29,7 +29,7 @@ export default defineConfig({
           { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
           { src: '/icons/maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
-          { src: '/favicon.svg', sizes: 'any', type: 'image/svg+xml' },
+          
         ],
         shortcuts: [
           { name: 'Dashboard', url: '/dashboard' },
@@ -40,7 +40,7 @@ export default defineConfig({
         navigateFallback: '/',
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         // The Urdu font lazy-loads only when needed — never precache it (plan D5/R3).
-        globIgnores: ['**/*nastaliq*'],
+        globIgnores: ['**/*nastaliq*', '**/icon.png', '**/icon.jpg', '**/workmark.*'],
       },
     }),
   ],

@@ -3,11 +3,11 @@ import { mkdirSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-// Renders public/icons/*.png from public/favicon.svg (plan WP-8): Android
+// Renders public/icons/*.png from src/assets/app-icon.png (plan WP-8): Android
 // installability needs 192/512 PNGs; the maskable variant pads the glyph into
 // the safe zone. Run: npm run icons
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
-const source = resolve(root, 'public/favicon.svg')
+const source = resolve(root, 'src/assets/app-icon.png')
 const outDir = resolve(root, 'public/icons')
 mkdirSync(outDir, { recursive: true })
 
@@ -21,7 +21,7 @@ const sizes = [
 
 for (const { name, size, pad } of sizes) {
   const content = size - pad * 2
-  await sharp(source, { density: 300 })
+  await sharp(source)
     .resize(content, content)
     .extend({ top: pad, bottom: pad, left: pad, right: pad, background: { r: 17, g: 75, b: 71, alpha: 1 } })
     .png()
