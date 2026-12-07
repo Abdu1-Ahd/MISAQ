@@ -73,6 +73,11 @@
     font-synthesis: none;
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
+    /* Single app column: phone width, a little wider on tablets (640–1023px). Desktop (≥1024) uses panes instead. */
+    --app-col: 480px;
+    @media (width >= 40rem) {
+      --app-col: 640px;
+    }
   }
 
   * {

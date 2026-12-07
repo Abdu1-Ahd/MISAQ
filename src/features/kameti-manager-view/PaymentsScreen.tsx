@@ -109,7 +109,7 @@ export default function PaymentsScreen() {
               <ProgressBar value={paid} max={total} />
             </div>
           )}
-          <div className="grid grid-cols-3 gap-x-2 gap-y-3">
+          <div className="grid grid-cols-3 gap-x-2 gap-y-3 sm:grid-cols-4">
             {kameti.memberOrder.map((member, index) => {
               const status = statusOf(member)
               const name = data.nameOf(member)

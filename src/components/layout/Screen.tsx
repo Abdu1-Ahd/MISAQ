@@ -1,6 +1,6 @@
 import { createContext, useContext, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { ArrowLeft, Archive, Home, User, Volume2 } from 'lucide-react'
+import { ArrowLeft, Archive, Home, User, Volume2, X } from 'lucide-react'
 import wordmark from '../../assets/wordmark.png'
 import { cn } from '../../utils/cn'
 
@@ -33,10 +33,17 @@ export const usePane = () => useContext(PaneContext)
 export function Screen({ title, back, onBack, backIcon, actions, header, footer, tabs, className, children }: ScreenProps) {
   const pane = usePane()
   const showBack = !pane
+  // In the desktop pane, "back" to Home or the Kameti hub means closing the pane; deeper steps keep a back arrow.
+  const paneExit = pane && back ? (/\/(dashboard|manager|contributor)$/.test(back) ? 'close' : 'back') : undefined
   return (
-    <div className={cn('flex w-full flex-col', pane ? 'rounded-2xl border border-border-subtle bg-card' : 'mx-auto min-h-dvh max-w-[480px]')}>
+    <div className={cn('flex w-full flex-col', pane ? 'rounded-2xl border border-border-subtle bg-card' : 'mx-auto min-h-dvh max-w-(--app-col)')}>
       {header ?? (
         <header className={cn('flex items-center gap-2', pane ? 'h-16 px-4' : 'sticky top-0 z-30 h-14 bg-canvas px-2')}>
+          {paneExit === 'back' && (
+            <Link to={back!} aria-label="Back" className="touch-target inline-flex items-center justify-center rounded-full text-ink hover:bg-mint-subtle">
+              <ArrowLeft className="size-6" />
+            </Link>
+          )}
           {showBack && back && (
             <Link to={back} aria-label="Back" className="touch-target inline-flex items-center justify-center rounded-full text-ink hover:bg-mint-subtle">
               {backIcon ?? <ArrowLeft className="size-6" />}
@@ -48,7 +55,16 @@ export function Screen({ title, back, onBack, backIcon, actions, header, footer,
             </BarButton>
           )}
           <h1 className={cn('min-w-0 flex-1 truncate font-bold text-ink', pane ? 'text-2xl font-extrabold' : 'text-lg', !pane && !back && !onBack && 'pl-2')}>{title}</h1>
-          {actions && <div className="flex items-center">{actions}</div>}
+          {(actions || paneExit === 'close') && (
+            <div className="flex items-center">
+              {actions}
+              {paneExit === 'close' && (
+                <Link to="/dashboard" aria-label="Close" className="touch-target inline-flex items-center justify-center rounded-full text-ink-muted hover:bg-mint-subtle hover:text-ink">
+                  <X className="size-6" />
+                </Link>
+              )}
+            </div>
+          )}
         </header>
       )}
       {pane && tabs}

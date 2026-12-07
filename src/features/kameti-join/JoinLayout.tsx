@@ -12,7 +12,7 @@ export default function JoinLayout() {
   if (!desktop) return <Outlet />
   return (
     <div className="flex min-h-dvh flex-col">
-      <DesktopTopBar />
+      <DesktopTopBar back={id ? '/join' : '/dashboard'} />
       <PaneContext.Provider value>
         <main className="mx-auto grid w-full max-w-[1000px] grid-cols-2 items-start gap-6 px-10 pt-2 pb-10">
           <JoinCodeScreen />

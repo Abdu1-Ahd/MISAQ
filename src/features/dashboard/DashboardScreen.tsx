@@ -57,12 +57,12 @@ export default function DashboardScreen() {
         <HomeList home={home} />
       )}
       {!home.empty && home.details && (
-        <JoinLink className="fixed right-[max(1rem,calc(50%-224px))] bottom-[calc(env(safe-area-inset-bottom)+5.25rem)] z-30" />
+        <JoinLink className="fixed right-[max(1rem,calc(50%-var(--app-col)/2+1rem))] bottom-[calc(env(safe-area-inset-bottom)+5.25rem)] z-30" />
       )}
       {!home.empty && (
         <Link
           to="/kameti/create"
-          className="fixed right-[max(1rem,calc(50%-224px))] bottom-[calc(env(safe-area-inset-bottom)+1.25rem)] z-30 inline-flex h-13 items-center gap-2 rounded-full bg-primary px-5 text-base font-semibold text-on-primary shadow-overlay active:scale-95"
+          className="fixed right-[max(1rem,calc(50%-var(--app-col)/2+1rem))] bottom-[calc(env(safe-area-inset-bottom)+1.25rem)] z-30 inline-flex h-13 items-center gap-2 rounded-full bg-primary px-5 text-base font-semibold text-on-primary shadow-overlay active:scale-95"
         >
           <Plus className="size-5" /> Add Kameti
         </Link>

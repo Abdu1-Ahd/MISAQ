@@ -11,16 +11,16 @@ describe('BottomNav', () => {
   it('renders navigation with 48px targets inside a router', () => {
     render(<MemoryRouter><BottomNav /></MemoryRouter>)
     expect(screen.getByRole('navigation', { name: 'Primary navigation' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /dashboard/i })).toHaveClass('touch-target')
+    expect(screen.getByRole('link', { name: /home/i })).toHaveClass('touch-target')
     expect(screen.getByRole('link', { name: /archive/i })).toHaveAttribute('href', '/archive')
   })
 })
 
 describe('AppHeader', () => {
-  it('shows the brand and language toggle', () => {
+  it('shows the brand and connectivity pill', () => {
     render(<AppHeader />)
-    expect(screen.getByText('MISAQ e Amanat')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Change language' })).toBeInTheDocument()
+    expect(screen.getByText('MISAQ')).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent(/online|offline/i)
   })
 })
 

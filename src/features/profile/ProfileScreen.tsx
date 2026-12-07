@@ -99,11 +99,11 @@ export function ProfilePanel({ onSaved }: { onSaved: () => void }) {
   const form = useProfileForm(onSaved)
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between">
-        <h2 className="text-xl font-bold text-ink">Profile</h2>
+      <div className="flex items-center gap-3 pr-10">
         <span className="flex size-12 items-center justify-center rounded-full bg-mint-subtle text-primary">
           <User className="size-6" />
         </span>
+        <h2 className="text-xl font-bold text-ink">Profile</h2>
       </div>
       <form id="profile-panel-form" onSubmit={form.save} noValidate className="flex flex-col gap-4">
         {form.fields}

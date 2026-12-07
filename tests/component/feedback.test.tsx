@@ -35,7 +35,7 @@ describe('OfflineBanner / OfflinePill', () => {
   })
   it('pill reflects connectivity', () => {
     const { rerender } = render(<OfflinePill online />)
-    expect(screen.getByRole('status')).toHaveTextContent(/ready to sync|synced/i)
+    expect(screen.getByRole('status')).toHaveTextContent(/online/i)
     rerender(<OfflinePill online={false} />)
     expect(screen.getByRole('status')).toHaveTextContent(/offline/i)
   })
@@ -44,7 +44,7 @@ describe('OfflineBanner / OfflinePill', () => {
 describe('SyncStateBadge / InlineError / EmptyState', () => {
   it('maps sync statuses to badge copy', () => {
     render(<SyncStateBadge status="failed" />)
-    expect(screen.getByText('Sync failed')).toBeInTheDocument()
+    expect(screen.getByText('Failed')).toBeInTheDocument()
   })
   it('inline error is an alert', () => {
     render(<InlineError message="No connection" />)

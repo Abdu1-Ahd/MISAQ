@@ -97,7 +97,7 @@ export default function MembersScreen() {
         <ProgressBar value={joined} max={kameti.memberCap} />
         <p className="text-base text-ink-muted">{full ? 'All spots filled' : `${open} spot${open === 1 ? '' : 's'} open`}</p>
       </div>
-      <div className="grid grid-cols-3 gap-x-2 gap-y-3">
+      <div className="grid grid-cols-3 gap-x-2 gap-y-3 sm:grid-cols-4">
         {kameti.memberOrder.map((member, index) => {
           const name = data.nameOf(member)
           const canRemove = data.isManager && member !== kameti.managerId

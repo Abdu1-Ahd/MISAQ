@@ -118,7 +118,7 @@ export default function CreateKametiScreen() {
     const valid = !nameError && !amountError(amount)
     return (
       <div className="flex min-h-dvh flex-col">
-        <DesktopTopBar />
+        <DesktopTopBar back="/dashboard" />
         <form
           noValidate
           onSubmit={(event) => {

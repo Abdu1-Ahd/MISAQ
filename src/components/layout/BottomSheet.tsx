@@ -57,7 +57,7 @@ export function BottomSheet({ open, onClose, title, children }: BottomSheetProps
         tabIndex={-1}
         onKeyDown={onSheetKeyDown}
         onClick={(event) => event.stopPropagation()}
-        className="max-h-[85vh] w-full max-w-[480px] overflow-y-auto rounded-t-xl bg-card p-4 shadow-overlay focus:outline-none"
+        className="max-h-[85vh] w-full max-w-(--app-col) overflow-y-auto rounded-t-xl bg-card p-4 shadow-overlay focus:outline-none"
         style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 1rem)' }}
       >
         <div className="mb-3 flex items-center justify-between gap-2">
