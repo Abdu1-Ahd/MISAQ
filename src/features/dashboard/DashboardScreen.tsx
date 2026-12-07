@@ -50,14 +50,14 @@ export default function DashboardScreen() {
   const home = useDashboard()
 
   return (
-    <Screen header={<HomeHeader showTabs={home.hasFinished} />} className="pb-28">
+    <Screen header={<HomeHeader showTabs={home.hasFinished} />} className="pb-36">
       {home.empty ? (
         <EmptyHome className="flex-1 justify-center" />
       ) : (
-        <>
-          {home.details && <JoinLink />}
-          <HomeList home={home} />
-        </>
+        <HomeList home={home} />
+      )}
+      {!home.empty && home.details && (
+        <JoinLink className="fixed right-[max(1rem,calc(50%-224px))] bottom-[calc(env(safe-area-inset-bottom)+5.25rem)] z-30" />
       )}
       {!home.empty && (
         <Link
