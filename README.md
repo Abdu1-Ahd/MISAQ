@@ -63,10 +63,9 @@ feature branch → PR (CI must pass) → staging branch → auto-deploy → main
 ### One-time setup (operator)
 
 1. Firebase projects: production is `misaq-amanat`; create `misaq-staging` only if you use the staging branch.
-2. In each, create a CI service account with least-privilege roles (Hosting Admin + Firestore deploy) and download the JSON key.
-3. Add GitHub secrets `FIREBASE_SERVICE_ACCOUNT_STAGING` / `FIREBASE_SERVICE_ACCOUNT_PROD` (the JSON key contents).
-4. Add GitHub **variables** `STAGING_*` / `PROD_*` for the six `VITE_FIREBASE_*` values.
-5. GitHub → Environments → create `production` with required reviewers (this is the approval gate).
+2. Production needs no key or GitHub settings: the workflow signs in as `github-deploy@misaq-amanat` through Workload Identity Federation (allowed for this repo's `main` branch only) and reads the web config at build time.
+3. Staging only: add the secret `FIREBASE_SERVICE_ACCOUNT_STAGING` and the `STAGING_*` variables for the six `VITE_FIREBASE_*` values.
+4. Optional approval gate: GitHub → Environments → `production` → required reviewers.
 
 ## Architecture in one paragraph
 

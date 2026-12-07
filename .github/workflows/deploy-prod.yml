@@ -8,6 +8,11 @@ concurrency:
   group: deploy-production
   cancel-in-progress: false
 
+# id-token lets Google verify the run (Workload Identity Federation): no stored key.
+permissions:
+  contents: read
+  id-token: write
+
 jobs:
   deploy:
     name: Build & deploy to misaq-amanat
@@ -21,25 +26,25 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/428196531771/locations/global/workloadIdentityPools/github/providers/misaq-repo
+          service_account: github-deploy@misaq-amanat.iam.gserviceaccount.com
+      - name: Read the Firebase web config
+        run: |
+          npx firebase-tools apps:sdkconfig WEB 1:428196531771:web:2ed9e4368f62387faed61e --project misaq-amanat --json > "$RUNNER_TEMP/sdk.json"
+          node -e '
+            const c = require(process.env.RUNNER_TEMP + "/sdk.json").result.sdkConfig
+            const vars = { API_KEY: c.apiKey, AUTH_DOMAIN: c.authDomain, PROJECT_ID: c.projectId, STORAGE_BUCKET: c.storageBucket, MESSAGING_SENDER_ID: c.messagingSenderId, APP_ID: c.appId }
+            for (const [k, v] of Object.entries(vars)) {
+              if (!v) throw new Error("missing " + k)
+              console.log("VITE_FIREBASE_" + k + "=" + v)
+            }
+          ' >> "$GITHUB_ENV"
       - name: Build (production)
         run: npm run build
         env:
           VITE_ENV: production
           VITE_MOCK_MODE: 'false'
-          VITE_FIREBASE_API_KEY: ${{ vars.PROD_FIREBASE_API_KEY }}
-          VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.PROD_FIREBASE_AUTH_DOMAIN }}
-          VITE_FIREBASE_PROJECT_ID: ${{ vars.PROD_FIREBASE_PROJECT_ID }}
-          VITE_FIREBASE_STORAGE_BUCKET: ${{ vars.PROD_FIREBASE_STORAGE_BUCKET }}
-          VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ vars.PROD_FIREBASE_MESSAGING_SENDER_ID }}
-          VITE_FIREBASE_APP_ID: ${{ vars.PROD_FIREBASE_APP_ID }}
-      - name: Write service account key
-        # Passed through env so the shell does not strip the JSON's quotes.
-        env:
-          SA_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_PROD }}
-        run: |
-          if [ -z "$SA_KEY" ]; then echo "::error::Secret FIREBASE_SERVICE_ACCOUNT_PROD is not set (see README, One-time setup)"; exit 1; fi
-          printf '%s' "$SA_KEY" > "${{ runner.temp }}/sa.json"
       - name: Deploy Hosting + Rules + Indexes
         run: npx firebase-tools deploy --only hosting,firestore:rules,firestore:indexes --project misaq-amanat
-        env:
-          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/sa.json
