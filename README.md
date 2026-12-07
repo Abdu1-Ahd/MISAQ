@@ -57,12 +57,12 @@ feature branch → PR (CI must pass) → staging branch → auto-deploy → main
 
 - **CI** (`.github/workflows/ci.yml`): lint, typecheck, depcheck, unit + component tests, Rules tests (emulator), Playwright smoke, build + bundle budget, dependency review on PRs.
 - **Staging** (`deploy-staging.yml`): every push to `staging` builds with staging config and deploys Hosting + Rules + Indexes to `misaq-staging`.
-- **Production** (`deploy-prod.yml`): every push to `main` requires the `production` environment approval, then deploys to `misaq-prod`.
+- **Production** (`deploy-prod.yml`): every push to `main` deploys to `misaq-amanat` (https://misaq-amanat.web.app). It waits for approval only if the `production` environment has required reviewers.
 - Firestore Rules and indexes are deployed from this repo only — never edit them in the Firebase console.
 
 ### One-time setup (operator)
 
-1. Create three Firebase projects: `misaq-dev`, `misaq-staging`, `misaq-prod`.
+1. Firebase projects: production is `misaq-amanat`; create `misaq-staging` only if you use the staging branch.
 2. In each, create a CI service account with least-privilege roles (Hosting Admin + Firestore deploy) and download the JSON key.
 3. Add GitHub secrets `FIREBASE_SERVICE_ACCOUNT_STAGING` / `FIREBASE_SERVICE_ACCOUNT_PROD` (the JSON key contents).
 4. Add GitHub **variables** `STAGING_*` / `PROD_*` for the six `VITE_FIREBASE_*` values.

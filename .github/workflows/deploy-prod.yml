@@ -10,7 +10,7 @@ concurrency:
 
 jobs:
   deploy:
-    name: Build & deploy to misaq-prod (approval-gated)
+    name: Build & deploy to misaq-amanat
     runs-on: ubuntu-latest
     environment:
       name: production
@@ -33,8 +33,13 @@ jobs:
           VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ vars.PROD_FIREBASE_MESSAGING_SENDER_ID }}
           VITE_FIREBASE_APP_ID: ${{ vars.PROD_FIREBASE_APP_ID }}
       - name: Write service account key
-        run: echo "${{ secrets.FIREBASE_SERVICE_ACCOUNT_PROD }}" > "${{ runner.temp }}/sa.json"
+        # Passed through env so the shell does not strip the JSON's quotes.
+        env:
+          SA_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_PROD }}
+        run: |
+          if [ -z "$SA_KEY" ]; then echo "::error::Secret FIREBASE_SERVICE_ACCOUNT_PROD is not set (see README, One-time setup)"; exit 1; fi
+          printf '%s' "$SA_KEY" > "${{ runner.temp }}/sa.json"
       - name: Deploy Hosting + Rules + Indexes
-        run: npx firebase-tools deploy --only hosting,firestore:rules,firestore:indexes --project misaq-prod --force
+        run: npx firebase-tools deploy --only hosting,firestore:rules,firestore:indexes --project misaq-amanat
         env:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/sa.json
