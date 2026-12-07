@@ -1,6 +1,6 @@
 import { useParams } from 'react-router-dom'
 import { ProgressBar, Screen, usePane } from '../../components'
-import { DeleteKametiButton, ManagerTabs } from './managerPane'
+import { ManagerTabs } from './managerPane'
 import { countPayments } from '../../core/engine/kametiEngine'
 import { gate } from '../kameti-shared/gate'
 import { formatMonthShort, useKameti } from '../kameti-shared/useKameti'
@@ -22,7 +22,6 @@ export default function HistoryScreen() {
       title={pane ? kameti.name : 'History'}
       back={`/kameti/${kameti.id}/manager`}
       tabs={<ManagerTabs kameti={kameti} />}
-      actions={pane && <DeleteKametiButton kameti={kameti} />}
     >
       {started.length === 0 && <p className="py-10 text-center text-base text-ink-muted">No turns yet.</p>}
       <ul className="flex flex-col gap-3">

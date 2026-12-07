@@ -38,6 +38,10 @@ service cloud.firestore {
       allow update: if isManager()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'amount', 'frequencyValue', 'frequencyUnit', 'memberCap', 'memberIds', 'memberOrder', 'memberNames', 'deleted', 'status', 'startedAt', 'firstTurnDate', 'updatedAt', 'version', 'schemaVersion'])
         && request.resource.data.managerId == resource.data.managerId
+        // Delete only while processing, and a started Kameti never goes back to it (PRD F-40).
+        && (resource.data.status == 'processing'
+          || (request.resource.data.status != 'processing'
+            && request.resource.data.get('deleted', false) == resource.data.get('deleted', false)))
         && request.resource.data.memberCap >= 2 && request.resource.data.memberCap <= 100
         && request.resource.data.memberIds.size() <= request.resource.data.memberCap
         && request.resource.data.version == resource.data.version + 1

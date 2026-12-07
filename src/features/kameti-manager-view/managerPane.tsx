@@ -72,10 +72,11 @@ export function TurnSummary({ data }: { data: KametiData }) {
   )
 }
 
-/** "Delete Kameti?" confirm; on success goes Home. */
-export function DeleteKametiDialog({ kameti, open, onClose }: { kameti: Kameti; open: boolean; onClose: () => void }) {
+/** Lobby-only (PRD F-40: delete only while processing): trash button + confirm; on success goes Home. */
+export function DeleteKametiButton({ kameti }: { kameti: Kameti }) {
   const navigate = useNavigate()
   const showToast = useToast()
+  const [open, setOpen] = useState(false)
   const [deleting, setDeleting] = useState(false)
 
   async function deleteKameti() {
@@ -86,34 +87,26 @@ export function DeleteKametiDialog({ kameti, open, onClose }: { kameti: Kameti; 
       navigate('/dashboard', { replace: true })
     } catch {
       setDeleting(false)
-      onClose()
+      setOpen(false)
       showToast({ message: 'Not saved. Try again.', tone: 'error' })
     }
   }
 
   return (
-    <ConfirmDialog
-      open={open}
-      title="Delete Kameti?"
-      message="This cannot be undone."
-      confirmLabel="Delete"
-      danger
-      loading={deleting}
-      onConfirm={() => void deleteKameti()}
-      onCancel={onClose}
-    />
-  )
-}
-
-/** Desktop pane header action: the tabs cover every other hub-menu item, so only Delete is left. */
-export function DeleteKametiButton({ kameti }: { kameti: Kameti }) {
-  const [open, setOpen] = useState(false)
-  return (
     <>
       <BarButton label="Delete Kameti" onClick={() => setOpen(true)}>
         <Trash2 />
       </BarButton>
-      <DeleteKametiDialog kameti={kameti} open={open} onClose={() => setOpen(false)} />
+      <ConfirmDialog
+        open={open}
+        title="Delete Kameti?"
+        message="This cannot be undone."
+        confirmLabel="Delete"
+        danger
+        loading={deleting}
+        onConfirm={() => void deleteKameti()}
+        onCancel={() => setOpen(false)}
+      />
     </>
   )
 }

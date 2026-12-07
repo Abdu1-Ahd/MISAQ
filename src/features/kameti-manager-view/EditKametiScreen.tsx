@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { X } from 'lucide-react'
 import { Button, ChoiceGroup, InlineError, Input, Screen, Stepper, SwitchRow, usePane, useToast } from '../../components'
-import { DeleteKametiButton, ManagerTabs } from './managerPane'
+import { ManagerTabs } from './managerPane'
 import { kametiRepository } from '../../core/repository/kametiRepository'
 import { MAX_MEMBER_CAP, MIN_MEMBER_CAP } from '../../core/config/constants'
 import { gate } from '../kameti-shared/gate'
@@ -43,7 +43,12 @@ export default function EditKametiScreen() {
   const locked = kameti.status !== 'processing'
   const back = locked ? `/kameti/${kameti.id}/manager` : `/kameti/${kameti.id}/members`
   const nameError = form.name.trim().length < 2 ? 'Enter a name (at least 2 letters).' : undefined
-  const valid = !nameError && !amountError(form.amount)
+  const manager = kameti.managerId as UserId
+  const withManager = (list: UserId[]) => (form.isMember ? (list.includes(manager) ? list : [manager, ...list]) : list.filter((member) => member !== manager))
+  // Joining a full lobby as the Manager needs one more spot, or the Rules reject the save.
+  const roster = locked ? kameti.memberOrder.length : withManager(kameti.memberOrder).length
+  const members = locked ? form.members : Math.max(form.members, roster)
+  const valid = !nameError && !amountError(form.amount) && members <= MAX_MEMBER_CAP
   const update = (patch: Partial<typeof form>) => setForm({ ...form, ...patch })
 
   async function save(event: FormEvent) {
@@ -51,8 +56,6 @@ export default function EditKametiScreen() {
     if (!kameti || !form || !valid) return
     setSaving(true)
     setError(null)
-    const manager = kameti.managerId as UserId
-    const withManager = (list: UserId[]) => (form.isMember ? (list.includes(manager) ? list : [manager, ...list]) : list.filter((member) => member !== manager))
     const namesWithManager = () => {
       const names = { ...kameti.memberNames }
       if (form.isMember) names[manager] = data.detail?.users[manager]?.displayName ?? names[manager] ?? 'Member'
@@ -64,7 +67,7 @@ export default function EditKametiScreen() {
         ...kameti,
         name: form.name.trim(),
         amount: form.amount,
-        ...(locked ? {} : { memberCap: form.members, frequencyUnit: form.frequency, memberIds: withManager(kameti.memberIds), memberOrder: withManager(kameti.memberOrder), memberNames: namesWithManager() }),
+        ...(locked ? {} : { memberCap: members, frequencyUnit: form.frequency, memberIds: withManager(kameti.memberIds), memberOrder: withManager(kameti.memberOrder), memberNames: namesWithManager() }),
         updatedAt: new Date().toISOString(),
         version: kameti.version + 1,
       }, 'updateKameti')
@@ -81,7 +84,6 @@ export default function EditKametiScreen() {
       title={pane ? kameti.name : 'Edit'}
       back={back}
       tabs={<ManagerTabs kameti={kameti} />}
-      actions={pane && locked && <DeleteKametiButton kameti={kameti} />}
       backIcon={<X className="size-6" />}
       footer={
         <>
@@ -99,8 +101,8 @@ export default function EditKametiScreen() {
           <p className="text-sm font-semibold text-ink">Members</p>
           <Stepper
             label="Members"
-            value={form.members}
-            min={Math.max(MIN_MEMBER_CAP, kameti.memberOrder.length)}
+            value={members}
+            min={Math.max(MIN_MEMBER_CAP, roster)}
             max={MAX_MEMBER_CAP}
             disabled={locked}
             onChange={(members) => update({ members })}

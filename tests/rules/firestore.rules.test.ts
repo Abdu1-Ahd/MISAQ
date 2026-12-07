@@ -156,6 +156,15 @@ describe('kametis/{id} — manager updates and joins', () => {
     await assertFails(updateDoc(doc(dbFor(MEMBER), 'kametis', 'k1'), { deleted: true, updatedAt: serverTimestamp() }))
   })
 
+  it('allows deleting only while processing (PRD F-40)', async () => {
+    await seedKameti({ status: 'active', version: 2 })
+    const edit = (fields: Record<string, unknown>) =>
+      updateDoc(doc(dbFor(MANAGER), 'kametis', 'k1'), { ...fields, version: 3, updatedAt: serverTimestamp() })
+    await assertFails(edit({ deleted: true }))
+    await assertFails(edit({ status: 'processing' })) // no rewinding to get around it
+    await assertSucceeds(edit({ name: 'Renamed', deleted: false })) // the client always sends deleted
+  })
+
   it('rejects joins that smuggle extra field changes', async () => {
     await seedKameti()
     await assertFails(

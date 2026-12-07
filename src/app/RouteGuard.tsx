@@ -34,6 +34,6 @@ export function RouteGuard({ children }: PropsWithChildren) {
   // Keep the target (e.g. an invite link) so sign-in can return to it.
   if (status === 'signed-out') return <Navigate to="/sign-in" replace state={{ from: pathname }} />
   if (!profileReady || onboardingComplete === null) return <div className="grid min-h-screen place-items-center"><LoadingState /></div>
-  if (onboardingComplete === false && pathname !== '/onboarding') return <Navigate to="/onboarding" replace />
+  if (onboardingComplete === false && pathname !== '/onboarding') return <Navigate to="/onboarding" replace state={{ from: pathname }} />
   return children
 }

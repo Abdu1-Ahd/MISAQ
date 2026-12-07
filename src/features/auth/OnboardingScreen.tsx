@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { Button, Input, InlineError, Screen } from '../../components'
 import { userRepository } from '../../core/repository/userRepository'
 import { useAuthStore } from './authStore'
@@ -20,6 +20,8 @@ export default function OnboardingScreen() {
   const uid = useAuthStore((state) => state.uid)
   const setOnboardingComplete = useAuthStore((state) => state.setOnboardingComplete)
   const navigate = useNavigate()
+  // Where the user was heading (usually an invite link) before onboarding interrupted.
+  const from = (useLocation().state as { from?: string } | null)?.from ?? '/dashboard'
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
   const [touched, setTouched] = useState({ name: false, phone: false })
@@ -49,7 +51,7 @@ export default function OnboardingScreen() {
         updatedAt: nowIso,
       })
       setOnboardingComplete(true)
-      navigate('/dashboard', { replace: true })
+      navigate(from, { replace: true })
     } catch {
       setSaveError('Could not save your details. Please try again.')
     } finally {

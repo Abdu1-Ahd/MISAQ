@@ -5,16 +5,14 @@ import { BarButton, BottomSheet, Button, Screen, SpeakButton, usePane } from '..
 import { formatCurrency } from '../../core/currency/formatCurrency'
 import { gate } from '../kameti-shared/gate'
 import { paymentSummary, useKameti } from '../kameti-shared/useKameti'
-import { DeleteKametiDialog, TurnSummary } from './managerPane'
-import { cn } from '../../utils/cn'
+import { TurnSummary } from './managerPane'
 
-/** S-09 Manager hub (+ S-09b menu, delete dialog): this turn's collection and who receives it. Desktop opens the Payments tab instead. */
+/** S-09 Manager hub (+ S-09b menu): this turn's collection and who receives it. Desktop opens the Payments tab instead. */
 export default function ManagerKametiScreen() {
   const { id } = useParams()
   const data = useKameti(id)
   const pane = usePane()
   const [menuOpen, setMenuOpen] = useState(false)
-  const [confirmDelete, setConfirmDelete] = useState(false)
 
   const blocked = gate(data, true)
   if (blocked) return blocked
@@ -33,7 +31,6 @@ export default function ManagerKametiScreen() {
     { label: 'Payment history', to: `${base}/history` },
     { label: 'Edit details', to: `${base}/edit` },
   ]
-  const item = 'flex min-h-12 w-full items-center px-1 text-left text-base font-medium'
 
   return (
     <Screen
@@ -61,23 +58,12 @@ export default function ManagerKametiScreen() {
       <BottomSheet open={menuOpen} onClose={() => setMenuOpen(false)} title="Options">
         <nav className="flex flex-col">
           {menu.map((entry) => (
-            <Link key={entry.to} to={entry.to} className={cn(item, 'text-ink')}>
+            <Link key={entry.to} to={entry.to} className="flex min-h-12 w-full items-center px-1 text-left text-base font-medium text-ink">
               {entry.label}
             </Link>
           ))}
-          <button
-            type="button"
-            className={cn(item, 'text-danger')}
-            onClick={() => {
-              setMenuOpen(false)
-              setConfirmDelete(true)
-            }}
-          >
-            Delete Kameti
-          </button>
         </nav>
       </BottomSheet>
-      <DeleteKametiDialog kameti={kameti} open={confirmDelete} onClose={() => setConfirmDelete(false)} />
     </Screen>
   )
 }

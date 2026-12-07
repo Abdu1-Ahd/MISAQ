@@ -120,7 +120,7 @@ Common to all screens: 360 × 800 px mobile frame, Plus Jakarta Sans, icon + lab
 |---|---|
 | Purpose | Enter the basic Kameti details. |
 | Task | T1 step 1. |
-| Requirements | F-07, F-38, F-40 (delete draft) |
+| Requirements | F-07, F-38 |
 
 | Element | Type | Behaviour |
 |---|---|---|
@@ -136,10 +136,12 @@ Common to all screens: 360 × 800 px mobile frame, Plus Jakarta Sans, icon + lab
 | Profile | |
 |---|---|
 | Purpose | Watch members join and set turn order. |
-| Requirements | F-09, F-10, F-18, F-41 |
+| Requirements | F-09, F-10, F-18, F-19, F-40, F-41 |
 
 | Element | Type | Behaviour |
 |---|---|---|
+| Edit (pencil) | App bar icon | Manager only, before Start. Opens S-16. |
+| Delete (trash) | App bar icon | Manager only, before Start (F-40). Opens the Delete Kameti dialog. |
 | Join pool card | Card + progress | "7 of 10 joined", open slots badge. |
 | Invite members | Button | Opens S-07. |
 | Turn order list | Member rows | Drag handle, turn number, name, remove (X). |
@@ -205,7 +207,6 @@ Common to all screens: 360 × 800 px mobile frame, Plus Jakarta Sans, icon + lab
 | Record payments (8/10) | Primary button | Opens S-10. |
 | Invite, Schedule | Buttons | Open S-07 and S-12. |
 | Members, History, Edit details | Text buttons | Open S-17, S-15, S-16. |
-| Delete Kameti | Text button (red) | Only shown while waiting for members (F-40). Opens a confirm dialog. |
 | Note | Caption | Explains what the app does not do. |
 
 ### S-10 Payment tracking
@@ -295,7 +296,7 @@ Common to all screens: 360 × 800 px mobile frame, Plus Jakarta Sans, icon + lab
 | Profile | |
 |---|---|
 | Purpose | Change name, amount, frequency. |
-| Entry / exit | From S-09 Edit details → S-09 after Save. |
+| Entry / exit | Before Start: from the S-05 pencil, back to S-05 after Save. After Start: from S-09 Edit details, back to S-09. |
 | Requirements | F-19, F-38 |
 
 | Element | Type | Behaviour |
@@ -330,8 +331,8 @@ Common to all screens: 360 × 800 px mobile frame, Plus Jakarta Sans, icon + lab
 | S-01 | Signing in | — | Sign-in failed | Disabled button | — |
 | S-02 | Saving | — | Validation error | — | — |
 | S-03 | Skeleton | Both sections empty | — | Offline banner | — |
-| S-04 | — | — | Validation error | — | Delete-draft dialog |
-| S-05 | — | No members yet | — | — | Force-start dialog, Remove dialog |
+| S-04 | — | — | Validation error | — | — |
+| S-05 | — | No members yet | — | — | Force-start dialog, Remove dialog, Delete Kameti dialog |
 | S-06 | Starting | — | — | — | Start dialog |
 | S-07 | — | — | — | — | Link copied |
 | S-08 | Joining | — | Link expired | — | — |
@@ -407,11 +408,11 @@ Key: **S** = shown in Figma screens. **L** = logic only (no screen), done in the
 | F-37 | S-14 Renew button | S |
 | F-38 | S-04 switch | S |
 | F-39 | S-13 | S |
-| F-40 | S-04 Delete-draft dialog (delete entry point to confirm) | S |
+| F-40 | S-05 delete icon (before Start only) + Delete Kameti dialog | S |
 | F-41 | S-06 Confirm and start, S-05 | S + L |
 | F-42 | S-07 note. **Gap: "make a new link" button not drawn** | S |
 
-**Gaps closed (new Figma screens):** F-17 → S-15 Payment history; F-19 → S-16 Edit Kameti details; F-22 → S-17 Members; F-42 → "Make a new link" on S-07; F-40 → "Delete Kameti" on S-09 Waiting frame. S-09 now has Members, History and Edit details buttons. Update the Section 4 tables for S-07 and S-09 and add S-15 to S-17 when writing the final report.
+**Gaps closed (new Figma screens):** F-17 → S-15 Payment history; F-19 → S-16 Edit Kameti details; F-22 → S-17 Members; F-42 → "Make a new link" on S-07; F-40 → delete icon on S-05. S-09 now has Members, History and Edit details buttons. Update the Section 4 tables for S-07 and S-09 and add S-15 to S-17 when writing the final report.
 
 ---
 

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import { Pencil } from 'lucide-react'
 import { Badge, Button, ConfirmDialog, InlineError, NumberCircle, ProgressBar, Screen, usePane } from '../../components'
 import { DeleteKametiButton, ManagerTabs } from './managerPane'
 import { kametiRepository } from '../../core/repository/kametiRepository'
@@ -29,7 +30,6 @@ export default function MembersScreen() {
         title={title}
         back={home}
         tabs={data.isManager && <ManagerTabs kameti={kameti} />}
-        actions={pane && data.isManager && <DeleteKametiButton kameti={kameti} />}
       >
         <ul className="flex flex-col gap-2">
           {kameti.memberOrder.map((member, index) => {
@@ -68,6 +68,16 @@ export default function MembersScreen() {
     <Screen
       title={title}
       back={home}
+      actions={
+        data.isManager && (
+          <>
+            <Link to={`/kameti/${kameti.id}/edit`} aria-label="Edit details" className="touch-target inline-flex items-center justify-center rounded-full text-ink hover:bg-mint-subtle">
+              <Pencil className="size-6" />
+            </Link>
+            <DeleteKametiButton kameti={kameti} />
+          </>
+        )
+      }
       footer={
         data.isManager && (
           <>

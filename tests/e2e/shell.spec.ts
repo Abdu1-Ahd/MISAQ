@@ -37,6 +37,31 @@ test.describe('MISAQ smoke — phone', () => {
     await expect(page).toHaveURL(/\/manager$/)
   })
 
+  test('a Kameti can be edited and deleted only before it starts', async ({ page }) => {
+    await page.goto('/kameti/mock-bahria-savings/members')
+    await page.getByRole('link', { name: 'Edit details' }).click()
+    await expect(page).toHaveURL(/\/edit$/)
+    // Full lobby without the Manager: joining it must add a spot, not overflow the cap.
+    const fewer = page.getByRole('button', { name: 'Fewer members' })
+    const spots = page.getByRole('group', { name: 'Members' }).getByRole('status')
+    for (let i = 0; i < 3; i += 1) await fewer.click()
+    await page.getByText('I am a member').click()
+    await fewer.click()
+    await expect(spots).toHaveText('6')
+    await page.getByText('I am a member').click()
+    await expect(spots).toHaveText('7')
+    await page.getByRole('link', { name: 'Back' }).click()
+    await page.getByRole('button', { name: 'Delete Kameti' }).click()
+    await page.getByRole('button', { name: 'Delete', exact: true }).click()
+    await expect(page).toHaveURL(/\/dashboard$/)
+    await expect(page.getByText('Bahria Savings', { exact: true })).toHaveCount(0)
+
+    await page.goto('/kameti/mock-gulshan-family/manager')
+    await page.getByRole('button', { name: 'More options' }).click()
+    await expect(page.getByRole('link', { name: 'Edit details' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Delete Kameti' })).toHaveCount(0)
+  })
+
   test('marking a payment can be undone', async ({ page }) => {
     await page.goto('/kameti/mock-gulshan-family/payments')
     const hamza = page.getByRole('button', { name: /^Hamza, pending/ })

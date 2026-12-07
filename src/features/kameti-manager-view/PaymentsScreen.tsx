@@ -1,7 +1,7 @@
 import { Navigate, useParams, useSearchParams } from 'react-router-dom'
 import { Check, CloudOff, LayoutGrid, List } from 'lucide-react'
 import { Badge, BarButton, NumberCircle, ProgressBar, Screen, SpeakButton, usePane, useToast } from '../../components'
-import { DeleteKametiButton, ManagerTabs, TurnSummary } from './managerPane'
+import { ManagerTabs, TurnSummary } from './managerPane'
 import { periodRepository } from '../../core/repository/periodRepository'
 import { gate } from '../kameti-shared/gate'
 import { formatMonth, paymentSummary, useKameti, useShell } from '../kameti-shared/useKameti'
@@ -63,7 +63,6 @@ export default function PaymentsScreen() {
             {listView ? <LayoutGrid /> : <List />}
           </BarButton>
           <SpeakButton text={`${paid} of ${total} paid.${due.length ? ` Still due: ${due.join(', ')}.` : ''}`} />
-          {pane && <DeleteKametiButton kameti={kameti} />}
         </>
       }
       footer={<SyncLine online={shell.online} pending={shell.pendingCount} />}
