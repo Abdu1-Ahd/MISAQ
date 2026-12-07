@@ -1,32 +1,75 @@
-# React + TypeScript + Vite
+# MISAQ e Amanat
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+A clear, trusted home for every Kameti — the rotating savings committee system millions of Pakistani households run on paper registers and WhatsApp threads. MISAQ gives every member a real-time, offline-capable source of truth for whose turn it is, who has paid, and when their own turn arrives.
 
-Currently, two official plugins are available:
+Short name: **MISAQ**. A mobile-first installable PWA. English only. PKR only, `Asia/Karachi` fixed. No money moves through the app — it records paid/pending status only.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Documentation
 
-## React Compiler
+| Document | Contents |
+|---|---|
+| [`docs/PRD.md`](docs/PRD.md) | Product requirements, flows, success criteria |
+| [`docs/TRAD.md`](docs/TRAD.md) | Technical architecture (single-writer model, offline sync, data schema) |
+| [`docs/SECURITY.md`](docs/SECURITY.md) | Trust boundaries — Firestore Rules are the security layer |
+| [`docs/DESIGN.md`](docs/DESIGN.md) | Design system (tokens, components, typography) |
+| [`docs/DECISIONS.md`](docs/DECISIONS.md) | Architecture decision log |
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Quick start
 
-## Expanding the Oxlint configuration
+Requires **Node 22+** (see `.nvmrc`).
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```bash
+npm ci
+cp .env.example .env   # defaults to VITE_MOCK_MODE=true — no Firebase project needed
+npm run dev
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+With `VITE_MOCK_MODE=true` the app runs entirely offline: Google sign-in is mocked as a signed-in demo user and Dexie is seeded with three sample Kametis. To connect a real Firebase project, set `VITE_MOCK_MODE=false` and fill in the client config (it is not a secret — enforcement lives in Firestore Rules).
+
+## Scripts
+
+| Script | Purpose |
+|---|---|
+| `npm run dev` | Vite dev server |
+| `npm run build` | Typecheck + production build (PWA output in `dist/`) |
+| `npm run preview` | Serve the production build (used by E2E) |
+| `npm run lint` | Oxlint |
+| `npm run typecheck` | `tsc -b` (strict, covers `src` and `tests`) |
+| `npm run test` | Unit (node) + component (jsdom) suites via Vitest |
+| `npm run test:rules` | Firestore Rules tests under the emulator — needs **JDK 21+** |
+| `npm run e2e` | Playwright smoke tests against the production preview |
+| `npm run depcheck` | Enforce the dependency-ownership graph |
+| `npm run check-bundle` | Fail when `dist/` exceeds `perf-budgets.json` |
+| `npm run icons` | Regenerate PWA icons from `public/favicon.svg` |
+
+## Testing
+
+- **Unit** (`tests/unit`): the Kameti engine is proven against exact UTC instants anchored to `Asia/Karachi` — identical on any device timezone. Sync queue coalescing, retry classification, and repository write-through run on fake-indexeddb.
+- **Component** (`tests/component`): every shared component's render, interaction, and a11y contract.
+- **Rules** (`tests/rules`): the SECURITY.md role matrix executed against real Rules in the Firestore emulator. Requires JDK 21+ locally; runs automatically in CI.
+- **E2E** (`tests/e2e`): production-preview smoke — shell load, navigation, offline banner, installable manifest.
+
+## Branching & CI/CD
+
+```
+feature branch → PR (CI must pass) → staging branch → auto-deploy → main branch → approval → production
+```
+
+- **CI** (`.github/workflows/ci.yml`): lint, typecheck, depcheck, unit + component tests, Rules tests (emulator), Playwright smoke, build + bundle budget, dependency review on PRs.
+- **Staging** (`deploy-staging.yml`): every push to `staging` builds with staging config and deploys Hosting + Rules + Indexes to `misaq-staging`.
+- **Production** (`deploy-prod.yml`): every push to `main` requires the `production` environment approval, then deploys to `misaq-prod`.
+- Firestore Rules and indexes are deployed from this repo only — never edit them in the Firebase console.
+
+### One-time setup (operator)
+
+1. Create three Firebase projects: `misaq-dev`, `misaq-staging`, `misaq-prod`.
+2. In each, create a CI service account with least-privilege roles (Hosting Admin + Firestore deploy) and download the JSON key.
+3. Add GitHub secrets `FIREBASE_SERVICE_ACCOUNT_STAGING` / `FIREBASE_SERVICE_ACCOUNT_PROD` (the JSON key contents).
+4. Add GitHub **variables** `STAGING_*` / `PROD_*` for the six `VITE_FIREBASE_*` values.
+5. GitHub → Environments → create `production` with required reviewers (this is the approval gate).
+
+## Architecture in one paragraph
+
+React 19 + Vite + Tailwind 4, with Zustand for UI/session state only. Kameti data is read through repositories backed by **Dexie/IndexedDB**; Manager changes are saved locally first and synced to **Firestore** when online. Firestore Security Rules are the only authorization boundary. Turn logic lives in `src/core/engine`, anchored to `Asia/Karachi`. Everything runs on the Firebase free tier. See [`docs/TRAD.md`](docs/TRAD.md).
+
+**Status:** foundation only. Several parts of the design are not built yet (TRAD §9).

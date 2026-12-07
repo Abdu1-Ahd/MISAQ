@@ -1,0 +1,40 @@
+import type { ButtonHTMLAttributes, ReactNode } from 'react'
+import { cn } from '../../utils/cn'
+import { Spinner } from './Spinner'
+
+type ButtonVariant = 'primary' | 'secondary' | 'secondary-outline' | 'tonal' | 'danger' | 'ghost'
+
+export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  variant?: ButtonVariant
+  loading?: boolean
+  icon?: ReactNode
+}
+
+const variantClasses: Record<ButtonVariant, string> = {
+  primary: 'bg-primary text-on-primary hover:opacity-90 active:scale-[0.98]',
+  secondary: 'bg-secondary-container text-on-secondary-container hover:opacity-90 active:scale-[0.98]',
+  'secondary-outline': 'border-[1.5px] border-border-cool bg-card text-primary hover:bg-mint-subtle active:scale-[0.98]',
+  tonal: 'border border-mint-border bg-mint-subtle text-primary hover:bg-primary-tint active:scale-[0.98]',
+  danger: 'bg-danger text-white hover:bg-danger-dark active:scale-[0.98]',
+  ghost: 'bg-transparent text-primary hover:bg-mint-subtle active:scale-[0.98]',
+}
+
+export function Button({ variant = 'primary', loading = false, icon, disabled, className, children, type, ...rest }: ButtonProps) {
+  return (
+    <button
+      type={type ?? 'button'}
+      disabled={disabled || loading}
+      aria-busy={loading || undefined}
+      className={cn(
+        'touch-target inline-flex items-center justify-center gap-2 rounded-xl px-5 text-base font-semibold transition-all',
+        variantClasses[variant],
+        disabled && !loading && 'cursor-not-allowed bg-surface-container-highest text-ink-muted opacity-70 hover:opacity-70 active:scale-100',
+        className,
+      )}
+      {...rest}
+    >
+      {loading ? <Spinner className="size-5" /> : icon ? <span className="flex items-center justify-center [&>svg]:size-5">{icon}</span> : null}
+      {children && <span>{children}</span>}
+    </button>
+  )
+}

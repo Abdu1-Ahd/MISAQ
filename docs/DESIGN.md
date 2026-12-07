@@ -1,5 +1,5 @@
 ---
-name: Amanat Misaq
+name: MISAQ e Amanat
 colors:
   surface: '#f9f9ff'
   surface-dim: '#cfdaf2'
@@ -16,7 +16,7 @@ colors:
   outline: '#707977'
   outline-variant: '#bfc8c6'
   surface-tint: '#326762'
-  primary: '#003330'
+  primary: '#114B47'
   on-primary: '#ffffff'
   primary-container: '#114b47'
   on-primary-container: '#85bab4'
@@ -63,6 +63,9 @@ colors:
   danger-dark: '#991B1B'
   neutral-muted: '#64748B'
   neutral-subtle: '#94A3B8'
+  brand: '#114B47'
+  urgency: '#D97706'
+  success: '#16A34A'
 typography:
   display-lg:
     fontFamily: Plus Jakarta Sans
@@ -156,9 +159,11 @@ spacing:
 
 ## Brand & Style
 
+**Name:** MISAQ e Amanat (short: MISAQ). **Language:** English only; icon-heavy, with each icon paired with a short label.
+
 This design system is crafted for a communal rotating savings and credit committee (Kameti) platform rooted in Pakistan. The brand ethos centers around *Amanat* (trustworthiness, custodian responsibility) and *Misaq* (covenant, mutual pledge). Unlike transactional commercial fintech apps that evoke anxiety, scrutiny, and cold institutional distance, this design embraces an organic, community-first ethos: warmth, mutual dignity, effortless transparency, and absolute clarity.
 
-The target audience spans diverse demographics across Pakistan—from family elders managing multi-generational household pools to neighborhood organizers and young urban professionals pooling savings. Many users will interact with the Progressive Web App outdoors under direct sunlight on varied Android devices, requiring bold contrast, legible tactile touchpoints, and clear bilingual hierarchy (English, Roman Urdu, and Nastaliq Urdu).
+The target audience spans diverse demographics across Pakistan—from family elders managing multi-generational household pools to neighborhood organizers and young urban professionals pooling savings. Many users will interact with the Progressive Web App outdoors under direct sunlight on varied Android devices, requiring bold contrast, legible tactile touchpoints, and clear visual hierarchy relying heavily on universal icons and English text.
 
 The aesthetic style blends **Tactile Modernism** with **Earthy Warm Minimalism**:
 - Warm paper ivory canvases instead of sterile blue-gray enterprise backdrops.
@@ -171,6 +176,7 @@ The aesthetic style blends **Tactile Modernism** with **Earthy Warm Minimalism**
 The palette is anchored by `#114B47` (Deep Trust Evergreen), evoking the sanctuary of communal savings and personal honor. Rather than cold stark whites, the foundational background relies on `#F9FAF7` (Warm Paper Ivory), bringing a tactile parchment warmth that softens long sessions and honors offline paper registry traditions.
 
 ### Semantic State Architecture (The Kameti Lifecycle)
+These semantic colors take precedence over the generated `secondary` / `tertiary` roles above.
 - **Primary / Identity (`#114B47` & `#E8F5F2`)**: Utilized for structural navigation, brand wordmarks, active Kameti headers, and primary affirmative actions. Badges layered in `#E8F5F2` signal active turn status with clear contrast.
 - **Urgency & Rupee Value (`#D97706` & `#FEF3C7`)**: Warm Amber/Gold accents highlight upcoming payout turns, aggregate Rupee pool sums, and pending payment reminders. Gold carries auspicious communal prosperity without evoking penalty.
 - **Completed & Verified (`#16A34A` & `#DCFCE7`)**: Signifies confirmed payments and completed cycles. It provides celebratory feedback when a member's payout has landed.
@@ -179,10 +185,8 @@ The palette is anchored by `#114B47` (Deep Trust Evergreen), evoking the sanctua
 
 ## Typography
 
-The type system pairs modern, accessible geometry with open counters and balanced numerals, essential for quick financial comprehension. **Plus Jakarta Sans** is selected across all tiers for its welcoming geometric structure, sturdy legibility at small sizes on low-resolution mobile devices, and wide aperture that complements Urdu script typography.
+The type system pairs modern, accessible geometry with open counters and balanced numerals, essential for quick financial comprehension. **Plus Jakarta Sans** is selected across all tiers for its welcoming geometric structure, sturdy legibility at small sizes on low-resolution mobile devices, and wide aperture for clean English typographic hierarchy.
 
-### Urdu Script & Bilingual Compatibility
-For screens rendered in Urdu (`امانت` / `میثاق`), system Nastaliq fallbacks (`"Noto Nastaliq Urdu"`, `"Jameel Noori Nastaleeq"`, `"Urdu Typesetting"`) are paired with increased vertical line-height multiplier (+35% to 45%) to prevent diacritic glyph clipping.
 
 ### Financial Numeral Styling
 Monospaced numerals (`font-feature-settings: 'tnum' 1`) are enforced on Rupee balances, member counts, and countdown timers to prevent UI jitter during active scrolling and real-time counter updates.
@@ -218,11 +222,11 @@ The design system adopts a **Rounded (Level 2)** philosophy, reflecting warmth, 
 ### 1. Buttons & Actions
 - **Primary CTA**: Deep Pine Teal (`#114B47`) background with pure white text, bold weight (`600`), `12px` border radius, minimum height `48px`. Provides distinct tactile feedback on press (`transform: scale(0.98)`).
 - **Secondary / Actionable**: Mint tint surface (`#E8F5F2`) with `#114B47` text and subtle outline (`#C4E5DF`).
-- **Quick-Pay Toggle (Manager 60-Second Batch Mode)**: High-speed segmented toggle. One tap switches from `Pending` (`#FEF3C7` / text `#92400E`) to `Paid` (`#DCFCE7` / text `#166534`) with instant haptic and micro-animation state transitions.
+- **Quick-Pay Toggle (Manager)**: High-speed segmented toggle. One tap switches from `Pending` (`#FEF3C7` / text `#92400E`) to `Paid` (`#DCFCE7` / text `#166534`) with instant haptic and micro-animation state transitions.
 
 ### 2. Status Chips & Badges
 - **Paid / Completed Turn**: Pill badge, `#DCFCE7` background, `#166534` bold label with a subtle checkmark icon.
-- **Pending / Cycle In Progress**: Pill badge, `#FEF3C7` background, `#92400E` bold label with an amber circular dot.
+- **Pending / Cycle In Progress**: Pill badge, `#FEF3C7` background, `#92400E` bold label with an exclamation (`!`) icon.
 - **Turn Passed (Contributor)**: Low-contrast, gentle neutral chip (`#F1F5F9` background, `#64748B` text) with the explicit copy: *"Your turn has passed"*.
 
 ### 3. Member Turn Ledger Cards
@@ -230,9 +234,13 @@ The design system adopts a **Rounded (Level 2)** philosophy, reflecting warmth, 
 - **Standard Member Row**: Clean white card, `12px` padding, displaying member avatar circle (initials on mint/slate), turn number `#0X`, full name, and binary payment state badge.
 - **Reordering Mode (Processing State)**: Grab handles (`#94A3B8`) with tactile drag boundaries and clear slot indicators.
 
+- **Join Pool (Processing State)**: Joined-count against cap (`7 / 10`), live member rows, primary **Start** when full and secondary **Force Start** otherwise, with a confirmation naming how many slots will be dropped.
+- **Invite Panel**: QR code in black on white (never tinted, for scan reliability) with **Share** and **Copy link** actions.
+- **Archived Kameti Card**: Neutral completed styling with a **Renew** action for the Manager.
+
 ### 4. Input Fields & Selectors
 - **Form Controls**: Crisp white inputs with `#E2E8F0` borders, transitioning to a `2px` focus ring in `#114B47`.
 - **Currency Entry**: Built-in fixed `"Rs."` prefix in muted slate (`#64748B`) with oversized high-contrast numerals (`currency-display`).
 
-### 5. Bilingual Header Bar
-- Minimalist top bar anchoring the `امانت MISAQ` wordmark alongside an instant language toggle button (`UR | EN`) and offline status indicator pill (`Offline ready` in subtle mint green when cached).
+### 5. Header Bar
+- Minimalist top bar anchoring the short `MISAQ` wordmark alongside an offline status indicator pill (`Offline ready` in subtle mint green when cached).

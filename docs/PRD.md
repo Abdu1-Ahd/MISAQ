@@ -1,170 +1,317 @@
-# MISAQ e Amanat — Product Requirements Document (V1)
+# MISAQ e Amanat — Product Requirements Document (PRD)
 
-**Product:** MISAQ e Amanat — Kameti Management PWA
-**Version:** 1.0 (MVP)
-**Status:** Draft for build
+> **Version:** 1.0 — V1  
+> **Date:** September 2026  
+> **Status:** Draft
 
 ---
 
 ## 1. Purpose
 
-MISAQ digitizes the Kameti (rotating savings committee), a system millions of Pakistani households run manually through paper registers and WhatsApp messages. It gives every member of a Kameti a single, real-time, offline-capable source of truth for who's turn it is, who has paid, and when their own turn arrives — removing the organizer's need to repeatedly answer the same questions.
+MISAQ e Amanat (short name: **MISAQ**) is a mobile-first Progressive Web App (PWA) that digitises Pakistani rotating savings groups (**Kametis**). It gives managers a fast, reliable digital register and gives members instant, self-serve access to their own Kameti information — replacing paper records, manual calculations, and repetitive WhatsApp communication.
 
 ---
 
 ## 2. Problem Statement
 
-- Kameti organizers track members, turns, and payments manually — in notebooks or WhatsApp threads.
-- Members repeatedly ask the organizer: *"Meri bari kab hai?" / "Kis ki bari hai?" / "Maine payment ki hai?" / "Kitne logon ne payment ki?"*
-- There is no shared, always-current record both sides can check without asking.
-- Existing finance/banking apps don't fit — Kameti is a trust-based social system, not a banking product, and users don't want a banking-style interface for it.
-- No free, offline-friendly, Pakistan-specific tool exists for this today.
+### 2.1 Root Problem
+
+Pakistani Kametis are managed through paper registers, mental arithmetic, and informal WhatsApp updates. This creates two compounding problems:
+
+| Who | Pain |
+|-----|------|
+| **Manager** | Repeated individual replies to the same basic questions; manual calculations each cycle; error-prone paper records |
+| **Member** | No independent access to their own data; must ask the organiser for every question; zero visibility when the organiser is unavailable |
+
+### 2.2 Specific Pain Points
+
+- Members cannot independently answer: *"When is my turn? Have I paid? Who else has paid?"*
+- Managers spend disproportionate time on information retrieval, not management.
+- Paper registers are lost, damaged, or illegible.
+- WhatsApp threads are noisy and unstructured.
+
+### 2.3 What MISAQ Does NOT Solve (V1)
+
+MISAQ is a **record-keeping tool only**. It does not move money, integrate with banks or mobile wallets, or provide financial advice.
 
 ---
 
 ## 3. Target Users
 
-| Role | Who they are | Core need |
-|---|---|---|
-| **Manager** | The person who organizes and runs a Kameti (often runs several) | Fast setup, fast payment recording, zero ambiguity on turn order |
-| **Contributor** | A member of one or more Kametis, joined via invite | See their turn, their payment status, and the group's status — without asking anyone |
+### 3.1 Kameti Manager / Organiser
 
-One user can be a Manager on some Kametis and a Contributor on others simultaneously.
+- Creates and owns one or more Kametis.
+- Manages the member list and turn order.
+- Records payments each cycle.
+- **Primary technical profile:** Moderate smartphone literacy; likely uses WhatsApp daily.
+
+### 3.2 Kameti Contributor / Member
+
+- Participates in a Kameti run by someone else.
+- Needs read-only access to their turn, the current cycle, and payment status.
+- **Primary technical profile:** Basic to moderate smartphone literacy; may have low tolerance for complex UI.
+
+### 3.3 Multi-Kameti User
+
+- Participates in multiple Kametis (as manager, contributor, or both).
+- Needs a single dashboard without context-switching between apps or registers.
 
 ---
 
-## 4. Core Features (V1 only)
+## 4. Core Features
 
 ### 4.1 Authentication & Onboarding
-- Google Sign-In only.
-- First login → name confirmation screen → dashboard.
 
-### 4.2 Dashboard (Home)
-- Two sections: **Kametis I Manage** / **Kametis I Contribute To**.
-- Contributor list sorted by nearest upcoming turn; passed turns sink to the bottom, labeled *"Your turn has passed."*
-- Language switch: English / Urdu / Roman Urdu.
+| # | Requirement |
+|---|-------------|
+| F-01 | Google Sign-In only — no email/password |
+| F-02 | First-time users complete a name and phone number setup step |
+| F-03 | Role (Manager/Contributor) is per-Kameti, not global |
+
+### 4.2 Home Dashboard
+
+| # | Requirement |
+|---|-------------|
+| F-04 | Home screen shows two sections: **Kametis I Manage** and **Kametis I Contribute To** |
+| F-05 | Contributor Kametis are sorted by closest upcoming personal turn |
+| F-06 | Each card surfaces key data (turn date, payment status, current cycle) without requiring navigation |
 
 ### 4.3 Create Kameti (Manager)
-- Set: name, contribution amount, frequency (days/weeks/months), member cap (= number of turns), start-date-to-be-set-later.
-- On creation, Kameti enters **Processing** status and generates a QR code + invite link.
 
-### 4.4 Join Flow (Contributor)
-- Scan QR or open link → Google Sign-In → joins as Contributor, added to the Kameti's Processing pool.
-- Join is capped at the Manager's set member count and is enforced atomically (a Firestore transaction checks and reserves a slot in one operation, so two people can't take the same last slot).
+| # | Requirement |
+|---|-------------|
+| F-07 | Manager provides: name, contribution amount, interval/frequency, and number of members (member cap) |
+| F-08 | On creation the Kameti enters **Processing** status and has an invite link and QR code |
+| F-09 | During Processing the Manager sees joined members (the join pool) live and drags them to set the turn order |
+| F-10 | Manager can **Start** once the cap is filled, or **Force Start** at any time with the members joined so far; unfilled slots are dropped from the cycle |
+| F-33 | Starting requires the first turn date; the system then generates the full turn schedule |
+| F-34 | Manager reviews a schedule preview (Member → Turn Date) and can correct details before confirming Start |
 
-### 4.5 Processing Stage (Manager only)
-- Manager sees who has joined so far, live.
-- Manager can drag/reorder joined members' cards to set turn order.
-- Manager can **Start** once the cap is filled, **or Force Start** at any time with however many members have joined so far — the remaining unfilled slots are simply dropped from that cycle.
-- Starting requires the Manager to set the first turn's date.
+### 4.4 Invite & Join
 
-### 4.6 Manager Kameti View
-- Full member list, turn order, editable contribution amount/frequency (pre-start only), current period payment status.
-- One-tap **Mark Paid/Pending** per member for the current period.
-- Copy/share invite link and QR (available until Start).
+| # | Requirement |
+|---|-------------|
+| F-11 | Manager generates a unique invite link and QR code per Kameti |
+| F-12 | Link and QR are shareable via any channel (WhatsApp, SMS, in person) — no API integration required |
+| F-13 | Recipient opens the link or scans the QR → signs in with Google → reviews Kameti info → confirms join → enters the join pool as Contributor |
+| F-35 | Joining is possible only during Processing and never beyond the member cap, even when two people try for the last slot |
 
-### 4.7 Contributor Kameti View
-- Read-only.
-- Kameti name, amount, frequency, current turn holder, next turn, previous turn, own turn date + countdown (turns green with a confirmation message once passed).
-- Current period payment status: Paid / Pending.
-- **Learn More**: full turn timeline, full member list, who's paid / who hasn't, paid-vs-remaining count.
+### 4.5 Manager Kameti View
 
-### 4.8 Cycle Completion & Archive
-- Once every member has received their turn, the Kameti auto-moves to an **Archived** section on the dashboard.
-- From Archive, Manager can **Renew** with one tap — same members, amount, and frequency, prompting only for a new start date and all these fields are also editable
+| # | Requirement |
+|---|-------------|
+| F-14 | Manager sees current cycle with all members and their Paid / Pending status |
+| F-15 | Payment recording flow: Open Kameti → Current Period → Member → Mark Paid/Pending |
+| F-16 | Payment status uses both symbol and label (checkmark Paid / exclamation Pending), not colour alone |
+| F-17 | Full payment history is accessible and preserved |
+| F-18 | Manager can remove members: freely during Processing; after Start only a member who has not yet had their turn (later turns move up, past records stay). New members join only by invite during Processing |
+| F-19 | Manager can edit Kameti details (name, amount, frequency) while preserving history |
 
-### 4.9 Offline-First
-- Local database (Dexie/IndexedDB) is the read source of truth; UI never blocks on network.
-- Writes queue locally and sync to Firestore when back online.
-- App is installable, works offline as a PWA (app-shell + cached data).
+### 4.6 Contributor Kameti View (Read-Only)
 
-### 4.10 Performance and Responsiveness
-- The app must render the application shell and available local data without waiting for Firestore or any other network request.
-- Dashboard and Kameti detail views must show cached data immediately when available, with a visible stale, offline, syncing, or synced state where appropriate.
-- User actions that are safe to apply locally, including payment status changes, must provide immediate local feedback and synchronize in the background.
-- Opening a Kameti must load the current status first; historical periods and the full timeline load only when the user requests **Learn More**.
-- The dashboard must not maintain live listeners for every Kameti. Live updates are required only for the currently open Kameti or processing pool.
-- The app must remain usable on mid-range Android devices and constrained 4G connections, including while offline after the app shell and relevant data have been cached.
-- Route-specific and optional functionality must not block the initial shell: QR tools, archive history, drag/reorder tools, and non-selected language resources may load when needed.
-- Payment recording for a normal 5–15 member Kameti must remain fast enough for the Manager to complete a full period in under 60 seconds.
-- Animations must be brief, purposeful, and disabled or reduced when the device requests reduced motion.
+| # | Requirement |
+|---|-------------|
+| F-20 | Contributor sees: Kameti name, contribution amount, frequency, previous/current/next turn, **their own turn date**, countdown to their turn, and their current payment status |
+| F-21 | After the contributor's turn has passed, the countdown is replaced with a clear "Your turn has passed" state |
+| F-22 | "Learn More" expands to show: full turn timeline, all members, paid members, pending members, current period, and payment history |
+| F-23 | Contributors have zero write permissions — no UI actions that could modify Kameti data |
 
-### 4.11 Data and Resource Efficiency
-- The app must minimize Firestore reads and writes to remain within Firebase Spark limits for a Manager running multiple active Kametis.
-- The app must not download period history, full payment history, or unrelated Kameti data during dashboard startup.
-- Repeated unsynchronized changes to the same record may be coalesced so only the latest valid state is sent when connectivity returns.
-- Cached data must remain available across normal app restarts and service-worker updates; an update must not delete queued writes or local Kameti data.
-- The app must avoid duplicate application-data caches that can diverge. Dexie/IndexedDB is the application read source of truth; any Firebase SDK persistence decision must not create a competing UI data source.
+### 4.7 Kameti Logic Engine
 
-### 4.12 Accessibility and Device Efficiency
-- Primary controls must be usable with a minimum 48px touch target, keyboard access where applicable, visible focus states, and readable contrast in bright outdoor conditions.
-- English, Urdu, and Roman Urdu must not cause clipped, overlapping, or unstable layouts; Urdu typography must allow for its larger line-height needs.
-- The app must avoid unnecessary background polling, per-item timers, continuous decorative animation, and other work that wastes battery or blocks the main thread.
+| # | Requirement |
+|---|-------------|
+| F-24 | System calculates and keeps current: current turn, previous turn, next turn, each member's turn date, countdown, passed/upcoming status, cycle progress, paid/pending counts |
+| F-25 | Schedule formula: Start Date + Interval + Members + Turn Order |
+| F-26 | Logic is recalculated on the client from stored data (supports offline use) |
+
+### 4.8 Offline-First Architecture
+
+| # | Requirement |
+|---|-------------|
+| F-27 | All previously synced data is readable offline from a local database |
+| F-28 | Supported writes (payment recording, etc.) are queued locally when offline |
+| F-29 | Queued operations sync automatically when connectivity returns |
+| F-30 | Sync conflicts are resolved by timestamp/version |
+| F-31 | UI shows sync state: Offline → Saved Locally → Syncing → Synced |
+
+### 4.9 Localisation
+
+| # | Requirement |
+|---|-------------|
+| F-32 | The UI is English only and icon-heavy. Each icon is paired with a short English label |
+
+### 4.10 Cycle Completion & Archive
+
+| # | Requirement |
+|---|-------------|
+| F-36 | Once every member has received their turn, the Kameti automatically moves to an **Archived** section on the dashboard |
+| F-37 | Manager can **Renew** an archived Kameti with one tap: members, amount and frequency are pre-filled and editable; a new start date is required |
+
+### 4.11 Account, Membership & Lifecycle
+
+| # | Requirement |
+|---|-------------|
+| F-38 | At creation the Manager chooses whether they are also a member. If yes, they count toward the member cap, hold a turn and have payments recorded. This can be changed until Start |
+| F-39 | A profile screen lets the user edit name and phone, and sign out |
+| F-40 | A Manager can delete a Kameti only during Processing |
+| F-41 | Turn order is locked at Start |
+| F-42 | An invite link and QR stay valid for 7 days, until revoked, or until Start, whichever comes first. The Manager can generate a new one |
 
 ---
 
 ## 5. App Flow
 
-**Manager path:**
-Sign in → name onboarding → dashboard → Create Kameti → set name/amount/frequency/cap → share QR/link → watch Processing pool fill (or Force Start early) → arrange turn order → Start + set first turn date → mark payments each period → cycle completes → Kameti archives → optionally Renew.
+### 5.1 First-Time User
 
-**Contributor path:**
-Receive QR/link → Sign in → name onboarding → auto-joins Kameti (Processing) → waits for Manager to Start → sees dashboard card with countdown to their turn → checks Paid/Pending each period → views full status via Learn More → turn passes → card shows "passed" message.
+```
+Open App → Welcome Screen → Google Sign-In → Name & Phone Setup → Home Dashboard
+```
+
+### 5.2 Manager: Create a Kameti
+
+```
+Home → Create Kameti → Enter Details → Processing → Share Link/QR → Members Join
+     → Set Turn Order → Start / Force Start → Set First Turn Date
+     → Preview Schedule → Confirm → Active
+```
+
+### 5.3 Manager: Invite a Member
+
+```
+Kameti (Processing) → Invite → Share Link/QR
+     → Recipient opens link or scans QR → Google Sign-In → Confirm Join → Join Pool
+```
+
+### 5.4 Manager: Record a Payment
+
+```
+Home → Select Kameti → Current Period → Select Member → Toggle Paid/Pending → Saved (+ Sync)
+```
+
+### 5.5 Contributor: Check My Turn
+
+```
+Home → Select Kameti → View "Your Turn" card → See date + countdown
+```
+
+### 5.6 Contributor: View Full Status
+
+```
+Home → Select Kameti → Overview → Learn More → Full timeline + paid/pending list
+```
+
+### 5.7 Offline Usage
+
+```
+Internet lost → App reads local cache → Changes saved locally & queued
+             → Internet restored → Auto-sync → Status: Synced
+```
 
 ---
 
 ## 6. Success Criteria
 
-- A Contributor can answer *"when is my turn"* and *"has everyone paid this period"* without messaging the Manager — measured by drop in Manager-reported "status questions."
-- Manager can record a full period's payments (5–15 members) in under 60 seconds.
-- App is fully usable with no network connection for reading Kameti status.
-- Zero duplicate-join incidents on the last available slot under concurrent access.
-- App stays within Firebase Spark (free tier) limits for a Manager running multiple active Kametis.
-- Cached dashboard content is usable without a network connection and appears without an indefinite loading state.
-- A payment toggle gives visible local feedback immediately and does not wait for a network response.
-- A normal Kameti detail view loads current status without loading its complete historical timeline.
-- On a representative mid-range mobile device and constrained 4G connection, the initial screen is visually usable within 2 seconds and the main content is substantially loaded within 3 seconds after a cold visit; exact measured budgets are tracked in the implementation plan.
-- Core interaction latency remains below 200ms for local navigation, payment toggles, language switching, and opening cached Kameti data under normal conditions.
-- Cumulative Layout Shift remains below 0.1 on core screens, including English and Urdu layouts.
-- A production build provides an installable PWA shell that can reopen offline without losing local data or pending writes.
+### 6.1 Usability Benchmarks
+
+> Measured via usability testing with real target users.
+
+| Task | Target |
+|------|--------|
+| Contributor finds their personal turn date | 90% within 10 seconds |
+| Manager records a payment | 90% within 5 seconds |
+| Manager creates a Kameti and shares its invite | 85% within 3 minutes |
+| User answers core Kameti questions without help | 90% success rate |
+| Error rate on critical tasks | < 5% |
+| System Usability Scale (SUS) score | >= 80 |
+
+### 6.2 Functional Acceptance Criteria
+
+- A Manager can create a Kameti, generate an invite link, and record payments end-to-end without errors.
+- A Contributor can view their turn date, countdown, and payment status within 2 taps of opening the app.
+- The app is fully usable (read operations) while offline.
+- Payments recorded offline sync correctly when connectivity returns.
+- Contributors cannot trigger any write action (enforced at both UI and database rule level).
+
+### 6.3 Core Success Statement
+
+> MISAQ is successful if a Kameti manager can manage their Kameti with measurably less effort, and if a member can answer *"When is my turn?"* and *"Have I paid?"* without asking the organiser.
 
 ---
 
 ## 7. Business Requirements
 
-- **Cost:** Must run entirely on free-tier infrastructure (Firebase Spark) — no mandatory paid services for V1.
-- **Currency/Locale:** PKR only, Pakistan-only initially. Timezone fixed to Asia/Karachi.
-- **Platform:** Mobile-only responsive PWA, installable on Android and iOS home screens. No native app in V1.
-- **Languages:** English, Urdu, Roman Urdu supported at launch.
-- **No payment processing:** App only records paid/pending status — no money moves through the app.
-- **Data integrity:** Manager is the sole writer of payment and membership records per Kameti; Contributors are strictly read-only. This single-writer model is what keeps offline sync simple and safe.
+### 7.1 Platform
+
+- PWA (React) hosted on Firebase Hosting.
+- Free for everyone: no charges to users, and runs entirely on the Firebase free (Spark) tier with no paid services.
+- Currency is PKR; timezone is fixed to Asia/Karachi.
+- Installable on Android and iOS via browser "Add to Home Screen".
+- No native app store submission in V1.
+
+### 7.2 Backend Stack
+
+| Component | Service |
+|-----------|---------|
+| Authentication | Firebase Auth (Google Sign-In) |
+| Database | Cloud Firestore |
+| Access control | Firebase Security Rules |
+| API protection | Firebase App Check |
+| Offline storage | IndexedDB / Firestore offline persistence |
+
+### 7.3 Data & Privacy
+
+- Data stored per user: name, email, phone number, Kameti membership, payment records.
+- No financial transactions are processed or stored.
+- Data access is scoped per Kameti: members only see Kametis they belong to.
+- No user data sold or shared with third parties.
+
+### 7.4 Permissions Model
+
+| Action | Manager | Contributor |
+|--------|:-------:|:-----------:|
+| Create Kameti (the creator becomes its Manager) | Yes | Yes |
+| Edit Kameti details | Yes | No |
+| Add / remove members | Yes | No |
+| Generate invite link / QR | Yes | No |
+| Set turn order, Start / Force Start | Yes | No |
+| Renew archived Kameti | Yes | No |
+| Record payments | Yes | No |
+| View Kameti overview | Yes | Yes |
+| View turn schedule | Yes | Yes |
+| View payment history | Yes | Yes |
+| View personal turn | Yes | Yes |
+
+### 7.5 Non-Functional Requirements
+
+| ID | Requirement |
+|----|-------------|
+| NFR-01 | Dashboard usable within ~2 seconds on a warm cache |
+| NFR-02 | Mobile-first; optimised for screens 360px–430px wide |
+| NFR-03 | Touch targets >= 44x44px; critical information never colour-only |
+| NFR-04 | Offline writes must not be lost on temporary connectivity loss |
+| NFR-05 | Security rules enforced server-side — client-side trust is insufficient |
+| NFR-06 | UI, business logic, local storage, and sync layer remain modular |
+
+### 7.6 Out of Scope for V1
+
+The following are explicitly excluded to maintain V1 focus:
+
+- Money transfers, mobile wallet integration (Easypaisa / JazzCash), bank APIs
+- Push notifications and payment reminders
+- PDF / Excel export
+- Boli / bidding Kameti variant
+- Random / ballot-based turn assignment
+- WhatsApp API integration
+- Native Android / iOS packaging
 
 ---
 
-## 8. Out of Scope for V1 (explicitly excluded)
+## 8. Resolved Questions
 
-- Partial payments (binary Paid/Pending only).
-- Removing a member after a Kameti has Started (a known V1 limitation — Manager handles this manually outside the app; may revisit post-V1).
-- Push notifications / payment reminders.
-- Boli/bidding-style or ballot-based Kametis.
-- PDF/Excel export, advanced reports.
-- Native Android/iOS packaging.
-- Any real payment gateway integration.
-
----
-
-## 9. Performance and Quality Boundaries
-
-The performance requirements above are product requirements, not permission to add unnecessary infrastructure. V1 should remain a client-heavy PWA using Firebase-managed services, Dexie/IndexedDB, and the single-writer Kameti model.
-
-The product does not require:
-
-- a custom backend, Redis, containers, server-side rendering, GraphQL, or native mobile packaging;
-- background push notifications or continuous real-time listeners for every dashboard item;
-- list virtualization for normal 5–20 member Kametis;
-- complex caching layers outside Dexie and the app-shell service worker;
-- encryption of the local cache beyond browser and device security in V1.
-
-Performance work must preserve the security boundary: Firestore Rules remain authoritative for membership, manager writes, payment records, member-cap enforcement, and server timestamps. Client-side caching and optimistic UI must never be treated as authorization.
-
-The implementation plan defines the measurement method, budgets, data-query strategy, sync behavior, bundle strategy, and regression tests for these requirements.
+| # | Question | Decision |
+|---|----------|----------|
+| OQ-1 | Can a member be removed mid-cycle? | Only if they have not had their turn (F-18) |
+| OQ-2 | Can turn order change after Start? | No (F-41) |
+| OQ-3 | Can someone join after Start? | No (F-35) |
+| OQ-4 | Is the phone number functional? | Display only in V1 |
+| OQ-5 | Do Contributors see payment history? | Yes |

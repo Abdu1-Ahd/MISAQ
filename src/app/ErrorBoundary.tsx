@@ -1,15 +1,32 @@
 import { Component, type ErrorInfo, type PropsWithChildren, type ReactNode } from 'react'
+import { Button } from '../components'
 
 interface ErrorBoundaryState { hasError: boolean }
 
 export class ErrorBoundary extends Component<PropsWithChildren, ErrorBoundaryState> {
   state: ErrorBoundaryState = { hasError: false }
 
-  static getDerivedStateFromError(): ErrorBoundaryState { return { hasError: true } }
-  componentDidCatch(_error: Error, _info: ErrorInfo): void {}
+  static getDerivedStateFromError(): ErrorBoundaryState {
+    return { hasError: true }
+  }
+
+  componentDidCatch(error: Error, info: ErrorInfo): void {
+    // Never silent — remote telemetry is a deliberate later-phase addition.
+    console.error('[MISAQ] Unhandled render error:', error, info.componentStack)
+  }
 
   render(): ReactNode {
-    if (this.state.hasError) return <main className="state-screen"><section><h1>Something went wrong</h1><button type="button" onClick={() => window.location.reload()}>Reload</button></section></main>
+    if (this.state.hasError) {
+      return (
+        <main className="grid min-h-screen place-items-center px-4">
+          <div className="flex max-w-[420px] flex-col items-center gap-4 text-center">
+            <h1 className="text-xl font-extrabold text-primary">Something went wrong</h1>
+            <p className="text-sm text-ink-muted">Your saved data is safe on this device. Reload to continue.</p>
+            <Button onClick={() => window.location.reload()}>Reload</Button>
+          </div>
+        </main>
+      )
+    }
     return this.props.children
   }
 }

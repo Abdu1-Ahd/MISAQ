@@ -1,21 +1,98 @@
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { Suspense, lazy, type ComponentType, type LazyExoticComponent } from 'react'
+import { Link, Navigate, Route, Routes } from 'react-router-dom'
 import { RouteGuard } from './RouteGuard'
 import { AppShell } from './AppShell'
+import { DesktopLayout } from './DesktopLayout'
+import { Button, LoadingState, StatusScreen } from '../components'
 
-const Placeholder = ({ title, detail }: { title: string; detail: string }) => <section className="placeholder"><p className="eyebrow">PHASE 0</p><h1>{title}</h1><p>{detail}</p></section>
+// Route-level lazy boundaries keep optional features out of the initial shell chunk (plan §15.2).
+const SignInScreen = lazy(() => import('../features/auth/SignInScreen'))
+const OnboardingScreen = lazy(() => import('../features/auth/OnboardingScreen'))
+const DashboardScreen = lazy(() => import('../features/dashboard/DashboardScreen'))
+const ArchiveScreen = lazy(() => import('../features/kameti-archive/ArchiveScreen'))
+const ProfileScreen = lazy(() => import('../features/profile/ProfileScreen'))
+const CreateKametiScreen = lazy(() => import('../features/kameti-create/CreateKametiScreen'))
+const JoinCodeScreen = lazy(() => import('../features/kameti-join/JoinCodeScreen'))
+const JoinKametiScreen = lazy(() => import('../features/kameti-join/JoinKametiScreen'))
+const JoinLayout = lazy(() => import('../features/kameti-join/JoinLayout'))
+const ManagerKametiScreen = lazy(() => import('../features/kameti-manager-view/ManagerKametiScreen'))
+const MembersScreen = lazy(() => import('../features/kameti-manager-view/MembersScreen'))
+const StartScreen = lazy(() => import('../features/kameti-manager-view/StartScreen'))
+const PaymentsScreen = lazy(() => import('../features/kameti-manager-view/PaymentsScreen'))
+const HistoryScreen = lazy(() => import('../features/kameti-manager-view/HistoryScreen'))
+const EditKametiScreen = lazy(() => import('../features/kameti-manager-view/EditKametiScreen'))
+const ContributorKametiScreen = lazy(() => import('../features/kameti-contributor-view/ContributorKametiScreen'))
+const TurnsScreen = lazy(() => import('../features/kameti-contributor-view/TurnsScreen'))
+
+const page = (Screen: LazyExoticComponent<ComponentType>) => (
+  <Suspense fallback={<LoadingState />}>
+    <Screen />
+  </Suspense>
+)
+
+type RouteList = [string, LazyExoticComponent<ComponentType>][]
+
+const routes: RouteList = [
+  ['/onboarding', OnboardingScreen],
+  ['/profile', ProfileScreen],
+  ['/kameti/create', CreateKametiScreen],
+]
+
+/** Desktop: code entry beside the invite preview (JoinLayout); phones: one screen at a time. */
+const joinRoutes: RouteList = [
+  ['/join', JoinCodeScreen],
+  ['/join/:id', JoinKametiScreen],
+]
+
+/** Shown beside the Kameti list on desktop (DesktopLayout); full screen on phones. */
+const homeRoutes: RouteList = [
+  ['/dashboard', DashboardScreen],
+  ['/archive', ArchiveScreen],
+  ['/kameti/:id/manager', ManagerKametiScreen],
+  ['/kameti/:id/members', MembersScreen],
+  ['/kameti/:id/start', StartScreen],
+  ['/kameti/:id/payments', PaymentsScreen],
+  ['/kameti/:id/history', HistoryScreen],
+  ['/kameti/:id/edit', EditKametiScreen],
+  ['/kameti/:id/contributor', ContributorKametiScreen],
+  ['/kameti/:id/turns', TurnsScreen],
+]
 
 export function AppRouter() {
-  return <Routes>
-    <Route path="/sign-in" element={<Placeholder title="Welcome to MISAQ" detail="Sign-in and onboarding arrive in the next phase." />} />
-    <Route element={<RouteGuard><AppShell /></RouteGuard>}>
-      <Route path="/" element={<Navigate to="/dashboard" replace />} />
-      <Route path="/dashboard" element={<Placeholder title="Your Kameti dashboard" detail="A clear view of every shared savings circle." />} />
-      <Route path="/kameti/create" element={<Placeholder title="Create a Kameti" detail="Set the amount, frequency, and member cap." />} />
-      <Route path="/kameti/join" element={<Placeholder title="Join a Kameti" detail="Invite links and QR joining arrive in the next phase." />} />
-      <Route path="/kameti/:id/manager" element={<Placeholder title="Manager view" detail="Turn order and payment controls arrive in the next phase." />} />
-      <Route path="/kameti/:id/contributor" element={<Placeholder title="Contributor view" detail="Your turn and payment status will live here." />} />
-      <Route path="/archive" element={<Placeholder title="Archive" detail="Completed Kametis will be kept here." />} />
-      <Route path="*" element={<Placeholder title="Page not found" detail="That destination does not exist." />} />
-    </Route>
-  </Routes>
+  return (
+    <Routes>
+      <Route path="/sign-in" element={page(SignInScreen)} />
+      <Route element={<RouteGuard><AppShell /></RouteGuard>}>
+        <Route path="/" element={<Navigate to="/dashboard" replace />} />
+        {routes.map(([path, Screen]) => (
+          <Route key={path} path={path} element={page(Screen)} />
+        ))}
+        <Route element={page(JoinLayout)}>
+          {joinRoutes.map(([path, Screen]) => (
+            <Route key={path} path={path} element={page(Screen)} />
+          ))}
+        </Route>
+        <Route element={<DesktopLayout />}>
+          {homeRoutes.map(([path, Screen]) => (
+            <Route key={path} path={path} element={page(Screen)} />
+          ))}
+        </Route>
+        <Route path="*" element={<NotFound />} />
+      </Route>
+    </Routes>
+  )
+}
+
+function NotFound() {
+  return (
+    <StatusScreen
+      title="Page not found"
+      message="This page doesn't exist or has moved."
+      action={
+        <Link to="/dashboard" className="contents">
+          <Button className="w-full" tabIndex={-1}>Home</Button>
+        </Link>
+      }
+    />
+  )
 }

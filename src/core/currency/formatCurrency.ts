@@ -1,5 +1,4 @@
-import { CURRENCY_CODE } from '../config/constants'
-
-export function formatCurrency(amount: number, language = 'en'): string {
-  return new Intl.NumberFormat(language === 'ur' ? 'ur-PK' : 'en-PK', { style: 'currency', currency: CURRENCY_CODE, maximumFractionDigits: 0 }).format(amount)
+/** "Rs 1,00,000" — whole rupees with South Asian (lakh) digit grouping, as in the Figma screens. */
+export function formatCurrency(amount: number): string {
+  return `Rs ${Math.round(amount).toLocaleString('en-IN')}`
 }

@@ -1,34 +1,51 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+
     function signedIn() { return request.auth != null; }
     function isManager() { return signedIn() && resource.data.managerId == request.auth.uid; }
     function isMember() { return signedIn() && request.auth.uid in resource.data.memberIds; }
 
+    // User profiles: owner read/write only (SECURITY.md §1, §3).
     match /users/{userId} {
       allow read: if signedIn() && request.auth.uid == userId;
-      allow create: if signedIn() && request.auth.uid == userId;
-      allow update: if signedIn() && request.auth.uid == userId && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'language', 'updatedAt']);
+      allow create: if signedIn() && request.auth.uid == userId
+        && request.resource.data.displayName is string
+        && request.resource.data.displayName.size() >= 1
+        && request.time == request.resource.data.createdAt;
+      allow update: if signedIn() && request.auth.uid == userId
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'phone', 'language', 'onboardingComplete', 'photoUrl', 'updatedAt'])
+        && request.time == request.resource.data.updatedAt;
       allow delete: if false;
     }
+
+    // Kametis: manager writes settings/membership/order; members read-only;
+    // join appends exactly one member within the cap against committed state.
     match /kametis/{kametiId} {
-      allow read: if isManager() || isMember();
+      // Invite links carry the unguessable id: any signed-in user may fetch (get, not list)
+      // a Kameti that is still collecting members, so they can see the terms before joining.
+      allow get: if isManager() || isMember() || (signedIn() && resource.data.status == 'processing');
+      allow list: if isManager() || isMember();
       allow create: if signedIn() && request.resource.data.managerId == request.auth.uid
         && request.resource.data.status == 'processing'
         && request.resource.data.version == 1 && request.resource.data.schemaVersion == 1
         && request.resource.data.amount > 0 && request.resource.data.frequencyValue > 0
         && request.resource.data.memberCap >= 2 && request.resource.data.memberCap <= 100
-        && request.resource.data.memberIds.size() == 0 && request.resource.data.memberOrder.size() == 0
+        && request.resource.data.memberIds.size() <= 1
+        && (request.resource.data.memberIds.size() == 0 || request.resource.data.memberIds[0] == request.auth.uid)
+        && request.resource.data.memberOrder.size() == 0
         && request.time == request.resource.data.createdAt && request.time == request.resource.data.updatedAt;
       allow update: if isManager()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'amount', 'frequencyValue', 'frequencyUnit', 'memberCap', 'memberIds', 'memberOrder', 'status', 'startedAt', 'firstTurnDate', 'updatedAt', 'version', 'schemaVersion'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'amount', 'frequencyValue', 'frequencyUnit', 'memberCap', 'memberIds', 'memberOrder', 'memberNames', 'deleted', 'status', 'startedAt', 'firstTurnDate', 'updatedAt', 'version', 'schemaVersion'])
         && request.resource.data.managerId == resource.data.managerId
-        && request.resource.data.memberCap == resource.data.memberCap
+        && request.resource.data.memberCap >= 2 && request.resource.data.memberCap <= 100
         && request.resource.data.memberIds.size() <= request.resource.data.memberCap
         && request.resource.data.version == resource.data.version + 1
         && request.time == request.resource.data.updatedAt;
+      // Join: append-only, exactly +1, within cap, self-joining, processing only (TRAD §7).
       allow update: if signedIn() && resource.data.status == 'processing'
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds', 'updatedAt'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds', 'memberNames', 'updatedAt'])
+        && request.resource.data.get('memberNames', {}).diff(resource.data.get('memberNames', {})).affectedKeys().hasOnly([request.auth.uid])
         && request.resource.data.memberIds.size() == resource.data.memberIds.size() + 1
         && request.resource.data.memberIds.size() <= request.resource.data.memberCap
         && request.resource.data.memberIds.hasAll(resource.data.memberIds)
@@ -37,15 +54,32 @@ service cloud.firestore {
         && request.time == request.resource.data.updatedAt;
       allow delete: if false;
     }
-    match /periods/{periodId} {
-      allow read: if signedIn() && (get(/databases/$(database)/documents/kametis/$(resource.data.kametiId)).data.managerId == request.auth.uid || request.auth.uid in get(/databases/$(database)/documents/kametis/$(resource.data.kametiId)).data.memberIds);
-      allow create: if signedIn() && get(/databases/$(database)/documents/kametis/$(request.resource.data.kametiId)).data.managerId == request.auth.uid
-        && request.resource.data.periodIndex >= 0 && request.resource.data.turnHolderUid in get(/databases/$(database)/documents/kametis/$(request.resource.data.kametiId)).data.memberIds
-        && request.resource.data.payments is map;
-      allow update: if signedIn() && get(/databases/$(database)/documents/kametis/$(resource.data.kametiId)).data.managerId == request.auth.uid
+
+    // Periods live in the kametis subcollection and carry denormalized managerId +
+    // memberIds (written only by the manager), so every check below validates against
+    // resource/request data with no cross-document get() calls except period create (plan D10 — each get()
+    // costs billed reads that erode the Spark-tier quota).
+    match /kametis/{kametiId}/periods/{periodId} {
+      // A missing doc is readable so the manager's create-only transaction can check existence.
+      allow read: if signedIn()
+        && (resource == null || resource.data.managerId == request.auth.uid || request.auth.uid in resource.data.memberIds);
+      // Create is the one place that checks the parent: the denormalized managerId must be the
+      // real manager of this Kameti, otherwise anyone could forge periods (one get() per create).
+      allow create: if signedIn() && request.resource.data.managerId == request.auth.uid
+        && get(/databases/$(database)/documents/kametis/$(kametiId)).data.managerId == request.auth.uid
+        && request.resource.data.kametiId == kametiId
+        && request.resource.data.periodIndex >= 0
+        && request.resource.data.turnHolderUid in request.resource.data.memberIds
+        && request.resource.data.payments is map
+        && request.time == request.resource.data.createdAt;
+      // Manager may only record payments; the period's identity fields are immutable.
+      allow update: if signedIn() && resource.data.managerId == request.auth.uid
         && request.resource.data.kametiId == resource.data.kametiId
         && request.resource.data.periodIndex == resource.data.periodIndex
-        && request.resource.data.turnHolderUid == resource.data.turnHolderUid;
+        && request.resource.data.turnHolderUid == resource.data.turnHolderUid
+        && request.resource.data.managerId == resource.data.managerId
+        && request.resource.data.memberIds == resource.data.memberIds
+        && request.resource.data.periodIndex >= 0;
       allow delete: if false;
     }
   }

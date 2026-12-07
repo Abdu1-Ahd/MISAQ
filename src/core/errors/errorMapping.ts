@@ -1,0 +1,38 @@
+import { AppError, type AppErrorCode } from './AppError'
+
+/**
+ * Maps Firebase/browser errors to the app error taxonomy (TRAD §7) by duck-typing
+ * `error.code` — avoids importing the Firebase SDK outside core/firebase.
+ */
+const firebaseCodeMap: Record<string, AppErrorCode> = {
+  'permission-denied': 'permission-denied',
+  unauthenticated: 'permission-denied',
+  unavailable: 'offline',
+  'deadline-exceeded': 'offline',
+  cancelled: 'offline',
+  aborted: 'conflict',
+  'already-exists': 'conflict',
+  'failed-precondition': 'validation',
+  'not-found': 'validation',
+  'invalid-argument': 'validation',
+  'out-of-range': 'validation',
+  'resource-exhausted': 'configuration',
+}
+
+export function toAppError(error: unknown): AppError {
+  if (error instanceof AppError) return error
+  if (error instanceof Error) {
+    const code = (error as Error & { code?: unknown }).code
+    if (typeof code === 'string') {
+      const mapped = firebaseCodeMap[code]
+      if (mapped) return new AppError(mapped, error.message, { cause: error })
+    }
+    if (error.name === 'TypeError' && /fetch|network/i.test(error.message)) return new AppError('offline', 'You appear to be offline.', { cause: error })
+  }
+  return new AppError('unknown', error instanceof Error ? error.message : 'Something went wrong.', { cause: error })
+}
+
+/** Only transient connectivity problems retry; everything else surfaces to the user (plan §15.7). */
+export function isRetryableAppError(error: AppError): boolean {
+  return error.code === 'offline'
+}

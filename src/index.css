@@ -1,6 +1,131 @@
-:root { font-family: 'Plus Jakarta Sans', 'Noto Nastaliq Urdu', 'Urdu Typesetting', sans-serif; color: #1e293b; background: #f9faf7; font-synthesis: none; text-rendering: optimizeLegibility; -webkit-font-smoothing: antialiased; }
-* { box-sizing: border-box; }
-body { margin: 0; min-width: 320px; min-height: 100vh; background: #f9faf7; }
-button, a { font: inherit; }
-button:focus-visible, a:focus-visible { outline: 3px solid #fe932c; outline-offset: 3px; }
-html[dir='rtl'] { line-height: 1.8; }
+@import 'tailwindcss';
+
+/*
+ * Design tokens — translated from docs/DESIGN.md (Amanat Misaq design system).
+ * These are the only color/style literals in the app; components and screens
+ * must use Tailwind classes derived from this theme, never raw values.
+ */
+@theme {
+  /* Phase 4 Figma tokens (docs/PHASE4-COLOURS.md, contrast-checked) */
+  --color-primary: #114b47;
+  --color-on-primary: #ffffff;
+  --color-primary-tint: #dbedeb;
+  --color-mint-subtle: #f2f9f7;
+  --color-mint-border: #c4e5df;
+  --color-canvas: #f9f9ff;
+  --color-card: #ffffff;
+  --color-ink: #111c2d;
+  --color-ink-muted: #64748b;
+  --color-passed: #475569;
+  --color-border-subtle: #e2e8f0;
+  --color-border-cool: #c7d6db;
+  --color-success: #16a34a;
+  --color-success-light: #dcfce7;
+  --color-success-dark: #166534;
+  --color-amber-light: #fef3c7;
+  --color-amber-dark: #92400e;
+  --color-amber-accent: #d97706;
+  --color-danger: #dc2626;
+  --color-danger-light: #fee2e2;
+  --color-danger-dark: #991b1b;
+  --color-secondary-container: #fe932c;
+  --color-on-secondary-container: #663500;
+  --color-disabled: #e2e8f0;
+
+  /* Aliases kept so older component classes still resolve */
+  --color-surface: var(--color-card);
+  --color-on-surface: var(--color-ink);
+  --color-on-surface-variant: var(--color-ink-muted);
+  --color-outline-variant: var(--color-border-cool);
+  --color-surface-container: var(--color-mint-subtle);
+  --color-surface-container-highest: var(--color-disabled);
+  --color-primary-container: var(--color-primary-tint);
+  --color-on-primary-container: var(--color-primary);
+  --color-focus-ring: var(--color-secondary-container);
+
+  --radius-sm: 0.25rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+  --radius-xl: 1.5rem;
+
+  /* Typography */
+  --font-sans: 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', system-ui, sans-serif;
+
+  /* Floating overlays — teal-tinted ambient shadow, not corporate drop shadows */
+  --shadow-overlay: 0 12px 32px -4px rgb(17 75 71 / 0.12), 0 4px 12px -2px rgb(17 75 71 / 0.06);
+
+  /* Touch target minimum (48px) */
+  --spacing-touch: 3rem;
+
+  --animate-scale-press: scale-press 0.12s ease-out;
+
+  @keyframes scale-press {
+    from { transform: scale(1); }
+    to { transform: scale(0.98); }
+  }
+}
+
+@layer base {
+  :root {
+    font-family: var(--font-sans);
+    color: var(--color-ink);
+    background: var(--color-canvas);
+    font-synthesis: none;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  body {
+    margin: 0;
+    min-width: 320px;
+    min-height: 100vh;
+    background: var(--color-canvas);
+  }
+
+  button,
+  a,
+  input,
+  select,
+  textarea {
+    font: inherit;
+  }
+
+  /* Keyboard focus — high-visibility amber for outdoor/bright conditions */
+  :focus-visible {
+    outline: 3px solid var(--color-focus-ring);
+    outline-offset: 2px;
+  }
+
+
+
+  /* Financial numerals — tabular figures prevent UI jitter (DESIGN.md) */
+  html {
+    scrollbar-gutter: stable;
+  }
+}
+
+@utility tnum {
+  font-feature-settings: 'tnum' 1;
+  font-variant-numeric: tabular-nums;
+}
+
+@utility touch-target {
+  min-height: var(--spacing-touch);
+  min-width: var(--spacing-touch);
+}
+
+/* Respect reduced-motion requests (PRD §4.12) */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

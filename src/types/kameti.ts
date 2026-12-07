@@ -14,6 +14,10 @@ export interface Kameti {
   memberCap: number
   memberIds: UserId[]
   memberOrder: UserId[]
+  /** Display names by uid, stored on the Kameti so members can see each other without reading other profiles. */
+  memberNames?: Record<string, string>
+  /** Soft delete: Rules forbid deleting documents, so the manager hides the Kameti instead. */
+  deleted?: boolean
   status: KametiStatus
   startedAt?: IsoDate
   firstTurnDate?: IsoDate
@@ -28,7 +32,11 @@ export interface Period {
   kametiId: KametiId
   periodIndex: number
   turnHolderUid: UserId
+  /** Denormalized roster snapshot — lets Firestore Rules authorize without cross-document reads (plan D10). */
+  managerId: UserId
+  memberIds: UserId[]
   startDate: IsoDate
   endDate: IsoDate
   payments: PaymentMap
+  createdAt: IsoDate
 }

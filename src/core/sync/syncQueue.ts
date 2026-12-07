@@ -18,5 +18,5 @@ export const claimOperation = async (id: SyncOperation['id'], now: string): Prom
 
 export const pendingOperations = async (now = new Date().toISOString()): Promise<SyncOperation[]> => {
 	const operations = await database.syncOperations.where('status').equals('queued').toArray()
-	return operations.filter((operation) => operation.nextRetryAt <= now)
+	return operations.filter((operation) => operation.nextRetryAt <= now).sort((a, b) => a.createdAt.localeCompare(b.createdAt))
 }

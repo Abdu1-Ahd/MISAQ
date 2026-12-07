@@ -1,90 +1,95 @@
-# MISAQ — Security & Access Document (SECURITY.md)
+# MISAQ e Amanat — Security & Access
 
-**Based on:** TRAD.md v1.0
+> **Version:** 2.0 — V1 · **Companion:** [PRD](PRD.md), [TRAD](TRAD.md)
+>
+> Rules code lives only in [`firebase/firestore.rules`](../firebase/firestore.rules). This document states what it must enforce. **It does not yet enforce all of §3** (TRAD §9).
 
-**Note on scope:** There's no application server, so several sections below (session tokens, API rate limiting, passwords) don't work the way they would in a traditional client-server app. Each is answered for what actually exists — Firebase Auth + Firestore + Security Rules — not padded out with mechanisms this architecture doesn't have.
+## 1. Identity
 
----
+- Google Sign-In only. All other Auth providers stay disabled. MISAQ stores no passwords.
+- No global or admin roles. Role is per Kameti: **Manager** is `managerId`; **Contributor** is a uid in `memberIds`. A Manager may also be a member.
+- Route guards are UX only. Firestore Rules are the security boundary.
 
-## 1. User Roles & Access
+## 2. Permissions
 
-| Role | Defined by | Access |
-|---|---|---|
-| **Unauthenticated visitor** | No session | Can only reach the sign-in screen and a Kameti join link/QR landing page (which itself forces sign-in before joining) |
-| **Authenticated user** | Signed in via Google | Can read/write their own `users/{uid}` profile; can create Kametis |
-| **Manager** | `kameti.managerId === auth.uid` | Full read/write on that specific Kameti: settings, member order, start/force-start, payment records |
-| **Contributor** | `auth.uid` in `kameti.memberIds` | Read-only on that specific Kameti and its `periods` |
+| Action | Signed out | Non-member | Contributor | Manager |
+|--------|:---:|:---:|:---:|:---:|
+| Create a Kameti | No | Yes | Yes | Yes |
+| Preview via valid invite | No | Yes | Yes | Yes |
+| View Kameti, schedule, payment history | No | No | Yes | Yes |
+| Edit, order, Start, record payments, remove members, invite, Renew | No | No | No | Yes |
+| Delete (Processing only) | No | No | No | Yes |
 
-Roles are never global — a user is a Manager on one Kameti and a Contributor on another simultaneously. There is no admin/superuser role in V1; no one has cross-Kameti access, including the app's own operators (no backend exists to grant that).
+The Manager role cannot be transferred in V1. Losing the Google account means losing management of that Kameti.
 
-**Who can access the system:** anyone with a Google account. There's no invite-only signup gate — access to the *app* is open, access to a *specific Kameti's data* is gated by membership, enforced at the database layer (§5), not the login layer.
+## 3. What the rules must enforce
 
----
+Default deny.
 
-## 2. Authentication & Session Management
+**users:** owner only. No delete.
 
-- **Mechanism:** Firebase Authentication, Google OAuth2 provider only. No email/password, no custom auth server.
-- **Session/token handling:** the Firebase SDK issues a short-lived ID token (1 hour) plus a long-lived refresh token, stored by the SDK in IndexedDB and refreshed automatically in the background. This app writes none of that logic — it's Firebase's, not custom-built, which removes an entire class of session-handling bugs (token replay, insecure storage, manual refresh races) that a hand-rolled JWT system would introduce.
-- **Sign-out:** clears the local Firebase Auth session; Dexie's locally cached Kameti data is wiped or left as read-only cache depending on device storage policy — never re-synced until a new sign-in.
-- **Multi-device:** each device holds its own session independently; signing out on one device doesn't revoke others (standard Firebase Auth behavior) — acceptable for V1 given the app holds no sensitive financial data, only paid/pending status.
+**kametis**
+- Read: Manager or member.
+- Create: `managerId` is the caller; `processing`; cap 2–100; `memberIds` empty or just the caller. With `renewedFrom`, the caller managed the old Kameti and every member was in it.
+- Manager update: `managerId` and `memberCap` immutable; `version` +1; members can be removed, never added (except the Manager adding or removing themselves while `processing`); `memberOrder` locked once `active`, apart from removing a member.
+- Join: `processing`; adds exactly the caller; within cap; changes only `memberIds`, `memberNames` (own entry) and `updatedAt`; and the caller's join record, written in the same transaction, names an invite that is for this Kameti, `active` and unexpired.
+- Delete: Manager, `processing` only.
 
----
+**joins:** created by the caller for their own uid; readable by that user and the Manager. This keeps the token hidden from other members.
 
-## 3. API Security
+**invites**
+- Get by token: any signed-in user. List: creator only.
+- Create: only the Manager of that Kameti; expiry at most 7 days.
+- Update: creator only, `active` -> `revoked`. No delete.
 
-There's no REST API — Firestore Security Rules **are** the access-control layer, evaluated server-side on every read and write, regardless of what the client claims. Two backstops sit in front of Firestore itself:
+**periods**
+- Read: `managerId` or a uid in `memberIds` on the period (no extra lookups).
+- Write: Manager only.
+- Once a period has begun, its amount, dates and turn holder are immutable, it cannot be deleted, and `history` can only grow.
+- Future periods may be recalculated or deleted by the Manager.
 
-- **Firebase App Check** (reCAPTCHA v3 provider): every request must carry a valid App Check token proving it originates from the real MISAQ web app, not a script hitting the Firestore API directly with a stolen config.
-- **Security Rules, enforced per collection:**
-  - `users/{uid}`: read/write only where `request.auth.uid == uid`.
-  - `kametis/{id}`: read allowed if `request.auth.uid == resource.data.managerId` or `request.auth.uid in resource.data.memberIds`. Write allowed only for the Manager, field-by-field (e.g., a Contributor's client can never successfully write `amount` or `status`, even if it tried).
-  - `kametis/{id}/periods/{periodId}`: read allowed to any member of the parent Kameti; write (marking paid/pending) restricted to the Manager only.
-  - Join operation: write to `memberIds` allowed only if the resulting array length `<= memberCap` — evaluated against the transaction's committed state (see TRAD §7), not a client-reported count.
-- Since there's no server-side code to exploit (no SQL injection surface, no server business logic to attack), the entire attack surface is: can a malicious client construct a Firestore write that the Rules should have blocked. Every Rule is written to fail closed — default deny, then narrowly permit.
+Names and amounts are type- and length-checked; server timestamps are required on `createdAt` and `updatedAt` of users and kametis.
 
----
+## 4. Tests
 
-## 4. Rate Limiting & Abuse Prevention
+`npm run test:rules` must pass before any deploy. At minimum:
 
-- **No custom rate limiter is built** — there's no server to host one. Protection instead comes from:
-  - **App Check**, which blocks non-app traffic (scripts, bots) before it can spam reads/writes at all.
-  - **Firestore's own per-project quotas** (Spark tier: 50K reads / 20K writes / 20K deletes per day) act as a hard ceiling — the read-minimization design in TRAD §10 exists specifically so real usage stays well under this, not just to control cost.
-  - **Security Rules as abuse limits, not just access limits** — e.g., the member-cap check on join prevents one bad actor from flooding a Kameti's `memberIds` array with junk entries.
-- **Known gap for V1:** without a backend, there's no way to rate-limit a single authenticated user's write frequency (e.g., someone rapidly toggling Paid/Pending hundreds of times). Given the low-stakes nature of the data (no money moves), this is accepted as a V1 risk, not solved — revisit with a Cloud Function-based throttle only if it's actually abused in practice.
+- Signed-out and non-members cannot read a Kameti.
+- Contributors cannot write payments, settings or invites.
+- A Manager cannot touch another Manager's Kameti.
+- Join fails with no, wrong, expired or revoked invite, when full, or after Start.
+- Two users cannot both take the last slot.
+- Invite tokens cannot be listed by others.
+- Past periods and payment history cannot be erased.
 
----
+## 5. App Check and abuse
 
-## 5. Database Security
+- reCAPTCHA v3, **enforced** on Firestore in production. Debug tokens are local only and never committed.
+- Disable buttons while a write is in flight. Limit input lengths.
+- Free tier per day: 50,000 reads, 20,000 writes, 20,000 deletes, 1 GiB stored ([pricing](https://firebase.google.com/docs/firestore/pricing)). When exceeded, requests fail until reset; local data stays readable.
 
-- **Default-deny Security Rules** — nothing is readable or writable unless a rule explicitly permits it; a document type with no matching rule is inaccessible, not open.
-- **Field-level write validation** — Rules check not just *who* can write but *what* they're allowed to change (e.g., a Contributor's client cannot flip their own payment status to "paid").
-- **Server-side timestamp enforcement** — `createdAt`/`updatedAt` fields must be set via `request.time`, not client-supplied values, so a client can't backdate or forge sync-relevant timestamps.
-- **No direct database access outside the app** — Firestore has no exposed SQL/network port; every access path is through the SDK and is subject to the same Rules, including any future admin tooling (which would use a separate service-account key, kept out of the client entirely).
-- **Local storage (Dexie/IndexedDB) security:** data cached on-device is only as secure as the device itself — standard browser sandboxing applies (one origin can't read another's IndexedDB). No additional client-side encryption of the local cache in V1, since the data held (Kameti names, amounts, paid/pending flags) isn't sensitive enough to justify the added complexity — this is a deliberate call, revisit only if the product later stores something more sensitive.
+## 6. Sessions and local data
 
----
+- Sessions persist until sign out. On shared devices, sign out manually.
+- Sign out detaches listeners. The local cache is **not** cleared in V1 and is not encrypted. This is an accepted risk.
 
-## 6. Password Requirements
+## 7. Data and privacy
 
-**Not applicable — there are no passwords.** Authentication is Google OAuth2 only; MISAQ never sees, stores, or validates a credential. Whatever password policy protects a user's account is Google's, not this app's problem to enforce or duplicate. This is a security *improvement* over a custom auth system, not a gap — it's one less thing that can be built wrong.
+Stored: name, email, phone, membership, payment records. No money moves and no financial credentials are stored. Members see each other's names only. Data is not sold or shared. TLS in transit and encryption at rest are provided by Firebase.
 
----
+## 8. Backup and recovery
 
-## 7. Data Encryption
+Point-in-time recovery and managed exports need billing, so V1 does not use them. Instead:
 
-- **In transit:** all traffic to Firebase Auth, Firestore, and Hosting is TLS-encrypted by default — not configurable, not something the app can misconfigure.
-- **At rest:** Firestore encrypts all stored data at rest by default (Google-managed encryption keys) — again, not something MISAQ configures; it's inherited from the platform.
-- **Local device cache:** not separately encrypted (see §5) — relies on OS/browser-level device security.
-- **No custom encryption is implemented in V1** — there's no field in the schema sensitive enough (no payment credentials, no identity documents) to justify app-level encryption on top of the platform defaults.
+- Weekly, run a local Admin SDK script (to be written, `scripts/backup.mjs`) that saves all documents to files. Keep the last four, outside the repo, access restricted: they contain personal data.
+- The most recent data you can lose is one week. Restoring is manual.
 
----
+## 9. Pre-launch checklist
 
-## 8. Backup & Recovery
-
-This is the one area where the free-tier constraint has a real cost, stated plainly:
-
-- **Firestore's managed scheduled backups and point-in-time recovery require the Blaze (pay-as-you-go) plan** — not available on Spark. Running fully free in V1 means **no automatic platform backup exists** for the first release.
-- **Interim mitigation for V1:**
-  - Each user's own Dexie/IndexedDB cache is itself a distributed partial backup of their data — a full platform-wide data loss wouldn't erase what's on active devices, though there's no mechanism to reconstruct the server from them.
-  - A manual `gcloud firestore export` can be run periodically by whoever administers the project, exported to Cloud Storage — this needs to be a deliberate, scheduled human action (or a simple scheduled Cloud Function once the project moves to Blaze), not assumed to be happening.
-- **Recommendation:** budget for moving to Blaze before this app has enough real user data that losing it would matter — Blaze's pay-as-you-go pricing stays effectively free at MISAQ's expected usage levels (you only pay for what exceeds the same free quotas), so this isn't really a cost decision, it's a "flip the switch before it matters" decision. Treat "no backups" as a known, accepted V1 gap, not a permanent design choice.
+- [ ] Only Google provider enabled
+- [ ] §3 implemented; rules tests pass
+- [ ] App Check enforced
+- [ ] Backup script written and run once, including a trial restore to the emulator
+- [ ] Service account keys only in GitHub Actions secrets (the backup key stays off the repo)
+- [ ] 2FA on every Firebase Console account
+- [ ] Rules and indexes deployed from the repo, never edited in the console

@@ -1,0 +1,124 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
+import { X } from 'lucide-react'
+import { Button, ChoiceGroup, InlineError, Input, Screen, Stepper, SwitchRow, usePane, useToast } from '../../components'
+import { DeleteKametiButton, ManagerTabs } from './managerPane'
+import { kametiRepository } from '../../core/repository/kametiRepository'
+import { MAX_MEMBER_CAP, MIN_MEMBER_CAP } from '../../core/config/constants'
+import { gate } from '../kameti-shared/gate'
+import { useKameti } from '../kameti-shared/useKameti'
+import { AmountPicker, PRESET_AMOUNTS, amountError } from '../kameti-create/KametiFields'
+import type { FrequencyUnit } from '../../types/kameti'
+import type { UserId } from '../../types/common'
+
+/** S-16 Edit details. Members, schedule and own membership lock once the Kameti starts. */
+export default function EditKametiScreen() {
+  const { id } = useParams()
+  const data = useKameti(id)
+  const navigate = useNavigate()
+  const showToast = useToast()
+  const pane = usePane()
+  const [form, setForm] = useState<{ name: string; amount: number; other: boolean; members: number; frequency: FrequencyUnit; isMember: boolean }>()
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const kameti = data.detail?.kameti
+  useEffect(() => {
+    if (kameti && !form) {
+      setForm({
+        name: kameti.name,
+        amount: kameti.amount,
+        other: !PRESET_AMOUNTS.includes(kameti.amount),
+        members: kameti.memberCap,
+        frequency: kameti.frequencyUnit,
+        isMember: kameti.memberIds.includes(kameti.managerId),
+      })
+    }
+  }, [kameti, form])
+
+  const blocked = gate(data, true)
+  if (blocked) return blocked
+  if (!kameti || !form) return null
+
+  const locked = kameti.status !== 'processing'
+  const back = locked ? `/kameti/${kameti.id}/manager` : `/kameti/${kameti.id}/members`
+  const nameError = form.name.trim().length < 2 ? 'Enter a name (at least 2 letters).' : undefined
+  const valid = !nameError && !amountError(form.amount)
+  const update = (patch: Partial<typeof form>) => setForm({ ...form, ...patch })
+
+  async function save(event: FormEvent) {
+    event.preventDefault()
+    if (!kameti || !form || !valid) return
+    setSaving(true)
+    setError(null)
+    const manager = kameti.managerId as UserId
+    const withManager = (list: UserId[]) => (form.isMember ? (list.includes(manager) ? list : [manager, ...list]) : list.filter((member) => member !== manager))
+    const namesWithManager = () => {
+      const names = { ...kameti.memberNames }
+      if (form.isMember) names[manager] = data.detail?.users[manager]?.displayName ?? names[manager] ?? 'Member'
+      else delete names[manager]
+      return names
+    }
+    try {
+      await kametiRepository.saveWithSync({
+        ...kameti,
+        name: form.name.trim(),
+        amount: form.amount,
+        ...(locked ? {} : { memberCap: form.members, frequencyUnit: form.frequency, memberIds: withManager(kameti.memberIds), memberOrder: withManager(kameti.memberOrder), memberNames: namesWithManager() }),
+        updatedAt: new Date().toISOString(),
+        version: kameti.version + 1,
+      }, 'updateKameti')
+      showToast({ message: 'Saved', tone: 'success' })
+      navigate(back)
+    } catch {
+      setError('Not saved. Try again.')
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Screen
+      title={pane ? kameti.name : 'Edit'}
+      back={back}
+      tabs={<ManagerTabs kameti={kameti} />}
+      actions={pane && locked && <DeleteKametiButton kameti={kameti} />}
+      backIcon={<X className="size-6" />}
+      footer={
+        <>
+          {error && <InlineError message={error} />}
+          <Button type="submit" form="edit-form" loading={saving} disabled={!valid} className="w-full">
+            Save
+          </Button>
+        </>
+      }
+    >
+      <form id="edit-form" onSubmit={save} noValidate className="flex flex-col gap-5">
+        <Input label="Name" maxLength={60} value={form.name} onChange={(event) => update({ name: event.target.value })} error={nameError} />
+        <AmountPicker amount={form.amount} other={form.other} onChange={(amount, other) => update({ amount, other })} />
+        <div className="flex flex-col gap-2">
+          <p className="text-sm font-semibold text-ink">Members</p>
+          <Stepper
+            label="Members"
+            value={form.members}
+            min={Math.max(MIN_MEMBER_CAP, kameti.memberOrder.length)}
+            max={MAX_MEMBER_CAP}
+            disabled={locked}
+            onChange={(members) => update({ members })}
+          />
+        </div>
+        <ChoiceGroup
+          label="How often"
+          disabled={locked}
+          options={[
+            { value: 'months', label: 'Monthly' },
+            { value: 'weeks', label: 'Weekly' },
+          ]}
+          value={form.frequency}
+          onChange={(frequency) => update({ frequency })}
+        />
+        <SwitchRow label="I am a member" checked={form.isMember} disabled={locked} onChange={(isMember) => update({ isMember })} />
+        {locked && <p className="text-sm text-ink-muted">Members and schedule are fixed once the Kameti has started.</p>}
+      </form>
+    </Screen>
+  )
+}

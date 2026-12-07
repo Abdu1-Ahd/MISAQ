@@ -1,6 +1,49 @@
 import { create } from 'zustand'
-import { env } from '../../core/config/env'
+import { isMockMode } from '../../core/config/env'
 import type { AuthStatus } from './auth.types'
 
-interface AuthState { status: AuthStatus; setStatus: (status: AuthStatus) => void }
-export const useAuthStore = create<AuthState>((set) => ({ status: env.VITE_MOCK_MODE === 'true' ? 'signed-in' : 'loading', setStatus: (status) => set({ status }) }))
+const MOCK_UID = 'mock-user'
+
+interface AuthState {
+  status: AuthStatus
+  uid: string | null
+  /** null = not checked yet. Set by RouteGuard, flipped to true by onboarding. */
+  onboardingComplete: boolean | null
+  /** False until the signed-in user's server profile has been looked up, so a returning user isn't sent to onboarding. */
+  profileReady: boolean
+  setProfileReady: (value: boolean) => void
+  /** True when a signed-in session ended without the user tapping Sign out ("State: Session expired"). */
+  sessionExpired: boolean
+  /** Set while the user's own Sign out is in flight, so it isn't reported as an expired session. */
+  signingOut: boolean
+  setOnboardingComplete: (value: boolean | null) => void
+  setStatus: (status: AuthStatus, uid?: string | null) => void
+  signOut: () => Promise<void>
+}
+
+export const useAuthStore = create<AuthState>((set, get) => ({
+  status: isMockMode ? 'signed-in' : 'loading',
+  uid: isMockMode ? MOCK_UID : null,
+  onboardingComplete: null,
+  profileReady: isMockMode,
+  setProfileReady: (profileReady) => set({ profileReady }),
+  sessionExpired: false,
+  signingOut: false,
+  setOnboardingComplete: (onboardingComplete) => set({ onboardingComplete }),
+  setStatus: (status, uid = null) =>
+    set((state) => ({
+      status,
+      uid: status === 'signed-in' ? (uid ?? MOCK_UID) : null,
+      sessionExpired: status === 'signed-out' ? state.sessionExpired || (state.status === 'signed-in' && !state.signingOut) : false,
+      signingOut: false,
+      profileReady: status === state.status ? state.profileReady : isMockMode,
+      onboardingComplete: status === 'signed-in' ? state.onboardingComplete : null,
+    })),
+  signOut: async () => {
+    set({ signingOut: true })
+    if (!isMockMode) await (await import('../../core/repository/authService')).signOut()
+    get().setStatus('signed-out')
+  },
+}))
+
+export const MOCK_USER_ID = MOCK_UID

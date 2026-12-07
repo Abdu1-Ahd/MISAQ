@@ -1,271 +1,119 @@
-# MISAQ — Technical Requirements & Architecture Document (TRAD)
+# MISAQ e Amanat — Technical Requirements & Architecture (TRAD)
 
-**Version:** 1.0 (V1 build)
-**Based on:** PRD.md v1.0
+> **Version:** 2.0 — V1 · **Companion:** [PRD](PRD.md) (the source of truth), [SECURITY](SECURITY.md), [DECISIONS](DECISIONS.md)
+>
+> This is the **target** design. The code and `firebase/firestore.rules` do not yet implement all of it (see §9).
 
-**Note on scope:** MISAQ has no traditional application server. It's a client-heavy PWA on Firebase's managed backend (Auth + Firestore + Hosting). Several sections below (JWT, REST endpoints, containers, Redis) exist in the template because that's the standard TRAD shape — this document adapts each to what actually exists, and says explicitly where something is intentionally *not* built, per "avoid overengineering."
+## 1. Architecture
 
----
-
-## 1. System Overview & Architecture
-
-### Objectives
-- Give every Kameti a single, real-time, offline-available source of truth.
-- Keep the entire system inside Firebase's free (Spark) tier limits.
-- Single-writer-per-Kameti model (Manager writes, Contributor reads) — this is the core architectural decision everything else follows from, because it removes the need for conflict resolution, operational transforms, or a mediating server.
-
-### System boundaries
-- No payment processing, no money movement.
-- No custom backend server / no Node/Express API layer.
-- No real-time chat, no push notifications in V1.
-- All business logic lives in one place: a framework-agnostic TypeScript module (`kametiEngine`), not duplicated across client and server, because there is no server to duplicate it into.
-
-### High-level architecture
+Client-only PWA. No custom backend and no Cloud Functions. Everything runs on the Firebase free (Spark) tier.
 
 ```
-┌─────────────────────────────────────────────┐
-│                Client (PWA)                  │
-│                                               │
-│  React UI ──▶ Zustand (UI/session state)     │
-│      │                                       │
-│      ▼                                       │
-│  Repository Layer (generic, typed)           │
-│      │                                       │
-│      ▼                                       │
-│  Dexie / IndexedDB  ◀── source of truth for  │
-│   (local cache)         all reads            │
-│      │                                       │
-│      ▼                                       │
-│  Sync Engine (queue, retry, version compare) │
-│      │                                       │
-│      ▼                                       │
-│  Firebase SDK (Auth + Firestore)             │
-└──────────────┬────────────────────────────────┘
-               │  (only network boundary)
-               ▼
-┌─────────────────────────────────────────────┐
-│              Firebase (managed)              │
-│  Auth (Google OAuth2)                        │
-│  Firestore (documents + Security Rules)      │
-│  Hosting (static PWA + service worker)       │
-│  App Check (bot/abuse protection)            │
-└─────────────────────────────────────────────┘
+React UI -> repositories -> Dexie (IndexedDB)  <- the only app-data cache
+                              |
+                         sync queue -> sync engine -> Cloud Firestore
 ```
 
-### Data flow
-1. UI reads only from Dexie — never blocks on network.
-2. Writes (e.g., mark payment) go to Dexie immediately, then queue in the Sync Engine.
-3. Sync Engine pushes queued writes to Firestore when online; Security Rules validate and either accept or reject each write server-side.
-4. For the screen currently open, a Firestore listener streams changes back down into Dexie. Everything else on the dashboard is a periodic cheap `updatedAt`-field check, not a live listener (read-cost control, see §10).
+- The UI reads from Dexie through `liveQuery`. It never waits for the network.
+- Manager writes go to Dexie first and enqueue a durable, coalesced sync operation.
+- Firestore SDK persistence is **off**. Auth persistence is on.
+- Zustand holds UI and session state only, never Kameti data.
+- Creating, joining, invite management and Renew need a connection. Payment recording works offline.
 
----
+## 2. Stack
 
-## 2. Tech Stack & External Dependencies
+| Area | Choice |
+|------|--------|
+| UI | React 19, TypeScript, Vite |
+| Routing | React Router 7, lazy routes |
+| Styling | Tailwind 4 `@theme` tokens from [DESIGN](DESIGN.md) |
+| State / validation | Zustand, Zod 4 |
+| Local data | Dexie |
+| Dates | date-fns + date-fns-tz, `Asia/Karachi` |
+| PWA | vite-plugin-pwa (Workbox); precaches static assets only |
+| Backend | Firebase Auth (Google), Firestore, Hosting, App Check |
+| Tooling | npm, oxlint, Vitest, Playwright, Firebase emulator, GitHub Actions |
 
-| Layer | Choice | Why |
-|---|---|---|
-| UI | React 19 + TypeScript | Stability, ecosystem, typed safety across the whole app |
-| Build | Vite | Fast dev loop, small PWA-friendly output |
-| Styling | Tailwind CSS | Small footprint, consistent mobile UI |
-| Components | shadcn/ui (selective) | Accessible primitives without a heavy runtime |
-| Routing | React Router | Lightweight, mature |
-| Local DB | Dexie (IndexedDB) | Offline source of truth |
-| State | Zustand | Small, no boilerplate, fine for UI/session state |
-| Backend | Firebase (Auth, Firestore, Hosting, App Check) | Fully managed, free-tier viable, matches offline+sync needs directly |
-| PWA | vite-plugin-pwa + Workbox | App-shell caching, install prompts |
-| i18n | i18next + react-i18next | English / Urdu / Roman Urdu |
-| Dates | date-fns | Lightweight; all date math fixed to Asia/Karachi |
-| Validation | Zod | Runtime validation at every Firestore read/write boundary |
-| Testing | Vitest, Testing Library, Playwright | Unit, component, and real-browser/PWA testing |
-| QR | `qrcode` (client-side generation) | No server-side rendering needed |
-
-**No Redis. No containers. No custom API server.** These are cut deliberately, not by omission — there's no compute layer that needs them.
-
----
-
-## 3. Component Responsibilities
-
-### Frontend (owns almost everything)
-- **UI/UX rendering** — React components, mobile-first, per PRD screens.
-- **State management** — Zustand holds ephemeral UI/session state only (current route params, open modals, form drafts). It does **not** hold Kameti data — that always comes from Dexie via the repository, so UI state and persisted data can never drift apart.
-- **Client routing** — route guards redirect unauthenticated users to sign-in; this is UX convenience only, not a security boundary (see §5).
-- **Business logic** — `kametiEngine` (turn calculation, current period, countdowns, paid/remaining counts) is pure functions, no I/O, fully unit-testable, called identically from any screen that needs it.
-- **Sync Engine** — queues writes, retries with backoff, resolves the local vs. remote version on reconnect (last-write-wins per document, safe because of the single-writer model).
-
-### "Backend" (Firebase-managed)
-- **Data validation & authorization** — Firestore Security Rules are the actual backend logic layer: they enforce who can write what, and validate document shape and the member-cap invariant on every write.
-- **Persistence & sync transport** — Firestore.
-- **Identity** — Firebase Auth (Google OAuth2), no custom session/token code needed; the SDK attaches the ID token automatically.
-- **Background jobs** — none required for V1. (Noted as a deliberate non-feature: cycle-complete/archive status is a *computed* value from dates, not a stored transition, so nothing needs to run on a schedule to update it.)
-
----
-
-## 4. Codebase, File & Folder Structure
-
-Single repository — a split frontend/backend repo isn't justified when there's no backend codebase.
+## 3. Code layout
 
 ```
-misaq/
-├── public/
-│   ├── manifest.json
-│   └── icons/
-├── firebase/
-│   ├── firestore.rules
-│   └── firestore.indexes.json
-├── src/
-│   ├── app/                      # route definitions, top-level layout
-│   ├── features/
-│   │   ├── auth/
-│   │   ├── dashboard/
-│   │   ├── kameti-create/
-│   │   ├── kameti-manager-view/
-│   │   ├── kameti-contributor-view/
-│   │   └── kameti-archive/
-│   ├── core/
-│   │   ├── engine/                # kametiEngine.ts — pure turn/period logic, zero I/O
-│   │   ├── repository/            # generic Repository<T>, one implementation, all features use it
-│   │   ├── db/                    # Dexie schema + migrations
-│   │   ├── sync/                  # sync queue, retry, conflict handling
-│   │   └── firebase/              # SDK init, converters, App Check setup
-│   ├── components/                # shared UI (Button, Card, TurnCountdown, etc.)
-│   ├── store/                     # Zustand stores (UI/session only)
-│   ├── i18n/                      # en / ur / ur-Roman resource files
-│   ├── types/                     # shared TypeScript types/interfaces
-│   └── utils/
-├── tests/
-├── .env.development
-├── .env.staging
-├── .env.production
-└── firebase.json
+src/app            router, shell, providers, guards
+src/features       one folder per screen area
+src/components     display-only component library
+src/core           engine, repository, db, sync, firebase, validation, dates, currency, errors
+src/store, hooks, utils, types
+firebase/          firestore.rules, firestore.indexes.json
+tests/             unit, component, rules, e2e
 ```
 
-**Naming convention:** feature folders are noun-based (`kameti-create`, not `create-kameti-screen`); every cross-feature concept (engine, repository, db, sync) lives once under `core/` — nothing feature-specific gets duplicated, per your DRY requirement.
+Dependency direction is enforced by `.dependency-cruiser.cjs`.
 
----
+## 4. Data model
 
-## 5. Authentication, Roles & Authorization
-
-- **Mechanism:** Firebase Authentication, Google provider only. The Firebase SDK manages the ID token lifecycle (refresh, attach-to-request) internally — there is no custom JWT issuance or session store to build or maintain.
-- **No backend session handling exists because there's no backend to hold a session.** The client always talks directly to Firestore, authenticated by the SDK.
-- **Role model:** roles are not stored on the user — they're derived per-document.
-  - Manager = `kameti.managerId === auth.uid`
-  - Contributor = `auth.uid` present in `kameti.memberIds`
-- **Authorization enforcement — the real security boundary is Firestore Security Rules, not the client.** Example logic (not literal syntax):
-  - Only `managerId` may write `amount`, `frequency`, `memberOrder`, `status`, or any `periods/*` document.
-  - Any `memberIds` holder may read the Kameti doc and its `periods` subcollection, and may write nothing.
-  - Join operation may only append to `memberIds` if `memberIds.length < memberCap`, executed as a transaction (see §7) so the rule evaluates against the true committed state.
-- **Client-side route guards** exist purely so an unauthenticated user sees a sign-in screen instead of an error — never treat them as the enforcement point.
-
----
-
-## 6. Database Architecture & Schema
-
-Firestore (NoSQL, document-based). No SQL, no ORM, no traditional migrations.
-
-### Collections
-
-**`users/{uid}`**
 ```
-displayName: string
-email: string
-language: 'en' | 'ur' | 'ur-Roman'
-createdAt: timestamp
+/users/{uid}
+/kametis/{kametiId}
+/kametis/{kametiId}/periods/{periodId}
+/kametis/{kametiId}/joins/{uid}
+/invites/{token}
 ```
 
-**`kametis/{kametiId}`**
-```
-name: string
-managerId: string (uid)
-amount: number
-frequencyValue: number
-frequencyUnit: 'days' | 'weeks' | 'months'
-memberCap: number
-memberIds: string[]              # embedded — small (5–20), one read gets the whole roster
-memberOrder: { uid: string, turnIndex: number }[]
-status: 'processing' | 'active' | 'completed'
-startedAt: timestamp | null
-firstTurnDate: timestamp | null
-updatedAt: timestamp             # cheap change-detection field, see §10
-version: number                  # incremented on every write, backstop for the sync engine
-createdAt: timestamp
-```
+Domain and local records use ISO 8601 UTC strings; Firestore `Timestamp` exists only in `core/firebase` converters.
 
-**`kametis/{kametiId}/periods/{periodId}`** (subcollection — grows over time, kept separate from the main doc so it never bloats the doc read on the dashboard)
-```
-periodIndex: number
-turnHolderUid: string
-startDate: timestamp
-endDate: timestamp
-payments: { [uid: string]: 'paid' | 'pending' }
-```
+| Record | Fields |
+|--------|--------|
+| `users` | `displayName`, `email`, `phone`, `photoUrl?`, `onboardingComplete`, `createdAt`, `updatedAt` |
+| `kametis` | `name`, `managerId`, `amount` (PKR), `frequencyValue`, `frequencyUnit` (`days`/`weeks`/`months`), `memberCap`, `memberIds[]`, `memberNames{uid: name}`, `memberOrder[]` (index = turn), `status` (`processing`/`active`/`completed`), `startedAt?`, `firstTurnDate?`, `renewedFrom?`, `version`, `schemaVersion`, `createdAt`, `updatedAt` |
+| `periods` | `kametiId`, `periodIndex`, `turnHolderUid`, `amount`, `managerId`, `memberIds[]`, `startDate`, `endDate`, `payments{uid: {status, updatedAt, updatedBy}}`, `history[]` (`{uid, status, at, by}`), `createdAt` |
+| `joins` | `token`, `createdAt` |
+| `invites` | `kametiId`, `createdBy`, `kametiName`, `amount`, `frequencyValue`, `frequencyUnit`, `managerName`, `status` (`active`/`revoked`), `createdAt`, `expiresAt` |
 
-### Indexing
-- Composite index: `kametis` where `memberIds array-contains {uid}` + order by `updatedAt` — needed for the Contributor dashboard query.
-- Composite index: `kametis` where `managerId == {uid}` + order by `createdAt` — Manager dashboard query.
-- No manual indexing needed on `periods` — always queried by parent + `periodIndex`, which Firestore handles natively.
+- `completed` is shown to users as **Archived**.
+- If the Manager is also a member (F-38), their uid is in `memberIds` and `memberOrder`. They appear once on the dashboard, under "Kametis I Manage".
+- Names are snapshots taken at join or Renew, so no profile reads are needed. Phone and email are never copied.
+- `payments` is the current state. `history` is append-only.
 
-### "Migrations"
-Firestore is schema-less at the database level, so migration = a `schemaVersion` field per document type plus a small client-side migration function that upgrades a document's shape on read if it's behind. For the rare case of a breaking change already in production, a one-off admin script (run manually, not a standing pipeline) batch-updates existing documents. No migration framework is justified at this scale.
+### Queries and indexes
 
----
+Dashboard: `kametis` where `managerId == uid`, plus `kametis` where `memberIds array-contains uid`. Both are indexed by `updatedAt`. Each card also needs the current period (about 2 reads per Kameti). History and timeline load on **Learn More**. Live listeners only for the open Kameti or join pool.
 
-## 7. API & Integration Specifications
+## 5. Lifecycle
 
-There is no REST/GraphQL API — the Firestore SDK **is** the API, governed entirely by Security Rules. What would normally be "endpoints" are instead typed client-side operations, each wrapping a specific Firestore call pattern:
+| Step | Behaviour |
+|------|-----------|
+| Create | `status: processing`. `memberIds` is empty, or the Manager alone. An invite is created |
+| Invite | Link `/kameti/join?token=<random UUID>`; the QR encodes the same link. Reusable until expiry (7 days), revocation or Start |
+| Join | Preview reads the invite only. One transaction writes `joins/{uid}` and appends to `memberIds` and `memberNames`, within the cap |
+| Order | Manager drags members into `memberOrder` |
+| Start / Force Start | Manager enters the first turn date and previews Member -> Date. One batch sets `active`, creates all periods (one per member) and revokes the invite. Unfilled slots are dropped |
+| Payments | Manager updates `payments` and appends to `history` |
+| Edit details | Name, amount, frequency. Periods that already began keep their amount, dates and records; future periods are recalculated |
+| Remove member | Processing: remove from the roster. Active: only before their turn; delete the last future period, shift later turn holders, and strip their uid from every `memberIds` |
+| Complete | When the last period ends, the Manager's app sets `completed` |
+| Renew | New Kameti with `renewedFrom`, pre-filled members and editable details, in `processing`; then the normal Start flow with a new date. The old one is untouched |
+| Delete | Only while `processing` |
 
-| Operation | Firestore pattern | Notes |
-|---|---|---|
-| `createKameti(data)` | Single doc `set` on `kametis/{id}` | Client-generated ID, `status: 'processing'` |
-| `joinKameti(kametiId)` | `runTransaction`: read doc, check `memberIds.length < memberCap`, append uid | Prevents last-slot race condition (§ below) |
-| `startKameti(kametiId, firstTurnDate)` | Doc `update`, `status → 'active'` | Manager-only, rule-enforced |
-| `forceStartKameti(kametiId, firstTurnDate)` | Doc `update`, `status → 'active'` with current `memberIds` as final roster | Same write path as `startKameti`, difference is only in UI + no cap-reached check |
-| `markPayment(kametiId, periodId, uid, status)` | `update` on `periods/{periodId}.payments.{uid}` | Manager-only |
-| `renewKameti(kametiId)` | `create` new `kametis` doc, copy name/amount/frequency/memberOrder, `status: 'processing'`, new QR/link | Original stays in `completed` |
+Turn math lives only in `core/engine`. Monthly steps clamp to the last day of the month. Contributors see "Your turn has passed" once their period is over.
 
-**Error handling:** every operation wraps Firestore errors into one of three app-level error types — `PermissionDenied`, `Offline` (queued, not failed), `Conflict` (version mismatch, re-fetch and retry) — surfaced to the UI as one consistent toast/inline pattern, not per-screen custom handling.
+## 6. Sync and conflicts
 
-**Concurrency fix for the join race condition:** `joinKameti` must be a `runTransaction`, not a plain read-then-write. The transaction re-reads `memberIds` at commit time, so two simultaneous joins on the last open slot serialize correctly — one succeeds, one gets a `Conflict` and a "Kameti is full" message. The Security Rule capping `memberIds.length <= memberCap` is the backstop if a client ever bypasses the transaction, not the primary mechanism.
+- Single writer: only the Manager changes a Kameti's records.
+- Repeated unsynced changes to the same record coalesce; `history` entries are all kept.
+- `version` increases on each Manager write to the Kameti. A mismatch is a conflict: fetch again and replace local data.
+- Only connectivity errors retry, with capped backoff. Permission, validation and conflict errors surface in the UI.
+- UI states: Offline -> Saved Locally -> Syncing -> Synced.
+- A service-worker update must never delete local data or queued operations.
 
----
+## 7. Environments and delivery
 
-## 8. Environment & Secrets Management
+`misaq-dev`, `misaq-staging`, `misaq-prod`, all on Spark. Variables are listed in `.env.example`; Firebase client config is not secret. `VITE_MOCK_MODE=true` runs without Firebase and is rejected in production builds.
 
-Firebase client config (`apiKey`, `projectId`, etc.) is not a secret — it's safe to ship in the client bundle, since real enforcement is in Security Rules, not by hiding config. What's actually managed per environment:
+CI runs on every PR. `staging` deploys automatically; `main` deploys to production after approval. See [README](../README.md).
 
-| Variable | Dev | Staging | Prod |
-|---|---|---|---|
-| `VITE_FIREBASE_PROJECT_ID` | misaq-dev | misaq-staging | misaq-prod |
-| `VITE_FIREBASE_API_KEY` | per-project | per-project | per-project |
-| `VITE_APP_CHECK_SITE_KEY` | reCAPTCHA v3 dev key | staging key | prod key |
-| `VITE_ENV` | development | staging | production |
+## 8. Performance targets
 
-- Three separate Firebase projects (dev/staging/prod) — never share Firestore data or rules across environments.
-- App Check secret (server-side attestation key, if using a custom provider) is the one genuine secret, held in Firebase's own console, never in the repo.
-- `.env.*` files are gitignored; CI injects the correct one per deploy target.
+Cached dashboard usable in about 2 seconds (NFR-01). Mobile first, 360–430px. Payment toggles give feedback immediately. Bundle budgets are in `perf-budgets.json`.
 
----
+## 9. Not yet implemented
 
-## 9. Deployment & DevOps Pipeline
-
-- **Build:** `vite build` → static assets + service worker.
-- **Hosting:** Firebase Hosting, serves the static bundle + is the CDN. No containerization — there's no server process to containerize.
-- **CI/CD:** GitHub Actions.
-  - PR opened → run lint, typecheck, unit tests (Vitest), Playwright smoke tests.
-  - Merge to `staging` → deploy to `misaq-staging` (Hosting + Firestore Rules + indexes).
-  - Merge to `main` → deploy to `misaq-prod`, same pipeline, manual approval gate before the prod deploy step.
-- **Rules deploy:** `firestore.rules` and `firestore.indexes.json` are deployed in the same pipeline as the app, never edited by hand in the Firebase console — the repo is the source of truth for rules.
-- No Kubernetes, no Docker registry, no server fleet — intentionally, since Hosting + Firestore is fully managed and this is a single small PWA, not a multi-service system.
-
----
-
-## 10. Scalability & Performance Strategy
-
-Scaling here means controlling **Firestore read/write cost**, not server capacity — there's no server to scale.
-
-- **No live listeners on the dashboard.** Dashboard data loads from Dexie cache on open; a background check reads only each visible Kameti's `updatedAt` field (cheap, single-field reads) and pulls the full doc only if it changed.
-- **Live listener only on the currently open Kameti detail screen** — the one place a user is actively watching for change.
-- **Embedded `memberIds`/`memberOrder` arrays** instead of a members subcollection — one doc read returns the full roster for typical Kameti sizes (5–20 people), instead of N reads.
-- **Periods as a subcollection**, not embedded — keeps the main Kameti doc small and cheap to read/listen to, since periods only grow.
-- **Caching/CDN:** Firebase Hosting's CDN handles static asset caching automatically; no separate CDN layer needed. No Redis — there's no server-side compute that would benefit from a cache in front of it; the client's own Dexie store already serves that role for data.
-- **Horizontal scaling:** automatic and managed by Firebase — not something this app's architecture needs to plan for directly. The actual scaling risk is Spark-tier read/write quotas, which is why every design choice above optimizes for read count first.
-- **Load balancing:** not applicable — no origin server to balance load across.
+Invites and join records, QR, `memberNames`, payment `history`, Manager-as-member, member removal, delete, Renew rules, and most feature screens. The current rules allow joining without an invite, so **do not launch** before SECURITY §3 is implemented and tested.
