@@ -6,20 +6,7 @@ import { firestoreKametiSchema, firestorePeriodSchema, firestoreUserSchema } fro
 
 const toIso = (value: unknown): unknown => (value instanceof Timestamp ? value.toDate().toISOString() : value)
 
-const timestampOrNull = (iso: string | undefined): Timestamp | undefined => (iso ? Timestamp.fromDate(new Date(iso)) : undefined)
-
 export const kametiConverter = {
-  // Writes go through kametiActions with server timestamps; this toFirestore is the fallback path.
-  // Optional fields are deleted (never set to undefined) — Firestore rejects undefined values.
-  toFirestore: (kameti: Kameti): DocumentData => {
-    const data: DocumentData = { ...kameti, createdAt: timestampOrNull(kameti.createdAt), updatedAt: timestampOrNull(kameti.updatedAt) }
-    const optional = { startedAt: timestampOrNull(kameti.startedAt), firstTurnDate: timestampOrNull(kameti.firstTurnDate) }
-    for (const [key, value] of Object.entries(optional)) {
-      if (value) data[key] = value
-      else delete data[key]
-    }
-    return data
-  },
   fromFirestore: (snapshot: { data: () => DocumentData }): Kameti => {
     const data = snapshot.data()
     return firestoreKametiSchema.parse({

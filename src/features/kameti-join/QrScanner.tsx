@@ -13,7 +13,7 @@ export function QrScanner({ onResult }: { onResult: (text: string) => void }) {
   useEffect(() => {
     let stopped = false
     let stream: MediaStream | undefined
-    let frame = 0
+    let timer = 0
 
     async function start() {
       if (!navigator.mediaDevices?.getUserMedia) {
@@ -44,9 +44,11 @@ export function QrScanner({ onResult }: { onResult: (text: string) => void }) {
           if (detector) {
             text = (await detector.detect(el).catch(() => []))[0]?.rawValue
           } else if (jsQR && context) {
-            canvas.width = el.videoWidth
-            canvas.height = el.videoHeight
-            context.drawImage(el, 0, 0)
+            // A QR code reads fine at 640px; full camera frames only drain the battery.
+            const scale = Math.min(1, 640 / el.videoWidth)
+            canvas.width = Math.round(el.videoWidth * scale)
+            canvas.height = Math.round(el.videoHeight * scale)
+            context.drawImage(el, 0, 0, canvas.width, canvas.height)
             text = jsQR(context.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height)?.data
           }
           if (text && !stopped) {
@@ -55,7 +57,7 @@ export function QrScanner({ onResult }: { onResult: (text: string) => void }) {
             return
           }
         }
-        frame = requestAnimationFrame(() => void tick())
+        timer = window.setTimeout(() => void tick(), 200)
       }
       void tick()
     }
@@ -63,7 +65,7 @@ export function QrScanner({ onResult }: { onResult: (text: string) => void }) {
     void start()
     return () => {
       stopped = true
-      cancelAnimationFrame(frame)
+      clearTimeout(timer)
       stream?.getTracks().forEach((track) => track.stop())
     }
     // onResult is intentionally read once: the scanner restarts only when mounted again.

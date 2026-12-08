@@ -14,6 +14,15 @@ Short name: **MISAQ**. A mobile-first installable PWA. English only. PKR only, `
 | [`docs/DESIGN.md`](docs/DESIGN.md) | Design system (tokens, components, typography) |
 | [`docs/DECISIONS.md`](docs/DECISIONS.md) | Architecture decision log |
 
+## Team and test login
+
+| Member | Built |
+|---|---|
+| Abdul Ahad (24F-0727) | Design system, hi-fi screens, application code, back end, deployment |
+| Hannan (24F-0814) | A/B exploration, critique sessions, prototype checking, documentation |
+
+No test login is needed: set `VITE_MOCK_MODE=true` for a demo user with sample Kametis. The live site uses your own Google account.
+
 ## Quick start
 
 Requires **Node 22+** (see `.nvmrc`).
@@ -37,10 +46,10 @@ With `VITE_MOCK_MODE=true` the app runs entirely offline: Google sign-in is mock
 | `npm run typecheck` | `tsc -b` (strict, covers `src` and `tests`) |
 | `npm run test` | Unit (node) + component (jsdom) suites via Vitest |
 | `npm run test:rules` | Firestore Rules tests under the emulator — needs **JDK 21+** |
-| `npm run e2e` | Playwright smoke tests against the production preview |
+| `npm run e2e` | Builds in mock mode and runs the Playwright smoke tests (leaves a mock build in `dist/`) |
 | `npm run depcheck` | Enforce the dependency-ownership graph |
 | `npm run check-bundle` | Fail when `dist/` exceeds `perf-budgets.json` |
-| `npm run icons` | Regenerate PWA icons from `public/favicon.svg` |
+| `npm run icons` | Regenerate PWA icons from `src/assets/app-icon.png` |
 
 ## Testing
 
@@ -52,12 +61,12 @@ With `VITE_MOCK_MODE=true` the app runs entirely offline: Google sign-in is mock
 ## Branching & CI/CD
 
 ```
-feature branch → PR (CI must pass) → staging branch → auto-deploy → main branch → approval → production
+feature branch → PR (CI must pass) → main branch → CI again → production
 ```
 
 - **CI** (`.github/workflows/ci.yml`): lint, typecheck, depcheck, unit + component tests, Rules tests (emulator), Playwright smoke, build + bundle budget, dependency review on PRs.
 - **Staging** (`deploy-staging.yml`): every push to `staging` builds with staging config and deploys Hosting + Rules + Indexes to `misaq-staging`.
-- **Production** (`deploy-prod.yml`): every push to `main` deploys to `misaq-amanat` (https://misaq-amanat.web.app). It waits for approval only if the `production` environment has required reviewers.
+- **Production** (`deploy-prod.yml`): every push to `main` runs the CI jobs and, only if they pass, deploys to `misaq-amanat` (https://misaq-amanat.web.app). It waits for approval only if the `production` environment has required reviewers.
 - Firestore Rules and indexes are deployed from this repo only — never edit them in the Firebase console.
 
 ### One-time setup (operator)
@@ -71,4 +80,4 @@ feature branch → PR (CI must pass) → staging branch → auto-deploy → main
 
 React 19 + Vite + Tailwind 4, with Zustand for UI/session state only. Kameti data is read through repositories backed by **Dexie/IndexedDB**; Manager changes are saved locally first and synced to **Firestore** when online. Firestore Security Rules are the only authorization boundary. Turn logic lives in `src/core/engine`, anchored to `Asia/Karachi`. Everything runs on the Firebase free tier. See [`docs/TRAD.md`](docs/TRAD.md).
 
-**Status:** foundation only. Several parts of the design are not built yet (TRAD §9).
+**Status:** the V1 features are built. What is left is listed in TRAD §9.

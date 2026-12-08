@@ -1,9 +1,9 @@
 import { Suspense, lazy, type ComponentType, type LazyExoticComponent } from 'react'
-import { Link, Navigate, Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes } from 'react-router-dom'
 import { RouteGuard } from './RouteGuard'
 import { AppShell } from './AppShell'
 import { DesktopLayout } from './DesktopLayout'
-import { Button, LoadingState, StatusScreen } from '../components'
+import { LoadingState, StatusScreen, ButtonLink } from '../components'
 
 // Route-level lazy boundaries keep optional features out of the initial shell chunk (plan §15.2).
 const SignInScreen = lazy(() => import('../features/auth/SignInScreen'))
@@ -89,9 +89,7 @@ function NotFound() {
       title="Page not found"
       message="This page doesn't exist or has moved."
       action={
-        <Link to="/dashboard" className="contents">
-          <Button className="w-full" tabIndex={-1}>Home</Button>
-        </Link>
+        <ButtonLink to="/dashboard" className="w-full">Home</ButtonLink>
       }
     />
   )

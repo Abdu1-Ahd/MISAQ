@@ -142,12 +142,11 @@ Common to all screens: 360 × 800 px mobile frame, Plus Jakarta Sans, icon + lab
 |---|---|---|
 | Edit (pencil) | App bar icon | Manager only, before Start. Opens S-16. |
 | Delete (trash) | App bar icon | Manager only, before Start (F-40). Opens the Delete Kameti dialog. |
-| Join pool card | Card + progress | "7 of 10 joined", open slots badge. |
-| Invite members | Button | Opens S-07. |
-| Turn order list | Member rows | Drag handle, turn number, name, remove (X). |
-| More members row | Text | Collapsed rows. |
-| Force start (n) | Secondary button | Opens confirm dialog. |
-| Start (needs n) | Primary button | Enabled when cap is full. |
+| Join count | Count + progress | "7/10", spots open. |
+| Member grid | Numbered circles | Tap a member to remove them (confirm dialog). Open spots open S-07. |
+| Invite | Primary button | Opens S-07. |
+| Start with n members | Secondary button | Shown from 2 members. Opens S-06. |
+| Start | Primary button | Replaces both when the cap is full. |
 
 ### S-06 Schedule preview
 | Profile | |
@@ -159,7 +158,7 @@ Common to all screens: 360 × 800 px mobile frame, Plus Jakarta Sans, icon + lab
 |---|---|---|
 | First turn date | Input | Required. |
 | Summary | Card | Amount, frequency, members. |
-| Schedule table | Table | Turn number → member → date. |
+| Schedule list | Rows | Turn number → member → date, with up and down arrows to change the order. |
 | Confirm check | Checkbox | "Details are correct". |
 | Confirm and start | Primary button | Opens Start dialog. Locks order. |
 

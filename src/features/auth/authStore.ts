@@ -16,6 +16,8 @@ interface AuthState {
   sessionExpired: boolean
   /** Set while the user's own Sign out is in flight, so it isn't reported as an expired session. */
   signingOut: boolean
+  /** The user tapped Sign out, so whoever signs in next starts on Home, not on this person's page. */
+  signedOutByChoice: boolean
   setOnboardingComplete: (value: boolean | null) => void
   setStatus: (status: AuthStatus, uid?: string | null) => void
   signOut: () => Promise<void>
@@ -29,6 +31,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   setProfileReady: (profileReady) => set({ profileReady }),
   sessionExpired: false,
   signingOut: false,
+  signedOutByChoice: false,
   setOnboardingComplete: (onboardingComplete) => set({ onboardingComplete }),
   setStatus: (status, uid = null) =>
     set((state) => ({
@@ -36,6 +39,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       uid: status === 'signed-in' ? (uid ?? MOCK_UID) : null,
       sessionExpired: status === 'signed-out' ? state.sessionExpired || (state.status === 'signed-in' && !state.signingOut) : false,
       signingOut: false,
+      signedOutByChoice: status === 'signed-out' && (state.signingOut || state.signedOutByChoice),
       profileReady: status === state.status ? state.profileReady : isMockMode,
       onboardingComplete: status === 'signed-in' ? state.onboardingComplete : null,
     })),

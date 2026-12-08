@@ -86,6 +86,8 @@
 
   body {
     margin: 0;
+    /* A name typed as one long word wraps instead of pushing buttons off the screen. */
+    overflow-wrap: break-word;
     min-width: 320px;
     min-height: 100vh;
     background: var(--color-canvas);

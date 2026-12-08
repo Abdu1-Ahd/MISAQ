@@ -5,8 +5,9 @@ import { kametiRepository, type KametiDetail } from '../../core/repository/kamet
 import { getCountdown, getOwnTurn, getTurnTimeline } from '../../core/engine/kametiEngine'
 import { useAuthStore } from '../auth/authStore'
 import { useNow } from '../../hooks/useNow'
-import { Badge, Button, CalendarTile, HomeHeader, Screen, Skeleton } from '../../components'
-import { currentPeriodOf, isFinished, paymentSummary } from '../kameti-shared/useKameti'
+import { Badge, ButtonLink, CalendarTile, HomeHeader, Screen, Skeleton } from '../../components'
+import { periodRepository } from '../../core/repository/periodRepository'
+import { currentPeriodOf, formatDayMonth, isFinished, paymentSummary } from '../kameti-shared/useKameti'
 import { cn } from '../../utils/cn'
 import type { UserId } from '../../types/common'
 
@@ -21,6 +22,12 @@ export function useDashboard() {
     const subscription = kametiRepository.observeDashboardDetails(uid).subscribe(setDetails)
     return () => subscription.unsubscribe()
   }, [uid])
+
+  // Turns are recorded for every Kameti this Manager runs, not only the one they happen to open.
+  const day = now.toDateString()
+  useEffect(() => {
+    for (const { kameti } of details ?? []) if (kameti.managerId === uid) void periodRepository.ensurePeriods(kameti, new Date())
+  }, [details, uid, day])
 
   return useMemo(() => {
     const open = (details ?? []).filter((detail) => !isFinished(detail.kameti, now))
@@ -77,9 +84,9 @@ export function EmptyHome({ className }: { className?: string }) {
     <div className={cn('flex flex-col items-center gap-1 text-center', className)}>
       <h2 className="text-lg font-bold text-ink">No Kameti yet</h2>
       <p className="text-base text-ink-muted">Create one or join with a link.</p>
-      <Link to="/kameti/create" className="mt-3">
-        <Button tabIndex={-1}>Create a Kameti</Button>
-      </Link>
+      <ButtonLink to="/kameti/create" className="mt-3">
+        Create a Kameti
+      </ButtonLink>
       <JoinLink className="mt-2" />
     </div>
   )
@@ -114,22 +121,18 @@ export function HomeList({ home: { details, managed, contributing, uid, now } }:
 /** Entry to the scan-QR / enter-invite-code screen (/join). */
 export function JoinLink({ className = 'self-start' }: { className?: string }) {
   return (
-    <Link to="/join" className={className}>
-      <Button variant="secondary-outline" icon={<QrCode className="size-5" />} className="w-full" tabIndex={-1}>
-        Join Kameti
-      </Button>
-    </Link>
+    <ButtonLink to="/join" variant="secondary-outline" className={className}>
+      <QrCode className="size-5" /> Join Kameti
+    </ButtonLink>
   )
 }
 
 /** Desktop stand-in for the mobile Add Kameti FAB, beside Join Kameti. */
 export function AddKametiLink({ className }: { className?: string }) {
   return (
-    <Link to="/kameti/create" className={className}>
-      <Button icon={<Plus className="size-5" />} className="w-full" tabIndex={-1}>
-        Add Kameti
-      </Button>
-    </Link>
+    <ButtonLink to="/kameti/create" className={className}>
+      <Plus className="size-5" /> Add Kameti
+    </ButtonLink>
   )
 }
 
@@ -186,15 +189,18 @@ function ManagedCard({ detail: { kameti, periods }, now }: { detail: KametiDetai
     )
   }
   const period = currentPeriodOf(periods, now)
-  const { paid, total } = paymentSummary(kameti, period)
+  const { paid, total } = paymentSummary(kameti, period, now)
   const due = total - paid
+  // Before the first turn nothing is due yet.
+  const badge = !period ? <Badge tone="neutral">Soon</Badge> : due > 0 ? <Badge tone="pending">{due} due</Badge> : <Badge tone="paid">All paid</Badge>
+  const tileDate = period?.startDate ?? kameti.firstTurnDate
   return (
     <KametiCard
       to={`/kameti/${kameti.id}/manager`}
-      tile={period ? <CalendarTile date={period.startDate} /> : <WaitingTile />}
+      tile={tileDate ? <CalendarTile date={tileDate} /> : <WaitingTile />}
       name={kameti.name}
-      subtitle={`${paid} of ${total} paid`}
-      badge={due > 0 ? <Badge tone="pending">{due} due</Badge> : <Badge tone="paid">All paid</Badge>}
+      subtitle={period ? `${paid} of ${total} paid` : tileDate ? `First turn ${formatDayMonth(tileDate)}` : 'Starts soon'}
+      badge={badge}
       chevron
     />
   )
@@ -214,7 +220,7 @@ function ContributorCard({ detail: { kameti, periods }, uid, now }: { detail: Ka
   }
   const turn = getOwnTurn(getTurnTimeline(kameti, now), uid)
   const countdown = turn && getCountdown(turn.startDate, now)
-  const subtitle = !turn || !countdown ? 'Not in the turn list' : turn.state === 'current' ? 'Your turn now' : turn.state === 'passed' ? 'Turn passed' : `Turn in ${countdown.totalDays} days`
+  const subtitle = !turn || !countdown ? 'Not in the turn list' : turn.state === 'current' ? 'Your turn now' : turn.state === 'passed' ? 'Turn passed' : `Turn in ${countdown.totalDays} day${countdown.totalDays === 1 ? '' : 's'}`
   const status = currentPeriodOf(periods, now)?.payments[uid]?.status
   return (
     <KametiCard

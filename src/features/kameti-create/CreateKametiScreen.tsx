@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { Button, ChoiceGroup, InlineError, Input, Screen, Stepper, SwitchRow } from '../../components'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Button, ChoiceGroup, InlineError, Input, Screen, Stepper, SwitchRow, ButtonLink } from '../../components'
 import { DesktopTopBar } from '../profile/DesktopTopBar'
 import { useIsDesktop } from '../../hooks/useIsDesktop'
 import { kametiRepository } from '../../core/repository/kametiRepository'
@@ -29,19 +29,28 @@ export default function CreateKametiScreen() {
   const [isMember, setIsMember] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  /** The finished Kameti being renewed: its people come along (PRD F-37). */
+  const [previous, setPrevious] = useState<Kameti>()
 
   const from = params.get('from')
   useEffect(() => {
     if (!from) return
     void kametiRepository.getById(from as KametiId).then((source) => {
-      if (!source) return
+      if (!source || source.managerId !== uid) return
+      setPrevious(source)
+      setIsMember(source.memberIds.includes(source.managerId))
       setName(source.name)
       setAmount(source.amount)
       setOtherAmount(!PRESET_AMOUNTS.includes(source.amount))
       setMembers(source.memberOrder.length)
       setFrequency(source.frequencyUnit)
     })
-  }, [from])
+  }, [from, uid])
+
+  // Same people in the same order; the Manager's own place follows the switch.
+  const old = previous?.memberOrder ?? []
+  const roster = uid ? [...(isMember && !old.includes(uid) ? [uid] : []), ...old.filter((member) => isMember || member !== uid)] : []
+  const cap = Math.max(members, roster.length)
 
   const nameError = name.trim().length < 2 ? 'Enter a name (at least 2 letters).' : name.trim().length > 60 ? 'Keep the name under 60 letters.' : undefined
   const stepValid = [!nameError, !amountError(amount), true][step]
@@ -51,8 +60,8 @@ export default function CreateKametiScreen() {
     setSaving(true)
     setError(null)
     const nowIso = new Date().toISOString()
-    const roster = isMember ? [uid] : []
     const profile = await userRepository.getById(uid)
+    const nameFor = (member: UserId) => (member === uid ? (profile?.displayName ?? 'Member') : (previous?.memberNames?.[member] ?? 'Member'))
     const kameti: Kameti = {
       id: crypto.randomUUID() as KametiId,
       name: name.trim(),
@@ -60,10 +69,12 @@ export default function CreateKametiScreen() {
       amount,
       frequencyValue: 1,
       frequencyUnit: frequency,
-      memberCap: members,
+      memberCap: cap,
       memberIds: roster,
       memberOrder: roster,
-      memberNames: isMember ? { [uid]: profile?.displayName ?? 'Member' } : {},
+      // The Manager is named even when not a member: members need to know whom to pay.
+      memberNames: Object.fromEntries([uid, ...roster].map((member) => [member, nameFor(member)])),
+      ...(previous ? { renewedFrom: previous.id } : {}),
       status: 'processing',
       createdAt: nowIso,
       updatedAt: nowIso,
@@ -99,7 +110,8 @@ export default function CreateKametiScreen() {
       }}
     />
   )
-  const membersField = <Stepper label="Members" value={members} min={MIN_MEMBER_CAP} max={MAX_MEMBER_CAP} onChange={setMembers} />
+  const membersField = <Stepper label="Members" value={cap} min={Math.max(MIN_MEMBER_CAP, roster.length)} max={MAX_MEMBER_CAP} onChange={setMembers} />
+  const carried = previous && <p className="text-sm text-ink-muted">Members from last time come with you. You can remove people before you start.</p>
   const frequencyField = (
     <ChoiceGroup
       label="How often"
@@ -137,18 +149,17 @@ export default function CreateKametiScreen() {
             </div>
             <Labelled text="How often">{frequencyField}</Labelled>
             {memberSwitch}
+            {carried}
           </section>
           <aside className="sticky top-4 flex flex-col gap-3 rounded-2xl border border-mint-border bg-card p-6">
             <h2 className="text-lg font-bold text-ink">Summary</h2>
-            <PayoutSummary members={members} amount={amount} />
+            <PayoutSummary members={cap} amount={amount} />
             <p className="text-sm text-ink-muted">{frequency === 'months' ? 'Every month' : 'Every week'} · you can invite members right after.</p>
             {error && <InlineError message={error} />}
             <Button type="submit" loading={saving} disabled={!valid} className="w-full">
               Create Kameti
             </Button>
-            <Link to="/dashboard" className="contents">
-              <Button variant="ghost" className="w-full" tabIndex={-1}>Cancel</Button>
-            </Link>
+            <ButtonLink to="/dashboard" variant="ghost" className="w-full">Cancel</ButtonLink>
           </aside>
         </form>
       </div>
@@ -175,9 +186,10 @@ export default function CreateKametiScreen() {
         {step === 2 && (
           <>
             {membersField}
-            <PayoutSummary members={members} amount={amount} />
+            <PayoutSummary members={cap} amount={amount} />
             {frequencyField}
             {memberSwitch}
+            {carried}
           </>
         )}
       </form>

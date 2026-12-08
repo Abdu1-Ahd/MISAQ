@@ -1,13 +1,29 @@
 import { database } from '../db/database'
 import { isMockMode } from '../config/env'
+import type { OpenedInvite } from '../firebase/invites'
 import type { Kameti } from '../../types/kameti'
 import type { KametiId, UserId } from '../../types/common'
 
-/** Invite screen data: the local copy if we have one, otherwise the Kameti fetched by its link id. */
-export async function fetchInvite(id: string): Promise<Kameti | undefined> {
-  const local = await database.kametis.get(id)
-  if (local || isMockMode) return local
-  return (await import('../firebase/remoteSync')).fetchKameti(id)
+export type { OpenedInvite }
+
+const invites = () => import('../firebase/invites')
+
+/** Invite screen data. Mock mode has no server, so there the link token is the Kameti id. */
+export async function fetchInvite(token: string, uid: UserId): Promise<OpenedInvite> {
+  if (isMockMode) return database.kametis.get(token)
+  return (await invites()).openInvite(token, uid)
+}
+
+/** The Manager's link token (needs a connection). */
+export async function inviteToken(kameti: Kameti): Promise<string> {
+  if (isMockMode) return kameti.id
+  return (await invites()).currentInvite(kameti.id, kameti.managerId)
+}
+
+/** Turns the old link off and makes a new one (PRD F-42). */
+export async function replaceInvite(kameti: Kameti): Promise<string> {
+  if (!isMockMode) await (await invites()).revokeInvites(kameti.id, kameti.managerId)
+  return inviteToken(kameti)
 }
 
 /** Join is a server transaction (never queued): two people taking the last spot must not both succeed. */

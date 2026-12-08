@@ -14,7 +14,7 @@
 | D8 | Tailwind 4 `@theme` tokens only | One source of styling |
 | D9 | Member names are snapshots taken at join or Renew | No per-member reads |
 | D10 | Periods carry `managerId` and `memberIds` | No extra lookups in period rules |
-| D11 | `memberOrder` is a list of user IDs; index = turn | Simple drag reorder |
+| D11 | `memberOrder` is a list of user IDs; index = turn | Simple reordering |
 | D12 | Any tab may drain the sync queue; each operation is claimed atomically | Simpler than leader election |
 | D13 | Only connectivity errors retry | Avoid wasting quota |
 | D14 | Roster as IDs on the Kameti, one record per period (not per member per period) | Far fewer reads on the free tier |

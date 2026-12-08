@@ -20,4 +20,7 @@ export interface SyncOperation {
   nextRetryAt: string
   error?: string
 }
+/** Roster edits as changes, not a whole list: a name adds or renames a member, null removes them. */
+export type MemberChanges = Record<string, string | null>
+
 export type SyncProcessor = (operation: SyncOperation) => Promise<void>

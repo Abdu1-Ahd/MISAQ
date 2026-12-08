@@ -1,0 +1,155 @@
+// What a Manager and members do in an ordinary month, each on their own phone.
+import { expect, test } from '@playwright/test'
+import { createKameti, inviteLink, join, newAccount, onboard, overflowsSideways, payer, phone, signIn, start, synced } from './user'
+
+test('A1 first visit: when Google cannot be reached, the message is in plain words', async ({ browser }) => {
+  const user = await phone(browser, 'Ayesha')
+  await user.page.goto('/')
+  await expect(user.page).toHaveURL(/\/sign-in$/)
+  // The harness blocks every outside address, as a bad network or an ad blocker would block Google's script.
+  await user.page.getByRole('button', { name: 'Continue with Google' }).click()
+  await expect(user.page.getByRole('alert')).toBeVisible()
+  await expect(user.page.getByRole('alert')).not.toContainText(/firebase|auth\//i)
+})
+
+test('B1–F3 a Kameti from creation to the first payments', async ({ browser }) => {
+  const manager = await newAccount(browser, 'Imran')
+  const id = await createKameti(manager, { name: 'Gulshan Family', members: 3 })
+  await synced(manager)
+  const link = await inviteLink(manager)
+
+  // B: Sara taps the WhatsApp link before ever using the app.
+  const sara = await phone(browser, 'Sara')
+  await sara.page.goto(link)
+  await expect(sara.page).toHaveURL(/\/sign-in$/)
+  await signIn(sara)
+  await onboard(sara)
+  await expect(sara.page, 'C1 returns to the invite after sign-up').toHaveURL(new RegExp(`${link}$`))
+  await expect(sara.page.getByText('Managed by Imran')).toBeVisible()
+  await sara.page.getByRole('button', { name: 'Join', exact: true }).click()
+  await expect(sara.page.getByText('Waiting to start')).toBeVisible()
+  await expect(manager.page.getByText('2/3'), 'C2 Manager sees Sara arrive without reloading').toBeVisible()
+
+  const bilal = await newAccount(browser, 'Bilal')
+  await join(bilal, link)
+  await expect(manager.page.getByText('All spots filled')).toBeVisible()
+
+  const late = await newAccount(browser, 'Late')
+  await late.page.goto(link)
+  await expect(late.page.getByRole('button', { name: 'Kameti is full' }), 'C3 a fourth person is turned away').toBeDisabled()
+
+  // D: start
+  await start(manager, id)
+  await synced(manager)
+  await expect(sara.page.getByText(/Turn \d of 3/), 'D1 Sara sees her turn without reloading').toBeVisible()
+  await expect(sara.page.getByText('Rs 30,000').first()).toBeVisible()
+  await expect(sara.page.getByRole('region', { name: 'Your payment this turn' })).toContainText('Pending')
+
+  await late.page.goto(link)
+  await expect(late.page.getByRole('heading', { name: 'Already started' }), 'D2 old link after Start').toBeVisible()
+
+  // E: collect money
+  await manager.page.goto(`/kameti/${id}/payments`)
+  await payer(manager, 'Sara', 'pending').click()
+  await expect(sara.page.getByRole('region', { name: 'Your payment this turn' }), 'E1 Sara sees Paid live').toContainText('Recorded by Imran')
+  await manager.page.getByRole('button', { name: 'Undo' }).click()
+  await expect(sara.page.getByRole('region', { name: 'Your payment this turn' }), 'E2 Undo reaches Sara').toContainText('Pending')
+  await payer(manager, 'Sara', 'pending').click()
+  await synced(manager)
+
+  // F: what members can see and do
+  await sara.page.getByText('Who paid').click()
+  await expect(sara.page.getByRole('listitem').filter({ hasText: 'Imran' }).first()).toBeVisible()
+  await sara.page.goto('/dashboard')
+  await expect(sara.page.getByRole('link', { name: /Gulshan Family/ })).toContainText('Paid')
+  await sara.page.goto(`/kameti/${id}/payments`)
+  await expect(sara.page.getByText('No access'), 'F2 member cannot open payments').toBeVisible()
+  for (const user of [manager, sara, bilal]) expect.soft(user.problems, `${user.name} console`).toEqual([])
+  for (const user of [manager, sara]) expect.soft(await overflowsSideways(user), `${user.name} sideways scroll`).toBe(false)
+})
+
+test('G1–G4 changes in the middle of a cycle', async ({ browser }) => {
+  const manager = await newAccount(browser, 'Nadia')
+  const id = await createKameti(manager, { name: 'Office', members: 3 })
+  await synced(manager)
+  const link = await inviteLink(manager)
+  const omar = await newAccount(browser, 'Omar')
+  await join(omar, link)
+  const hina = await newAccount(browser, 'Hina')
+  await join(hina, link)
+  await expect(manager.page.getByText('All spots filled')).toBeVisible()
+  await start(manager, id)
+  await synced(manager)
+
+  // G1: new amount
+  await manager.page.goto(`/kameti/${id}/edit`)
+  await manager.page.getByRole('radio', { name: '20,000' }).click()
+  await manager.page.getByRole('button', { name: 'Save' }).click()
+  await synced(manager)
+  await omar.page.goto(`/kameti/${id}/contributor`)
+  await expect.soft(omar.page.getByRole('region', { name: 'Your payment this turn' }), 'G1 the running turn keeps the old amount').toContainText('10,000')
+
+  // G2: rename
+  await manager.page.goto(`/kameti/${id}/edit`)
+  await manager.page.getByLabel('Name').fill('Office 2026')
+  await manager.page.getByRole('button', { name: 'Save' }).click()
+  await expect(omar.page.getByRole('heading', { name: 'Office 2026' }), 'G2 members see the new name live').toBeVisible()
+
+  // G3: remove someone still waiting
+  await hina.page.goto(`/kameti/${id}/contributor`)
+  await expect(hina.page.getByText(/Turn 3 of 3/)).toBeVisible()
+  await manager.page.goto(`/kameti/${id}/members`)
+  await manager.page.getByRole('button', { name: 'Remove Hina' }).click()
+  await manager.page.getByRole('button', { name: 'Remove', exact: true }).click()
+  await synced(manager)
+  await expect.soft(hina.page.getByText('No access'), 'G3 the removed person loses the open screen').toBeVisible()
+  await hina.page.goto('/dashboard')
+  await expect.soft(hina.page.getByText('No Kameti yet'), 'G3 and it leaves their Home').toBeVisible()
+  await expect.soft(omar.page.getByText(/Turn 2 of 2/), 'G3 others see 2 turns').toBeVisible()
+  await hina.page.goto(link)
+  await expect.soft(hina.page.getByText('Invite not found'), 'G4 their old link is dead').toBeVisible()
+  for (const user of [manager, omar, hina]) expect.soft(user.problems, `${user.name} console`).toEqual([])
+})
+
+test('H1–H4 months pass: next turn, finish, archive, renew', async ({ browser }) => {
+  const manager = await newAccount(browser, 'Tariq')
+  const id = await createKameti(manager, { name: 'Weekly Circle', members: 2, weekly: true })
+  await synced(manager)
+  const link = await inviteLink(manager)
+  const zain = await newAccount(browser, 'Zain')
+  await join(zain, link)
+  await expect(manager.page.getByText('All spots filled')).toBeVisible()
+  await start(manager, id)
+  await synced(manager)
+
+  const later = (days: number) => new Date(Date.now() + days * 86_400_000)
+  await manager.page.clock.install({ time: later(8) })
+  await manager.page.goto(`/kameti/${id}/payments`)
+  await expect(manager.page.getByRole('heading', { level: 1 })).toBeVisible()
+  await expect(manager.page.getByText('0/2'), 'H1 a new turn opens with nobody paid').toBeVisible()
+  await synced(manager)
+  await manager.page.goto(`/kameti/${id}/history`)
+  await expect(manager.page.getByRole('link', { name: /paid\. Open$/ })).toHaveCount(2)
+
+  await manager.page.clock.setSystemTime(later(30))
+  await manager.page.goto('/dashboard')
+  await expect(manager.page.getByRole('link', { name: /archive/i }), 'H2 finished goes to Archive').toBeVisible()
+  await synced(manager)
+  await manager.page.getByRole('link', { name: /archive/i }).click()
+  await expect(manager.page.getByText('Weekly Circle')).toBeVisible()
+  await zain.page.clock.install({ time: later(30) })
+  await zain.page.goto('/archive')
+  await expect(zain.page.getByText('Weekly Circle'), 'H3 member sees it archived').toBeVisible()
+
+  // H4: renew with the same people
+  await manager.page.getByRole('link', { name: 'Start Weekly Circle again' }).click()
+  await expect(manager.page.getByLabel('Name')).toHaveValue('Weekly Circle')
+  await manager.page.getByRole('button', { name: 'Next' }).click()
+  await manager.page.getByRole('button', { name: 'Next' }).click()
+  await manager.page.getByRole('button', { name: 'Create' }).click()
+  await expect(manager.page.getByText('All spots filled')).toBeVisible()
+  await synced(manager)
+  await zain.page.goto('/dashboard')
+  await expect(zain.page.getByRole('link', { name: /Weekly Circle/ }), 'H4 Zain is in the new one without a link').toContainText('Starts soon')
+  for (const user of [manager, zain]) expect.soft(user.problems, `${user.name} console`).toEqual([])
+})

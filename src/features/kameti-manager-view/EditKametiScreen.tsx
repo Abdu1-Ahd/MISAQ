@@ -4,6 +4,7 @@ import { X } from 'lucide-react'
 import { Button, ChoiceGroup, InlineError, Input, Screen, Stepper, SwitchRow, usePane, useToast } from '../../components'
 import { ManagerTabs } from './managerPane'
 import { kametiRepository } from '../../core/repository/kametiRepository'
+import { periodRepository } from '../../core/repository/periodRepository'
 import { MAX_MEMBER_CAP, MIN_MEMBER_CAP } from '../../core/config/constants'
 import { gate } from '../kameti-shared/gate'
 import { useKameti } from '../kameti-shared/useKameti'
@@ -56,21 +57,20 @@ export default function EditKametiScreen() {
     if (!kameti || !form || !valid) return
     setSaving(true)
     setError(null)
-    const namesWithManager = () => {
-      const names = { ...kameti.memberNames }
-      if (form.isMember) names[manager] = data.detail?.users[manager]?.displayName ?? names[manager] ?? 'Member'
-      else delete names[manager]
-      return names
-    }
+    const names = { ...kameti.memberNames, [manager]: data.detail?.users[manager]?.displayName ?? kameti.memberNames?.[manager] ?? 'Member' }
+    const membershipChanged = !locked && (form.isMember !== kameti.memberIds.includes(manager) || names[manager] !== kameti.memberNames?.[manager])
     try {
+      // Record any turn that has started at the old amount before the new one is saved.
+      await periodRepository.ensurePeriods(kameti, new Date())
       await kametiRepository.saveWithSync({
         ...kameti,
         name: form.name.trim(),
         amount: form.amount,
-        ...(locked ? {} : { memberCap: members, frequencyUnit: form.frequency, memberIds: withManager(kameti.memberIds), memberOrder: withManager(kameti.memberOrder), memberNames: namesWithManager() }),
+        memberNames: names,
+        ...(locked ? {} : { memberCap: members, frequencyUnit: form.frequency, memberIds: withManager(kameti.memberIds), memberOrder: withManager(kameti.memberOrder) }),
         updatedAt: new Date().toISOString(),
         version: kameti.version + 1,
-      }, 'updateKameti')
+      }, 'updateKameti', membershipChanged ? { [manager]: form.isMember ? names[manager]! : null } : undefined)
       showToast({ message: 'Saved', tone: 'success' })
       navigate(back)
     } catch {

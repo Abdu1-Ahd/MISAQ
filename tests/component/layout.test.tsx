@@ -1,46 +1,19 @@
-import { render, screen } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { AppHeader } from '../../src/components/layout/AppHeader'
-import { BottomNav } from '../../src/components/layout/BottomNav'
 import { BottomSheet } from '../../src/components/layout/BottomSheet'
-import { PageContainer } from '../../src/components/layout/PageContainer'
-
-describe('BottomNav', () => {
-  it('renders navigation with 48px targets inside a router', () => {
-    render(<MemoryRouter><BottomNav /></MemoryRouter>)
-    expect(screen.getByRole('navigation', { name: 'Primary navigation' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /home/i })).toHaveClass('touch-target')
-    expect(screen.getByRole('link', { name: /archive/i })).toHaveAttribute('href', '/archive')
-  })
-})
-
-describe('AppHeader', () => {
-  it('shows the brand and connectivity pill', () => {
-    render(<AppHeader />)
-    expect(screen.getByText('MISAQ')).toBeInTheDocument()
-    expect(screen.getByRole('status')).toHaveTextContent(/online|offline/i)
-  })
-})
 
 describe('BottomSheet', () => {
-  it('renders as a modal dialog when open and closes on Escape', async () => {
+  it('renders a named dialog when open and closes on Escape (the dialog cancel event)', () => {
     const onClose = vi.fn()
-    render(<BottomSheet open onClose={onClose} title="Reorder turns"><p>Content</p></BottomSheet>)
-    expect(screen.getByRole('dialog', { name: 'Reorder turns' })).toBeInTheDocument()
-    await userEvent.keyboard('{Escape}')
+    render(<BottomSheet open onClose={onClose} title="Invite"><p>Content</p></BottomSheet>)
+    // jsdom has no showModal, so the dialog counts as hidden here.
+    const dialog = screen.getByRole('dialog', { hidden: true })
+    expect(dialog).toHaveAttribute('aria-label', 'Invite')
+    fireEvent(dialog, new Event('cancel', { cancelable: true }))
     expect(onClose).toHaveBeenCalledOnce()
   })
   it('renders nothing when closed', () => {
     const { container } = render(<BottomSheet open={false} onClose={() => {}} title="x"><p>y</p></BottomSheet>)
     expect(container).toBeEmptyDOMElement()
-  })
-})
-
-describe('PageContainer', () => {
-  it('constrains to the mobile shell width', () => {
-    render(<PageContainer data-testid="page">content</PageContainer>)
-    expect(screen.getByTestId('page')).toHaveClass('max-w-[480px]')
   })
 })

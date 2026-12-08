@@ -17,6 +17,7 @@ export function RouteGuard({ children }: PropsWithChildren) {
   const onboardingComplete = useAuthStore((state) => state.onboardingComplete)
   const setOnboardingComplete = useAuthStore((state) => state.setOnboardingComplete)
   const profileReady = useAuthStore((state) => state.profileReady)
+  const signedOutByChoice = useAuthStore((state) => state.signedOutByChoice)
 
   useEffect(() => {
     if (status !== 'signed-in' || !uid || !profileReady) return
@@ -32,7 +33,7 @@ export function RouteGuard({ children }: PropsWithChildren) {
 
   if (status === 'loading') return <div className="grid min-h-screen place-items-center"><LoadingState /></div>
   // Keep the target (e.g. an invite link) so sign-in can return to it.
-  if (status === 'signed-out') return <Navigate to="/sign-in" replace state={{ from: pathname }} />
+  if (status === 'signed-out') return <Navigate to="/sign-in" replace state={signedOutByChoice ? undefined : { from: pathname }} />
   if (!profileReady || onboardingComplete === null) return <div className="grid min-h-screen place-items-center"><LoadingState /></div>
   if (onboardingComplete === false && pathname !== '/onboarding') return <Navigate to="/onboarding" replace state={{ from: pathname }} />
   return children

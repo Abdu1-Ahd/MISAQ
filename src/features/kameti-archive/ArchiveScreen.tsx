@@ -8,7 +8,7 @@ import { HomeHeader, Screen, Skeleton } from '../../components'
 import type { Kameti } from '../../types/kameti'
 import type { UserId } from '../../types/common'
 
-/** S-14 Archive: finished Kametis; the repeat icon starts a new one with the same settings. */
+/** S-14 Archive: finished Kametis; tap to see the record, or the repeat icon to start again with the same people. */
 export default function ArchiveScreen() {
   return (
     <Screen header={<HomeHeader showTabs />}>
@@ -40,12 +40,12 @@ export function ArchiveList() {
       ) : (
         completed.map((kameti) => (
           <div key={kameti.id} className="flex items-center gap-3 rounded-2xl border border-border-subtle bg-card p-4">
-            <div className="min-w-0 flex-1">
+            <Link to={`/kameti/${kameti.id}/${kameti.managerId === uid ? 'manager' : 'contributor'}`} className="min-w-0 flex-1">
               <p className="truncate text-base font-semibold text-ink">{kameti.name}</p>
               <p className="text-sm text-ink-muted">
                 Finished · {kameti.memberOrder.length}/{kameti.memberOrder.length}
               </p>
-            </div>
+            </Link>
             {kameti.managerId === uid && (
               <Link
                 to={`/kameti/create?from=${kameti.id}`}

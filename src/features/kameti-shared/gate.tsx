@@ -1,5 +1,4 @@
-import { Link } from 'react-router-dom'
-import { Button, Screen, Skeleton, StatusScreen } from '../../components'
+import { Screen, Skeleton, StatusScreen, ButtonLink } from '../../components'
 import type { useKameti } from './useKameti'
 
 /** "State: Loading" — skeleton bars in the screen frame. */
@@ -23,9 +22,7 @@ export function NoAccessScreen() {
       title="No access"
       message="Ask the Manager to invite you."
       action={
-        <Link to="/dashboard" className="contents">
-          <Button className="w-full" tabIndex={-1}>Back</Button>
-        </Link>
+        <ButtonLink to="/dashboard" className="w-full">Back</ButtonLink>
       }
     />
   )

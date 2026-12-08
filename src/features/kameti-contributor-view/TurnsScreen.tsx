@@ -3,7 +3,7 @@ import { Check, Star } from 'lucide-react'
 import { Screen, SpeakButton, usePane } from '../../components'
 import { formatCurrency } from '../../core/currency/formatCurrency'
 import { gate } from '../kameti-shared/gate'
-import { formatDayMonth, useKameti } from '../kameti-shared/useKameti'
+import { formatDayMonth, turnAmount, useKameti } from '../kameti-shared/useKameti'
 import { cn } from '../../utils/cn'
 
 type KametiData = ReturnType<typeof useKameti>
@@ -16,7 +16,6 @@ export default function TurnsScreen() {
   const blocked = gate(data)
   if (blocked) return blocked
   const { kameti } = data.detail!
-  const payout = kameti.amount * kameti.memberOrder.length
   const back = data.isManager ? `/kameti/${kameti.id}/manager` : `/kameti/${kameti.id}/contributor`
   // Desktop pane: My turn already shows the whole list beside it.
   if (pane && !data.isManager) return <Navigate to={`/kameti/${kameti.id}/contributor`} replace />
@@ -27,12 +26,15 @@ export default function TurnsScreen() {
       back={back}
       actions={<SpeakButton text={data.timeline.map((turn) => `${formatDayMonth(turn.startDate)}, ${data.nameOf(turn.userId)}`).join('. ')} />}
     >
-      <TurnList data={data} payout={payout} />
+      <TurnList data={data} />
     </Screen>
   )
 }
 
-export function TurnList({ data, payout }: { data: KametiData; payout: number }) {
+export function TurnList({ data }: { data: KametiData }) {
+  const { kameti, periods } = data.detail!
+  // A turn already recorded keeps the amount it was paid at.
+  const payout = (index: number) => turnAmount(kameti, periods.find((period) => period.periodIndex === index)) * kameti.memberOrder.length
   return (
       <ol className="flex flex-col">
         {data.timeline.map((turn, index) => {
@@ -51,10 +53,13 @@ export function TurnList({ data, payout }: { data: KametiData; payout: number })
                   <span className="size-3.5 rounded-full border-2 border-border-cool bg-canvas" />
                 )}
               </span>
-              <div className={cn('flex min-h-11 flex-1 items-center gap-3 rounded-xl px-3', mine && 'bg-mint-subtle')}>
+              <div className={cn('flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-xl px-3', mine && 'bg-mint-subtle')}>
                 <span className={cn('tnum w-16 text-base font-semibold', passed || mine ? 'text-ink' : 'text-ink-muted')}>{formatDayMonth(turn.startDate)}</span>
-                <span className={cn('flex-1 text-base font-semibold', mine ? 'text-primary' : 'text-ink')}>{data.nameOf(turn.userId)}</span>
-                {mine && <span className="tnum text-base font-semibold text-primary">{formatCurrency(payout)}</span>}
+                {/* A large payout drops under the name when the row is too narrow for both. */}
+                <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3">
+                  <span className={cn('min-w-0 flex-1 basis-16 text-base font-semibold', mine ? 'text-primary' : 'text-ink')}>{data.nameOf(turn.userId)}</span>
+                  {mine && <span className="tnum text-base font-semibold whitespace-nowrap text-primary">{formatCurrency(payout(turn.periodIndex))}</span>}
+                </span>
               </div>
               <span className="sr-only">{passed ? 'Passed' : turn.state === 'current' ? 'Current turn' : 'Upcoming'}</span>
             </li>

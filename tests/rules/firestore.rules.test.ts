@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest'
 import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing'
-import { collection, doc, getDoc, getDocs, query, serverTimestamp, setDoc, updateDoc, where } from 'firebase/firestore'
+import { arrayUnion, collection, doc, getDoc, getDocs, query, serverTimestamp, setDoc, updateDoc, where } from 'firebase/firestore'
 
 // Executable SECURITY.md: the role matrix (§1) and field-level validation (§3)
 // proven against the real Rules in the Firestore emulator. Run via npm run test:rules.
@@ -64,6 +64,25 @@ afterAll(async () => {
 const createKameti = (overrides: Record<string, unknown> = {}) =>
   setDoc(doc(dbFor(MANAGER), 'kametis', 'k1'), kametiFixture(overrides))
 
+const inDays = (days: number) => new Date(Date.now() + days * 86_400_000)
+
+const inviteFixture = (overrides: Record<string, unknown> = {}) => ({
+  kametiId: 'k1',
+  createdBy: MANAGER,
+  status: 'active',
+  createdAt: serverTimestamp(),
+  expiresAt: inDays(6),
+  ...overrides,
+})
+
+/** What opening the invite link does: record which invite this user holds. */
+async function holdInvite(uid: string, token = 't1', overrides: Record<string, unknown> = {}): Promise<void> {
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), 'invites', token), inviteFixture(overrides))
+    await setDoc(doc(ctx.firestore(), 'kametis', 'k1', 'joins', uid), { token, createdAt: serverTimestamp() })
+  })
+}
+
 // Writes any state directly, bypassing the rules, so each test can start from a known document.
 async function seedKameti(overrides: Record<string, unknown> = {}): Promise<void> {
   await testEnv.withSecurityRulesDisabled(async (ctx) => {
@@ -103,8 +122,10 @@ describe('kametis/{id} — create and read', () => {
     await assertFails(getDoc(doc(dbFor(OUTSIDER), 'kametis', 'k1')))
   })
 
-  it('lets any signed-in user fetch a Kameti that is still collecting members (invite link), but never list', async () => {
+  it('lets an invite holder fetch a Kameti that is still collecting members, but never list', async () => {
     await seedKameti()
+    await assertFails(getDoc(doc(dbFor(OUTSIDER), 'kametis', 'k1'))) // knowing the id is not enough
+    await holdInvite(OUTSIDER)
     await assertSucceeds(getDoc(doc(dbFor(OUTSIDER), 'kametis', 'k1')))
     await assertFails(getDocs(query(collection(dbFor(OUTSIDER), 'kametis'), where('memberIds', 'array-contains', MEMBER))))
     await assertFails(getDoc(doc(testEnv.unauthenticatedContext().firestore(), 'kametis', 'k1')))
@@ -129,6 +150,7 @@ describe('kametis/{id} — manager updates and joins', () => {
 
   it('enforces the join contract: self-append, exactly one, within cap', async () => {
     await seedKameti({ memberCap: 2 })
+    for (const uid of [MEMBER, MEMBER_2, MEMBER_3]) await holdInvite(uid)
     const join = (uid: string, memberIds: string[]) =>
       updateDoc(doc(dbFor(uid), 'kametis', 'k1'), { memberIds, updatedAt: serverTimestamp() })
     await assertSucceeds(join(MEMBER, [MEMBER]))
@@ -139,10 +161,23 @@ describe('kametis/{id} — manager updates and joins', () => {
 
   it('lets a joiner add only their own display name', async () => {
     await seedKameti({ memberIds: [MEMBER], memberNames: { [MEMBER]: 'Member' } })
+    await holdInvite(MEMBER_2)
     const join = (names: Record<string, string>) =>
       updateDoc(doc(dbFor(MEMBER_2), 'kametis', 'k1'), { memberIds: [MEMBER, MEMBER_2], memberNames: names, updatedAt: serverTimestamp() })
     await assertFails(join({ [MEMBER]: 'Renamed by someone else', [MEMBER_2]: 'Two' }))
     await assertSucceeds(join({ [MEMBER]: 'Member', [MEMBER_2]: 'Two' }))
+  })
+
+  it('rejects a joiner name that would make the Kameti unreadable for everyone else', async () => {
+    await seedKameti()
+    await holdInvite(MEMBER)
+    const join = (name: unknown) =>
+      updateDoc(doc(dbFor(MEMBER), 'kametis', 'k1'), { memberIds: [MEMBER], [`memberNames.${MEMBER}`]: name, updatedAt: serverTimestamp() })
+    await assertFails(join(42))
+    await assertFails(join({ first: 'A' }))
+    await assertFails(join(''))
+    await assertFails(join('x'.repeat(81)))
+    await assertSucceeds(join('x'.repeat(80)))
   })
 
   it('lets the manager edit settings, change the cap within bounds, and soft-delete', async () => {
@@ -178,8 +213,103 @@ describe('kametis/{id} — manager updates and joins', () => {
   })
 })
 
+describe('invites (PRD F-42)', () => {
+  const join = () => updateDoc(doc(dbFor(MEMBER), 'kametis', 'k1'), { memberIds: [MEMBER], updatedAt: serverTimestamp() })
+  const record = (uid: string, token: string) => setDoc(doc(dbFor(uid), 'kametis', 'k1', 'joins', uid), { token, createdAt: serverTimestamp() })
+
+  it('lets only the Manager create an invite, for at most 7 days, and only revoke it', async () => {
+    await seedKameti()
+    await assertSucceeds(setDoc(doc(dbFor(MANAGER), 'invites', 't1'), inviteFixture()))
+    await assertFails(setDoc(doc(dbFor(OUTSIDER), 'invites', 't2'), inviteFixture({ createdBy: OUTSIDER })))
+    await assertFails(setDoc(doc(dbFor(MANAGER), 'invites', 't3'), inviteFixture({ expiresAt: inDays(8) })))
+    await assertSucceeds(getDocs(query(collection(dbFor(MANAGER), 'invites'), where('createdBy', '==', MANAGER), where('kametiId', '==', 'k1'))))
+    await assertFails(getDocs(collection(dbFor(OUTSIDER), 'invites')))
+    await assertFails(updateDoc(doc(dbFor(MANAGER), 'invites', 't1'), { expiresAt: inDays(7) }))
+    await assertSucceeds(updateDoc(doc(dbFor(MANAGER), 'invites', 't1'), { status: 'revoked' }))
+    await assertFails(updateDoc(doc(dbFor(MANAGER), 'invites', 't1'), { status: 'active' }))
+  })
+
+  it('refuses to join without a live invite for this Kameti', async () => {
+    await seedKameti()
+    await assertFails(join()) // no invite at all
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'invites', 'expired'), inviteFixture({ expiresAt: inDays(-1) }))
+      await setDoc(doc(ctx.firestore(), 'invites', 'revoked'), inviteFixture({ status: 'revoked' }))
+      await setDoc(doc(ctx.firestore(), 'invites', 'elsewhere'), inviteFixture({ kametiId: 'k2' }))
+      await setDoc(doc(ctx.firestore(), 'invites', 'good'), inviteFixture())
+    })
+    for (const token of ['missing', 'expired', 'revoked', 'elsewhere']) await assertFails(record(MEMBER, token))
+    await assertFails(setDoc(doc(dbFor(OUTSIDER), 'kametis', 'k1', 'joins', MEMBER), { token: 'good', createdAt: serverTimestamp() }))
+    await assertSucceeds(record(MEMBER, 'good'))
+    await assertSucceeds(join())
+  })
+
+  it('stops working for someone who already opened it once it is revoked', async () => {
+    await seedKameti()
+    await holdInvite(MEMBER, 't1', { status: 'revoked' })
+    await assertFails(getDoc(doc(dbFor(MEMBER), 'kametis', 'k1')))
+    await assertFails(join())
+  })
+
+  it('does not allow joining a deleted Kameti', async () => {
+    await seedKameti({ deleted: true })
+    await holdInvite(MEMBER)
+    await assertFails(join())
+  })
+})
+
+describe('records cannot be rewritten', () => {
+  const edit = (fields: Record<string, unknown>) =>
+    updateDoc(doc(dbFor(MANAGER), 'kametis', 'k1'), { ...fields, version: 3, updatedAt: serverTimestamp() })
+  const started = { memberIds: [MANAGER, MEMBER, MEMBER_2], memberOrder: [MANAGER, MEMBER, MEMBER_2], status: 'active', version: 2 }
+
+  it('never lets the Manager add someone', async () => {
+    await seedKameti({ memberIds: [MEMBER], version: 2 })
+    await assertFails(edit({ memberIds: [MEMBER, OUTSIDER] }))
+    await assertSucceeds(edit({ memberIds: [MANAGER, MEMBER] })) // except themselves, before Start
+  })
+
+  it('starts only with a turn order that lists exactly the members', async () => {
+    await seedKameti({ memberIds: [MEMBER, MEMBER_2], version: 2 })
+    await assertFails(edit({ status: 'active', memberOrder: [MEMBER] }))
+    await assertFails(edit({ status: 'active', memberOrder: [MEMBER, OUTSIDER] }))
+    await assertSucceeds(edit({ status: 'active', memberOrder: [MEMBER_2, MEMBER] }))
+  })
+
+  it('locks the order after Start, apart from removing a member', async () => {
+    await seedKameti(started)
+    await assertFails(edit({ memberOrder: [MEMBER, MANAGER, MEMBER_2] }))
+    await assertFails(edit({ memberIds: [MANAGER, MEMBER_2], memberOrder: [MEMBER_2, MANAGER] }))
+    await assertFails(edit({ frequencyUnit: 'weeks' }))
+    await assertSucceeds(edit({ memberIds: [MANAGER, MEMBER_2], memberOrder: [MANAGER, MEMBER_2], memberCap: 2 }))
+  })
+
+  it('keeps period dates and payment records, and lets history only grow', async () => {
+    await seedKameti(started)
+    const period = doc(dbFor(MANAGER), 'kametis', 'k1', 'periods', 'k1-0')
+    const entry = { uid: MEMBER, status: 'paid', at: new Date().toISOString(), by: MANAGER }
+    await assertSucceeds(setDoc(period, periodFixture({ payments: { [MEMBER]: { status: 'pending' } } })))
+    await assertSucceeds(updateDoc(period, { [`payments.${MEMBER}`]: { status: 'paid' }, history: arrayUnion(entry) }))
+    await assertFails(updateDoc(period, { payments: {} }))
+    await assertFails(updateDoc(period, { history: [] }))
+    await assertFails(updateDoc(period, { startDate: new Date(0).toISOString() }))
+    await assertFails(updateDoc(period, { [`payments.${OUTSIDER}`]: { status: 'paid' } }))
+    await assertFails(updateDoc(period, { memberIds: [MANAGER, MEMBER, OUTSIDER] }))
+    await assertSucceeds(updateDoc(period, { memberIds: [MANAGER] }))
+  })
+
+  it('renews only with people from the old Kameti that this Manager ran', async () => {
+    await seedKameti({ ...started, status: 'completed' })
+    const renew = (uid: string, memberIds: string[], overrides: Record<string, unknown> = {}) =>
+      setDoc(doc(dbFor(uid), 'kametis', 'k-next'), kametiFixture({ managerId: uid, renewedFrom: 'k1', memberIds, ...overrides }))
+    await assertFails(renew(MANAGER, [MANAGER, OUTSIDER]))
+    await assertFails(renew(OUTSIDER, [MEMBER]))
+    await assertSucceeds(renew(MANAGER, [MANAGER, MEMBER]))
+  })
+})
+
 describe('kametis/{id}/periods/{id} — denormalized authorization', () => {
-  const seedActive = () => seedKameti({ memberIds: [MEMBER], memberOrder: [MEMBER], status: 'active', version: 2 })
+  const seedActive = () => seedKameti({ memberIds: [MANAGER, MEMBER], memberOrder: [MANAGER, MEMBER], status: 'active', version: 2 })
 
   it('allows the manager to create a period with the roster snapshot and rejects others', async () => {
     await seedActive()

@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router-dom'
 import { MoreHorizontal } from 'lucide-react'
-import { BarButton, BottomSheet, Button, Screen, SpeakButton, usePane } from '../../components'
+import { BarButton, BottomSheet, Screen, SpeakButton, usePane, ButtonLink } from '../../components'
 import { formatCurrency } from '../../core/currency/formatCurrency'
 import { gate } from '../kameti-shared/gate'
-import { paymentSummary, useKameti } from '../kameti-shared/useKameti'
+import { paymentSummary, turnAmount, useKameti } from '../kameti-shared/useKameti'
 import { TurnSummary } from './managerPane'
 
 /** S-09 Manager hub (+ S-09b menu): this turn's collection and who receives it. Desktop opens the Payments tab instead. */
@@ -20,9 +20,9 @@ export default function ManagerKametiScreen() {
   if (kameti.status === 'processing') return <Navigate to={`/kameti/${kameti.id}/members`} replace />
   if (pane) return <Navigate to={`/kameti/${kameti.id}/payments`} replace />
 
-  const { paid, total } = paymentSummary(kameti, data.period)
+  const { paid, total } = paymentSummary(kameti, data.period, data.now)
   const holder = data.currentTurn && data.nameOf(data.currentTurn.userId)
-  const payout = kameti.amount * total
+  const payout = turnAmount(kameti, data.period) * total
   const base = `/kameti/${kameti.id}`
 
   const menu = [
@@ -45,11 +45,7 @@ export default function ManagerKametiScreen() {
         </>
       }
       footer={
-        <Link to={`${base}/payments`} className="contents">
-          <Button className="w-full" tabIndex={-1}>
-            Payments {paid}/{total}
-          </Button>
-        </Link>
+        <ButtonLink to={`${base}/payments`} className="w-full">Payments {paid}/{total}</ButtonLink>
       }
     >
       <TurnSummary data={data} />

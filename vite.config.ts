@@ -37,10 +37,11 @@ export default defineConfig({
         ],
       },
       workbox: {
-        navigateFallback: '/',
+        // Must name a precached file: with '/' the service worker could not serve any page offline except the front one.
+        navigateFallback: '/index.html',
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         // The Urdu font lazy-loads only when needed — never precache it (plan D5/R3).
-        globIgnores: ['**/*nastaliq*', '**/icon.png', '**/icon.jpg', '**/workmark.*'],
+        globIgnores: ['**/*nastaliq*'],
       },
     }),
   ],

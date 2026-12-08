@@ -71,6 +71,53 @@ test.describe('MISAQ smoke — phone', () => {
     await expect(page.getByRole('button', { name: /^Hamza, pending/ })).toBeVisible()
   })
 
+  test('a late payment can be recorded from History', async ({ page }) => {
+    await page.goto('/kameti/mock-gulshan-family/history')
+    await page.getByRole('link', { name: /paid\. Open$/ }).last().click()
+    await expect(page).toHaveURL(/\/payments\?turn=0$/)
+    await expect(page.getByText(/^Earlier turn:/)).toBeVisible()
+    await page.getByRole('link', { name: 'Back' }).click()
+    await expect(page).toHaveURL(/\/history$/)
+  })
+
+  test('the Manager sets the turn order before starting', async ({ page }) => {
+    await page.goto('/kameti/mock-bahria-savings/start')
+    const turns = page.getByRole('listitem')
+    const second = await turns.nth(1).locator('span').nth(2).innerText()
+    await page.getByRole('button', { name: `Move ${second} earlier` }).click()
+    await expect(turns.first()).toContainText(second)
+    await page.getByRole('button', { name: 'Start', exact: true }).click()
+    await expect(page).toHaveURL(/\/manager$/)
+  })
+
+  test('after Start only a member still waiting for their turn can be removed', async ({ page }) => {
+    await page.goto('/kameti/mock-gulshan-family/members')
+    const rows = page.getByRole('listitem')
+    await expect(rows.first()).toBeVisible()
+    const before = await rows.count()
+    await expect(rows.first().getByRole('button', { name: /^Remove/ })).toHaveCount(0)
+    await rows.last().getByRole('button', { name: /^Remove/ }).click()
+    await page.getByRole('button', { name: 'Remove', exact: true }).click()
+    await expect(rows).toHaveCount(before - 1)
+  })
+
+  test('a member can see who paid', async ({ page }) => {
+    await page.goto('/kameti/mock-office-kameti/contributor')
+    await page.getByText('Who paid').click()
+    await expect(page.getByRole('heading', { name: 'History' })).toBeVisible()
+  })
+
+  test('renewing a finished Kameti brings its members', async ({ page }) => {
+    await page.goto('/archive')
+    await page.getByRole('link', { name: /^Start .* again$/ }).first().click()
+    await page.getByRole('button', { name: 'Next' }).click()
+    await page.getByRole('button', { name: 'Next' }).click()
+    await expect(page.getByText(/Members from last time come with you/)).toBeVisible()
+    await page.getByRole('button', { name: 'Create' }).click()
+    await expect(page).toHaveURL(/\/members$/)
+    await expect(page.getByText('All spots filled')).toBeVisible()
+  })
+
   test('offline banner appears offline and clears back online', async ({ page, context }) => {
     await page.goto('/dashboard')
     await expect(page.getByText('Gulshan Family')).toBeVisible()

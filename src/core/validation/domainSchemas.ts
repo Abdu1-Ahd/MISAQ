@@ -22,6 +22,7 @@ export const kametiSchema = z.object({
   memberIds: z.array(z.string()),
   memberOrder: z.array(z.string()),
   memberNames: z.record(z.string(), z.string()).optional(),
+  renewedFrom: z.string().optional(),
   deleted: z.boolean().optional(),
   status: kametiStatusSchema,
   startedAt: z.iso.datetime().optional(),
@@ -42,6 +43,7 @@ export const periodSchema = z.object({
   startDate: z.iso.datetime(),
   endDate: z.iso.datetime(),
   payments: z.record(z.string(), paymentRecordSchema),
+  amount: z.number().positive().optional(),
   createdAt: z.iso.datetime(),
 })
 

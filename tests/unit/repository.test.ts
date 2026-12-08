@@ -55,11 +55,13 @@ describe('kametiRepository', () => {
     expect(loaded?.memberIds).toHaveLength(2)
   })
 
-  it('listForUser returns each Kameti once for members who are also managers', async () => {
+  it('lists each Kameti once for members who are also managers', async () => {
     await kametiRepository.save(kametiFixture())
     await kametiRepository.save(kametiFixture({ id: 'kameti-2' as Kameti['id'], managerId: uid('user-1') }))
-    const list = await kametiRepository.listForUser(uid('user-1'))
-    expect(list.map((k) => k.id).sort()).toEqual(['kameti-1', 'kameti-2'])
+    let ids: string[] = []
+    const subscription = kametiRepository.observeDashboard(uid('user-1')).subscribe((list) => (ids = list.map((k) => k.id).sort()))
+    await vi.waitFor(() => expect(ids).toEqual(['kameti-1', 'kameti-2']))
+    subscription.unsubscribe()
   })
 
   it('saveWithSync writes locally and enqueues exactly one durable operation', async () => {
@@ -84,15 +86,6 @@ describe('kametiRepository', () => {
 })
 
 describe('periodRepository', () => {
-  it('returns the current period as the highest period index', async () => {
-    await database.periods.bulkPut([
-      periodFixture(),
-      periodFixture({ id: 'kameti-1-1' as Period['id'], periodIndex: 1, turnHolderUid: uid('user-1') }),
-    ])
-    const current = await periodRepository.getCurrentPeriod('kameti-1' as Period['kametiId'])
-    expect(current?.periodIndex).toBe(1)
-  })
-
   it('setPayment writes through locally and coalesces rapid toggles to one queued operation', async () => {
     await database.periods.put(periodFixture())
     await periodRepository.setPayment('kameti-1' as Period['kametiId'], 'kameti-1-0' as Period['id'], uid('user-1'), 'paid', 2)
@@ -119,7 +112,7 @@ describe('periodRepository', () => {
 
     // Mid second turn: period 0 exists, period 1 must be created.
     await periodRepository.ensurePeriods(kameti, new Date('2026-02-10T00:00:00Z'))
-    const periods = await periodRepository.getPeriods(kameti.id)
+    const periods = await database.periods.where('kametiId').equals(kameti.id).sortBy('periodIndex')
     expect(periods.map((period) => period.periodIndex)).toEqual([0, 1])
     expect(periods[0]?.payments['manager-1']?.status).toBe('paid')
     expect(periods[1]?.payments).toEqual({ 'manager-1': { status: 'pending' }, 'user-1': { status: 'pending' } })

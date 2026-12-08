@@ -1,5 +1,6 @@
-import { Timestamp, doc, getDoc, increment, runTransaction, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore'
-import { joinPayloadSchema } from '../validation/boundarySchemas'
+import { Timestamp, arrayRemove, arrayUnion, collection, deleteField, doc, getDoc, getDocsFromServer, increment, query, runTransaction, serverTimestamp, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore'
+import { revokeInvites } from './invites'
+import { firestoreKametiSchema, firestorePeriodSchema, joinPayloadSchema } from '../validation/boundarySchemas'
 import { AppError } from '../errors/AppError'
 import { toAppError } from '../errors/errorMapping'
 import { database } from '../db/database'
@@ -7,7 +8,7 @@ import { periodConverter } from './converters'
 import { firestore } from './firestore'
 import type { Kameti, Period } from '../../types/kameti'
 import type { UserProfile } from '../../types/user'
-import type { SyncOperation } from '../sync/sync.types'
+import type { MemberChanges, SyncOperation } from '../sync/sync.types'
 import type { KametiId, PeriodId, UserId } from '../../types/common'
 import type { PaymentStatus } from '../../types/payment'
 
@@ -23,17 +24,19 @@ function throwAsAppError(error: unknown): never {
 /** TRAD §7 — createKameti: single doc set, status 'processing', client-generated ID. */
 export async function createKameti(kameti: Kameti): Promise<void> {
   const activeFirestore = requireFirestore()
+  const reference = doc(activeFirestore, 'kametis', kameti.id)
   try {
-    await setDoc(doc(activeFirestore, 'kametis', kameti.id), {
+    await setDoc(reference, {
       name: kameti.name,
       managerId: kameti.managerId,
       amount: kameti.amount,
       frequencyValue: kameti.frequencyValue,
       frequencyUnit: kameti.frequencyUnit,
       memberCap: kameti.memberCap,
-      memberIds: kameti.memberIds, // Rules: empty, or just the manager
+      memberIds: kameti.memberIds, // Rules: empty, just the manager, or (renewal) people from the old Kameti
       memberOrder: [],
       ...(kameti.memberNames ? { memberNames: kameti.memberNames } : {}),
+      ...(kameti.renewedFrom ? { renewedFrom: kameti.renewedFrom } : {}),
       status: 'processing',
       version: 1,
       schemaVersion: kameti.schemaVersion,
@@ -41,6 +44,8 @@ export async function createKameti(kameti: Kameti): Promise<void> {
       updatedAt: serverTimestamp(),
     })
   } catch (error) {
+    // A retry after a write that did arrive looks like an update to the Rules. It is already done.
+    if ((await getDoc(reference).catch(() => undefined))?.exists()) return
     throwAsAppError(error)
   }
 }
@@ -48,8 +53,9 @@ export async function createKameti(kameti: Kameti): Promise<void> {
 /** TRAD §7 — startKameti/forceStartKameti share this write path; only the UI differs. */
 export async function startKameti(kametiId: KametiId, memberOrder: UserId[], firstTurnDate: string, memberCap: number): Promise<void> {
   const activeFirestore = requireFirestore()
+  const reference = doc(activeFirestore, 'kametis', kametiId)
   try {
-    await updateDoc(doc(activeFirestore, 'kametis', kametiId), {
+    await updateDoc(reference, {
       memberOrder,
       memberCap,
       status: 'active',
@@ -59,32 +65,69 @@ export async function startKameti(kametiId: KametiId, memberOrder: UserId[], fir
       version: increment(1),
     })
   } catch (error) {
+    // A retry after a Start that did arrive is refused (startedAt is fixed). Same order and date: it is already done.
+    const data = (await getDoc(reference).catch(() => undefined))?.data()
+    if (data && data.status !== 'processing' && data.firstTurnDate?.toMillis() === Date.parse(firstTurnDate) && String(data.memberOrder) === String(memberOrder)) return
     throwAsAppError(error)
   }
 }
 
-/** Manager edits (name, amount, cap, roster, completion, soft delete). `version` always increments server-side. */
-export async function updateKameti(kameti: Kameti): Promise<void> {
+/**
+ * Manager edits (name, amount, cap, roster, completion, soft delete). `version` always increments server-side.
+ * The roster is never written from the phone's copy: people may have joined since it was last synced.
+ */
+export async function updateKameti(kameti: Kameti, members: MemberChanges = {}): Promise<void> {
   const activeFirestore = requireFirestore()
+  const reference = doc(activeFirestore, 'kametis', kameti.id)
+  const managerName = kameti.memberNames?.[kameti.managerId]
+  const fields = {
+    // Members pay the Manager, so that name is kept up to date whether or not the Manager is a member.
+    ...(managerName ? { [`memberNames.${kameti.managerId}`]: managerName.slice(0, 80) } : {}),
+    name: kameti.name,
+    amount: kameti.amount,
+    frequencyValue: kameti.frequencyValue,
+    frequencyUnit: kameti.frequencyUnit,
+    memberCap: kameti.memberCap,
+    status: kameti.status,
+    deleted: kameti.deleted ?? false,
+    updatedAt: serverTimestamp(),
+    version: increment(1),
+  }
+  const changes = Object.entries(members)
   try {
-    await updateDoc(doc(activeFirestore, 'kametis', kameti.id), {
-      name: kameti.name,
-      amount: kameti.amount,
-      frequencyValue: kameti.frequencyValue,
-      frequencyUnit: kameti.frequencyUnit,
-      memberCap: kameti.memberCap,
-      memberIds: kameti.memberIds,
-      // Before start the roster lives in memberIds; memberOrder stays empty on the server.
-      ...(kameti.status === 'processing' ? {} : { memberOrder: kameti.memberOrder }),
-      memberNames: kameti.memberNames ?? {},
-      status: kameti.status,
-      deleted: kameti.deleted ?? false,
-      updatedAt: serverTimestamp(),
-      version: increment(1),
+    if (!changes.length) {
+      await updateDoc(reference, fields)
+      return
+    }
+    await runTransaction(activeFirestore, async (transaction) => {
+      const data = (await transaction.get(reference)).data()
+      const current = (data?.memberIds ?? []) as string[]
+      // Only the Manager is ever added here, and the Manager takes the first turn.
+      const added = changes.filter(([uid, name]) => name !== null && !current.includes(uid)).map(([uid]) => uid)
+      transaction.update(reference, {
+        ...fields,
+        memberIds: [...added, ...current.filter((uid) => members[uid] !== null)],
+        // Once started, a removal also closes up the turn order (PRD F-18).
+        ...(kameti.status === 'processing' ? {} : { memberOrder: ((data?.memberOrder ?? []) as string[]).filter((uid) => members[uid] !== null) }),
+        // After Start a removed member's name stays, so past records still say who it was.
+        ...Object.fromEntries(changes.filter(([uid, name]) => name !== null || (kameti.status === 'processing' && uid !== kameti.managerId)).map(([uid, name]) => [`memberNames.${uid}`, name?.slice(0, 80) ?? deleteField()])),
+      })
     })
+    const removed = changes.filter(([uid, name]) => name === null && uid !== kameti.managerId).map(([uid]) => uid)
+    if (removed.length) await cutOff(kameti, removed)
   } catch (error) {
     throwAsAppError(error)
   }
+}
+
+/** After a removal: turn off the link the person still holds, and their access to past records (which stay). */
+async function cutOff(kameti: Kameti, removed: string[]): Promise<void> {
+  const activeFirestore = requireFirestore()
+  await revokeInvites(kameti.id, kameti.managerId)
+  const periods = await getDocsFromServer(query(collection(activeFirestore, 'kametis', kameti.id, 'periods'), where('managerId', '==', kameti.managerId)))
+  const batch = writeBatch(activeFirestore)
+  for (const period of periods.docs) batch.update(period.ref, { memberIds: arrayRemove(...removed) })
+  await batch.commit()
 }
 
 /** Own profile: create on first save, field-limited update afterwards (Rules: users/{uid}). */
@@ -104,8 +147,24 @@ export async function saveProfileRemote(profile: UserProfile): Promise<void> {
         updatedAt: serverTimestamp(),
       })
     }
+    await renameSelf(profile.id, profile.displayName)
   } catch (error) {
     throwAsAppError(error)
+  }
+}
+
+/** Others see the name stored on each Kameti. In the ones I only joined, the Rules let me change my own and nothing else. */
+async function renameSelf(uid: UserId, displayName: string): Promise<void> {
+  const activeFirestore = requireFirestore()
+  const joined = await getDocsFromServer(query(collection(activeFirestore, 'kametis'), where('memberIds', 'array-contains', uid)))
+  for (const kameti of joined.docs) {
+    const data = kameti.data()
+    // The Kametis I run are renamed by their own queued updates.
+    if (data.managerId === uid || data.memberNames?.[uid] === displayName) continue
+    await updateDoc(kameti.ref, { [`memberNames.${uid}`]: displayName.slice(0, 80), updatedAt: serverTimestamp() }).catch((error: unknown) => {
+      // Removed from it, or it was deleted, since the list was read: nothing of mine to rename there.
+      if (toAppError(error).code !== 'permission-denied') throw error
+    })
   }
 }
 
@@ -115,6 +174,7 @@ export async function markPayment(kametiId: KametiId, periodId: PeriodId, uid: U
   try {
     await updateDoc(doc(activeFirestore, 'kametis', kametiId, 'periods', periodId), {
       [`payments.${uid}`]: { status, updatedAt: serverTimestamp(), updatedBy: by },
+      history: arrayUnion({ uid, status, at: new Date().toISOString(), by }), // append-only (SECURITY §3)
     })
   } catch (error) {
     throwAsAppError(error)
@@ -139,6 +199,7 @@ export async function savePeriodRemote(period: Period): Promise<void> {
         startDate: Timestamp.fromDate(new Date(period.startDate)),
         endDate: Timestamp.fromDate(new Date(period.endDate)),
         payments: Object.fromEntries(Object.keys(period.payments).map((member) => [member, { status: 'pending' }])),
+        ...(period.amount ? { amount: period.amount } : {}),
         createdAt: serverTimestamp(),
       })
       return undefined
@@ -170,11 +231,17 @@ export async function joinKameti(kametiId: KametiId, userId: UserId, displayName
       const members = data.memberIds as string[]
       if (members.includes(userId)) return
       if (members.length >= data.memberCap) throw new AppError('validation', 'This Kameti is full.')
-      transaction.update(reference, { memberIds: [...members, userId], [`memberNames.${userId}`]: displayName, updatedAt: serverTimestamp() })
+      transaction.update(reference, { memberIds: [...members, userId], [`memberNames.${userId}`]: displayName.slice(0, 80), updatedAt: serverTimestamp() })
     })
   } catch (error) {
     throwAsAppError(error)
   }
+}
+
+/** The queue is read back from the phone's storage, so records are checked before they are sent. */
+function checked<T>(schema: { safeParse: (value: unknown) => { success: boolean } }, value: unknown): T {
+  if (!schema.safeParse(value).success) throw new AppError('validation', 'This change is damaged and cannot be sent.')
+  return value as T
 }
 
 /** Sync processor (WP-6.4): replays a durable queued operation against Firestore. */
@@ -182,16 +249,16 @@ export async function processFirebaseOperation(operation: SyncOperation): Promis
   const payload = operation.payload as Record<string, unknown>
   switch (operation.type) {
     case 'createKameti':
-      await createKameti(payload.kameti as Kameti)
+      await createKameti(checked<Kameti>(firestoreKametiSchema, payload.kameti))
       return
     case 'startKameti':
       await startKameti(payload.kametiId as KametiId, payload.memberOrder as UserId[], payload.firstTurnDate as string, payload.memberCap as number)
       return
     case 'updateKameti':
-      await updateKameti(payload.kameti as Kameti)
+      await updateKameti(checked<Kameti>(firestoreKametiSchema, payload.kameti), payload.members as MemberChanges | undefined)
       return
     case 'savePeriod':
-      await savePeriodRemote(payload.period as Period)
+      await savePeriodRemote(checked<Period>(firestorePeriodSchema, payload.period))
       return
     case 'markPayment':
       await markPayment(payload.kametiId as KametiId, payload.periodId as PeriodId, payload.uid as UserId, payload.status as PaymentStatus, (payload.by ?? payload.uid) as UserId)

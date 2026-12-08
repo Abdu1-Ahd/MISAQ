@@ -2,7 +2,7 @@
 
 > **Version:** 2.0 — V1 · **Companion:** [PRD](PRD.md), [TRAD](TRAD.md)
 >
-> Rules code lives only in [`firebase/firestore.rules`](../firebase/firestore.rules). This document states what it must enforce. **It does not yet enforce all of §3** (TRAD §9).
+> Rules code lives only in [`firebase/firestore.rules`](../firebase/firestore.rules). This document states what it enforces.
 
 ## 1. Identity
 
@@ -22,7 +22,7 @@
 
 The Manager role cannot be transferred in V1. Losing the Google account means losing management of that Kameti.
 
-## 3. What the rules must enforce
+## 3. What the rules enforce
 
 Default deny.
 
@@ -31,9 +31,9 @@ Default deny.
 **kametis**
 - Read: Manager or member.
 - Create: `managerId` is the caller; `processing`; cap 2–100; `memberIds` empty or just the caller. With `renewedFrom`, the caller managed the old Kameti and every member was in it.
-- Manager update: `managerId` and `memberCap` immutable; `version` +1; members can be removed, never added (except the Manager adding or removing themselves while `processing`); `memberOrder` locked once `active`, apart from removing a member.
-- Join: `processing`; adds exactly the caller; within cap; changes only `memberIds`, `memberNames` (own entry) and `updatedAt`; and the caller's join record, written in the same transaction, names an invite that is for this Kameti, `active` and unexpired.
-- Delete: Manager, `processing` only.
+- Manager update: `managerId` immutable; `memberCap` 2–100 and never below the member count; `version` +1; members can be removed, never added (except the Manager adding or removing themselves while `processing`); `memberOrder` locked once `active`, apart from removing a member.
+- Join: `processing`; adds exactly the caller; within cap; changes only `memberIds`, `memberNames` (own entry) and `updatedAt`; and the caller's join record, written when they opened the link, names an invite that is for this Kameti, `active` and unexpired.
+- Delete: documents are never removed. The Manager sets `deleted`, while `processing` only.
 
 **joins:** created by the caller for their own uid; readable by that user and the Manager. This keeps the token hidden from other members.
 
@@ -45,8 +45,7 @@ Default deny.
 **periods**
 - Read: `managerId` or a uid in `memberIds` on the period (no extra lookups).
 - Write: Manager only.
-- Once a period has begun, its amount, dates and turn holder are immutable, it cannot be deleted, and `history` can only grow.
-- Future periods may be recalculated or deleted by the Manager.
+- A period is created only under a started Kameti. Afterwards only `payments`, `history` and `memberIds` (shrinking) change; it cannot be deleted and `history` can only grow.
 
 Names and amounts are type- and length-checked; server timestamps are required on `createdAt` and `updatedAt` of users and kametis.
 
@@ -71,7 +70,7 @@ Names and amounts are type- and length-checked; server timestamps are required o
 ## 6. Sessions and local data
 
 - Sessions persist until sign out. On shared devices, sign out manually.
-- Sign out detaches listeners. The local cache is **not** cleared in V1 and is not encrypted. This is an accepted risk.
+- Sign out detaches listeners and clears the local copy, after a warning if changes are unsent. A different account signing in on the same device also clears it. The cache is not encrypted; this is an accepted risk.
 
 ## 7. Data and privacy
 

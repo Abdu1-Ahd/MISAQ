@@ -1,4 +1,4 @@
-import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { X } from 'lucide-react'
 
 export interface BottomSheetProps {
@@ -8,58 +8,33 @@ export interface BottomSheetProps {
   children: ReactNode
 }
 
-const FOCUSABLE = 'a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex="-1"])'
-
-/** Modal bottom sheet (DESIGN.md Level 2 overlay): 24px top curves, teal ambient shadow, focus-trapped. */
+/** Modal bottom sheet (DESIGN.md Level 2 overlay): 24px top curves. Native <dialog> gives the focus trap and Esc. */
 export function BottomSheet({ open, onClose, title, children }: BottomSheetProps) {
-  const sheetRef = useRef<HTMLDivElement>(null)
+  const ref = useRef<HTMLDialogElement>(null)
 
+  // Depends on `open` only, so a parent re-render never moves the focus.
   useEffect(() => {
     if (!open) return
     const previouslyFocused = document.activeElement as HTMLElement | null
-    sheetRef.current?.focus()
-    const onKeyDown = (event: globalThis.KeyboardEvent) => {
-      if (event.key === 'Escape') onClose()
-      if (event.key === 'Tab' && sheetRef.current) {
-        const focusable = sheetRef.current.querySelectorAll<HTMLElement>(FOCUSABLE)
-        if (focusable.length === 0) return
-        const first = focusable[0]!
-        const last = focusable[focusable.length - 1]!
-        if (event.shiftKey && document.activeElement === first) {
-          event.preventDefault()
-          last.focus()
-        } else if (!event.shiftKey && document.activeElement === last) {
-          event.preventDefault()
-          first.focus()
-        }
-      }
-    }
-    document.addEventListener('keydown', onKeyDown)
-    return () => {
-      document.removeEventListener('keydown', onKeyDown)
-      previouslyFocused?.focus()
-    }
-  }, [open, onClose])
+    ref.current?.showModal?.()
+    return () => previouslyFocused?.focus()
+  }, [open])
 
   if (!open) return null
 
-  const onSheetKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === 'Tab') event.stopPropagation() // trap handled at document level
-  }
-
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40" onClick={onClose}>
-      <div
-        ref={sheetRef}
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
-        tabIndex={-1}
-        onKeyDown={onSheetKeyDown}
-        onClick={(event) => event.stopPropagation()}
-        className="max-h-[85vh] w-full max-w-(--app-col) overflow-y-auto rounded-t-xl bg-card p-4 shadow-overlay focus:outline-none"
-        style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 1rem)' }}
-      >
+    <dialog
+      ref={ref}
+      aria-label={title}
+      onCancel={(event) => {
+        event.preventDefault()
+        onClose()
+      }}
+      // The dialog has no padding, so a click on the element itself is a click on the backdrop.
+      onClick={(event) => event.target === event.currentTarget && onClose()}
+      className="mx-auto mt-auto mb-0 max-h-[85vh] w-full max-w-(--app-col) overflow-y-auto rounded-t-xl bg-card p-0 shadow-overlay backdrop:bg-ink/40"
+    >
+      <div className="p-4" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 1rem)' }}>
         <div className="mb-3 flex items-center justify-between gap-2">
           <h2 className="text-base font-bold text-ink">{title}</h2>
           <button
@@ -73,6 +48,6 @@ export function BottomSheet({ open, onClose, title, children }: BottomSheetProps
         </div>
         {children}
       </div>
-    </div>
+    </dialog>
   )
 }

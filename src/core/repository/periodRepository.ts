@@ -1,22 +1,11 @@
 import { database } from '../db/database'
-import { getCurrentPeriodRecord, liveQuery } from '../db/queries'
-import { enqueue } from '../sync/syncQueue'
 import { requestSyncRun } from '../sync/syncEngine'
 import { AppError } from '../errors/AppError'
 import { getTurnTimeline, isComplete, periodFromTurn } from '../engine/kametiEngine'
 import { queueOperation } from '../sync/intents'
-import type { PeriodRepository, Observe } from './types'
-import type { SyncOperationId } from '../../types/common'
+import type { PeriodRepository } from './types'
 
 export const periodRepository: PeriodRepository = {
-  getCurrentPeriod: (kametiId) => getCurrentPeriodRecord(kametiId),
-  getPeriods: async (kametiId) => {
-    const periods = await database.periods.where('kametiId').equals(kametiId).sortBy('periodIndex')
-    return periods
-  },
-  savePeriod: async (period) => {
-    await database.periods.put(period)
-  },
   setPayment: async (kametiId, periodId, uid, status, baseVersion) => {
     const nowIso = new Date().toISOString()
     await database.transaction('rw', database.periods, database.syncOperations, async () => {
@@ -26,22 +15,10 @@ export const periodRepository: PeriodRepository = {
         payments: { ...period.payments, [uid]: { status, updatedAt: nowIso, updatedBy: period.managerId } },
       })
       // Same dedupe key collapses rapid toggles to the latest queued value (plan §15.7).
-      await enqueue({
-        id: crypto.randomUUID() as SyncOperationId,
-        type: 'markPayment',
-        aggregateId: kametiId,
-        dedupeKey: `markPayment:${periodId}:${uid}`,
-        payload: { kametiId, periodId, uid, status, by: period.managerId },
-        localVersion: baseVersion,
-        retryCount: 0,
-        status: 'queued',
-        createdAt: nowIso,
-        nextRetryAt: nowIso,
-      })
+      await queueOperation('markPayment', kametiId, `markPayment:${periodId}:${uid}`, { kametiId, periodId, uid, status, by: period.managerId }, baseVersion)
     })
     requestSyncRun()
   },
-  observeCurrentPeriod: (kametiId) => liveQuery(() => getCurrentPeriodRecord(kametiId)),
   ensurePeriods: async (kameti, now) => {
     if (kameti.status !== 'active') return
     const nowIso = now.toISOString()
@@ -59,11 +36,9 @@ export const periodRepository: PeriodRepository = {
       if (isComplete(kameti, now)) {
         const completed = { ...kameti, status: 'completed' as const, updatedAt: nowIso, version: kameti.version + 1 }
         await database.kametis.put(completed)
-        await queueOperation('updateKameti', kameti.id, `updateKameti:${kameti.id}`, { kameti: completed }, completed.version)
+        await queueOperation('updateKameti', kameti.id, `updateKameti:${kameti.id}:completed`, { kameti: completed }, completed.version)
       }
     })
     requestSyncRun()
   },
 }
-
-export type { Observe }

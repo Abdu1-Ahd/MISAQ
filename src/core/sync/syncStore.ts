@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 
-/** UI-facing summary of the durable queue — feeds SyncStateBadge and OfflineBanner counts. */
+/** UI-facing summary of the durable queue — feeds the sync banner and status line. */
 interface SyncState {
   pendingCount: number
   failedCount: number

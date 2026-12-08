@@ -1,5 +1,6 @@
 import { collection, doc, getDoc, onSnapshot, query, where, type DocumentData, type QueryDocumentSnapshot, type Unsubscribe } from 'firebase/firestore'
 import { database } from '../db/database'
+import { useSyncStore } from '../sync/syncStore'
 import { kametiConverter, periodConverter, userConverter } from './converters'
 import { firestore } from './firestore'
 import type { Kameti, Period } from '../../types/kameti'
@@ -7,8 +8,8 @@ import type { UserProfile } from '../../types/user'
 
 /**
  * Firestore → Dexie pull. Screens only ever read Dexie (offline-first); this keeps it fresh.
- * Conflict rule: while a Kameti has queued/syncing local operations, local wins — the remote
- * copy is applied after the queue flushes and the next snapshot arrives.
+ * Conflict rule: while a Kameti has unsent or failed local operations, local wins — the remote
+ * copy is applied once the queue is clear.
  */
 
 const withId = (snapshot: QueryDocumentSnapshot | { id: string; data: () => DocumentData | undefined }) => ({
@@ -17,7 +18,8 @@ const withId = (snapshot: QueryDocumentSnapshot | { id: string; data: () => Docu
 
 async function hasPendingOps(aggregateId: string): Promise<boolean> {
   const operations = await database.syncOperations.where('aggregateId').equals(aggregateId).toArray()
-  return operations.some((operation) => operation.status === 'queued' || operation.status === 'syncing')
+  // A failed change still counts: overwriting it here would drop it without the user knowing.
+  return operations.some((operation) => operation.status !== 'synced')
 }
 
 /** Processing Kametis have no memberOrder on the server yet — the UI uses it as the roster. */
@@ -64,9 +66,22 @@ export function startRemoteSync(uid: string): () => void {
   const db = firestore
   const unsubscribers: Unsubscribe[] = []
   const periodListeners = new Map<string, Unsubscribe>()
-  const managed = new Map<string, Kameti>()
-  const joined = new Map<string, Kameti>()
+  // Latest server copies; null marks a document that exists but cannot be read.
+  const managed = new Map<string, Kameti | null>()
+  const joined = new Map<string, Kameti | null>()
+  const periodCopies = new Map<string, Period[]>()
   let known = new Set<string>()
+  // Queries that have had a server answer. Until both have, "not listed" does not mean gone.
+  const answered = new Set<Map<string, Kameti | null>>()
+  // What the phone held before this session counts as known, so what vanished while the app was closed goes too.
+  const seeded = database.kametis.toCollection().primaryKeys().then((ids) => {
+    for (const id of ids) known.add(id)
+  })
+
+  const applyPeriods = async (kametiId: string) => {
+    const periods = periodCopies.get(kametiId)
+    if (periods?.length && !(await hasPendingOps(kametiId))) await database.periods.bulkPut(periods)
+  }
 
   const watchPeriods = (kameti: Kameti) => {
     if (periodListeners.has(kameti.id)) return
@@ -78,49 +93,72 @@ export function startRemoteSync(uid: string): () => void {
         query(collection(db, 'kametis', kameti.id, 'periods'), filter),
         async (snapshot) => {
           // An empty cache-only snapshot (offline start) must never be mistaken for "nothing exists".
-          if (snapshot.metadata.fromCache || (await hasPendingOps(kameti.id))) return
-          const periods = snapshot.docs.map((entry) => parse<Period>(periodConverter.fromFirestore, entry)).filter((period) => period !== undefined)
-          if (periods.length) await database.periods.bulkPut(periods)
+          if (snapshot.metadata.fromCache) return
+          periodCopies.set(kameti.id, snapshot.docs.map((entry) => parse<Period>(periodConverter.fromFirestore, entry)).filter((period) => period !== undefined))
+          await applyPeriods(kameti.id)
         },
-        () => undefined,
+        (error) => {
+          console.warn(`Period listener for ${kameti.id} stopped`, error)
+          periodListeners.delete(kameti.id) // a dead listener would never be replaced
+        },
       ),
     )
   }
 
   const apply = async () => {
+    await seeded
     const merged = new Map([...joined, ...managed])
-    const live = [...merged.values()].filter((kameti) => !kameti.deleted)
-    for (const kameti of live) {
-      if (!(await hasPendingOps(kameti.id))) await database.kametis.put(normalize(kameti))
+    const liveIds = new Set<string>()
+    for (const [id, kameti] of merged) {
+      if (kameti?.deleted) continue
+      liveIds.add(id)
+      if (!kameti) continue // unreadable: keep what we have rather than treating it as gone
+      if (!(await hasPendingOps(id))) await database.kametis.put(normalize(kameti))
       watchPeriods(kameti)
     }
-    const liveIds = new Set<string>(live.map((kameti) => kameti.id))
+    if (answered.size < 2) {
+      for (const id of liveIds) known.add(id)
+      return
+    }
     // Anything we knew about that vanished from both queries (deleted, or we were removed) goes locally too.
     for (const id of known) {
       if (liveIds.has(id)) continue
       periodListeners.get(id)?.()
       periodListeners.delete(id)
-      if (!(await hasPendingOps(id))) await removeKameti(id)
+      periodCopies.delete(id)
+      if (await hasPendingOps(id)) liveIds.add(id) // check again once the queue clears
+      else await removeKameti(id)
     }
     known = liveIds
   }
 
-  const watch = (target: Map<string, Kameti>, filter: ReturnType<typeof where>) =>
+  const watch = (target: Map<string, Kameti | null>, filter: ReturnType<typeof where>) =>
     onSnapshot(
       query(collection(db, 'kametis'), filter),
+      // Without this, a query whose documents the other one already cached never reports a server answer.
+      { includeMetadataChanges: true },
       (snapshot) => {
         if (snapshot.metadata.fromCache) return
         target.clear()
-        for (const entry of snapshot.docs) {
-          const kameti = parse<Kameti>(kametiConverter.fromFirestore, entry)
-          if (kameti) target.set(kameti.id, kameti)
-        }
+        for (const entry of snapshot.docs) target.set(entry.id, parse<Kameti>(kametiConverter.fromFirestore, entry) ?? null)
+        answered.add(target)
         void apply()
       },
-      () => undefined, // offline or signed out: keep serving local data
+      (error) => console.warn('Kameti listener stopped; serving local data', error),
     )
 
   unsubscribers.push(watch(managed, where('managerId', '==', uid)), watch(joined, where('memberIds', 'array-contains', uid)))
+
+  // Server copies held back while changes were unsent (or failed) are applied once the queue is clear.
+  const isBusy = ({ pendingCount, failedCount } = useSyncStore.getState()) => pendingCount + failedCount > 0
+  let busy = isBusy()
+  unsubscribers.push(
+    useSyncStore.subscribe((state) => {
+      const wasBusy = busy
+      busy = isBusy(state)
+      if (wasBusy && !busy) void apply().then(() => Promise.all([...periodCopies.keys()].map(applyPeriods)))
+    }),
+  )
   return () => {
     for (const unsubscribe of [...unsubscribers, ...periodListeners.values()]) unsubscribe()
     periodListeners.clear()

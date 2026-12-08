@@ -1,7 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
-import { Avatar } from '../../src/components/ui/Avatar'
 import { Badge } from '../../src/components/ui/Badge'
 import { Button } from '../../src/components/ui/Button'
 import { Card } from '../../src/components/ui/Card'
@@ -43,7 +42,7 @@ describe('Input / CurrencyInput', () => {
   })
 })
 
-describe('Card / Badge / Avatar / Spinner', () => {
+describe('Card / Badge / Spinner', () => {
   it('renders card variants', () => {
     const { rerender } = render(<Card data-testid="card">x</Card>)
     expect(screen.getByTestId('card')).toHaveClass('bg-card')
@@ -53,10 +52,6 @@ describe('Card / Badge / Avatar / Spinner', () => {
   it('renders badge tones with icons', () => {
     render(<Badge tone="paid" icon={<span>✓</span>}>Paid</Badge>)
     expect(screen.getByText('Paid')).toBeInTheDocument()
-  })
-  it('derives initials from a name', () => {
-    render(<Avatar name="Abdul Ahad" />)
-    expect(screen.getByText('AA')).toBeInTheDocument()
   })
   it('exposes a loading status', () => {
     render(<Spinner />)

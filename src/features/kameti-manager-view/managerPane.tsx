@@ -4,7 +4,7 @@ import { Trash2 } from 'lucide-react'
 import { BarButton, CalendarTile, ConfirmDialog, ProgressBar, RupeeAmount, useToast } from '../../components'
 import { kametiRepository } from '../../core/repository/kametiRepository'
 import { formatCurrency } from '../../core/currency/formatCurrency'
-import { paymentSummary, type useKameti } from '../kameti-shared/useKameti'
+import { paymentSummary, turnAmount, type useKameti } from '../kameti-shared/useKameti'
 import { cn } from '../../utils/cn'
 import type { Kameti } from '../../types/kameti'
 
@@ -46,7 +46,8 @@ export function ManagerTabs({ kameti }: { kameti: Kameti }) {
 /** This turn's collection and who receives it (S-09 hub body; top of the desktop Payments tab). */
 export function TurnSummary({ data }: { data: KametiData }) {
   const { kameti } = data.detail!
-  const { paid, total } = paymentSummary(kameti, data.period)
+  const { paid, total } = paymentSummary(kameti, data.period, data.now)
+  const amount = turnAmount(kameti, data.period)
   const holder = data.currentTurn && data.nameOf(data.currentTurn.userId)
   return (
     <>
@@ -55,7 +56,7 @@ export function TurnSummary({ data }: { data: KametiData }) {
           <p className="tnum text-2xl font-bold text-primary">
             {paid}/{total}
           </p>
-          <RupeeAmount amount={paid * kameti.amount} className="font-medium text-ink-muted" />
+          <RupeeAmount amount={paid * amount} className="font-medium text-ink-muted" />
         </div>
         <ProgressBar value={paid} max={total} />
       </section>
@@ -64,7 +65,7 @@ export function TurnSummary({ data }: { data: KametiData }) {
           <CalendarTile date={data.currentTurn.startDate} />
           <div className="min-w-0">
             <p className="truncate text-lg font-bold text-ink">{holder}</p>
-            <p className="text-base text-ink-muted">Gets {formatCurrency(kameti.amount * total)}</p>
+            <p className="text-base text-ink-muted">Gets {formatCurrency(amount * total)}</p>
           </div>
         </section>
       )}

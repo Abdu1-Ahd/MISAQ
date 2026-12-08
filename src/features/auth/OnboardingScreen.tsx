@@ -3,16 +3,11 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { Button, Input, InlineError, Screen } from '../../components'
 import { userRepository } from '../../core/repository/userRepository'
 import { useAuthStore } from './authStore'
+import { mobileError, toLocalMobile } from '../../utils/phone'
 import type { UserId } from '../../types/common'
-
-const PHONE_PATTERN = /^03\d{9}$/
 
 function validateName(name: string): string | undefined {
   return name.trim().length < 2 ? 'Enter your name (at least 2 letters).' : undefined
-}
-
-function validatePhone(phone: string): string | undefined {
-  return PHONE_PATTERN.test(phone) ? undefined : 'Enter an 11-digit mobile number, e.g. 03001234567.'
 }
 
 /** S-02 Name & phone setup, shown once after the first Google sign-in (PRD F-02). */
@@ -29,8 +24,8 @@ export default function OnboardingScreen() {
   const [saveError, setSaveError] = useState<string | null>(null)
 
   const nameError = touched.name ? validateName(name) : undefined
-  const phoneError = touched.phone ? validatePhone(phone) : undefined
-  const valid = !validateName(name) && !validatePhone(phone)
+  const phoneError = touched.phone ? mobileError(phone) : undefined
+  const valid = !validateName(name) && !mobileError(phone)
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
@@ -74,6 +69,7 @@ export default function OnboardingScreen() {
       <h1 className="text-2xl font-bold text-ink">Your details</h1>
       <Input
         label="Name"
+          maxLength={80}
         placeholder="Full name"
         autoComplete="name"
         value={name}
@@ -87,9 +83,8 @@ export default function OnboardingScreen() {
         type="tel"
         inputMode="numeric"
         autoComplete="tel"
-        maxLength={11}
         value={phone}
-        onChange={(event) => setPhone(event.target.value.replace(/\D/g, ''))}
+        onChange={(event) => setPhone(toLocalMobile(event.target.value))}
         onBlur={() => setTouched((t) => ({ ...t, phone: true }))}
         error={phoneError}
       />

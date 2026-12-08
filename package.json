@@ -15,6 +15,7 @@
     "test:watch": "vitest",
     "test:rules": "firebase emulators:exec --only firestore --project demo-misaq \"vitest run --project rules\"",
     "e2e": "playwright test",
+    "test:journeys": "firebase emulators:exec --only auth,firestore --project demo-misaq \"playwright test -c playwright.journeys.config.ts\"",
     "preview": "vite preview",
     "depcheck": "depcruise src --config .dependency-cruiser.cjs",
     "check-bundle": "node scripts/check-bundle.mjs",

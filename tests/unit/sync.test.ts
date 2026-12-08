@@ -1,7 +1,7 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { database } from '../../src/core/db/database'
 import { claimOperation, enqueue, pendingOperations } from '../../src/core/sync/syncQueue'
-import { processQueue } from '../../src/core/sync/syncEngine'
+import { processQueue, startSyncLoop } from '../../src/core/sync/syncEngine'
 import { toAppError, isRetryableAppError } from '../../src/core/errors/errorMapping'
 import type { SyncOperation } from '../../src/core/sync/sync.types'
 
@@ -51,7 +51,7 @@ describe('syncQueue', () => {
   })
 
   it('does not return operations whose retry time has not arrived', async () => {
-    await enqueue(operation({ nextRetryAt: new Date(Date.now() + 60_000).toISOString() }))
+    await enqueue(operation({ retryCount: 1, nextRetryAt: new Date(Date.now() + 60_000).toISOString() }))
     expect(await pendingOperations()).toHaveLength(0)
   })
 })
@@ -96,6 +96,59 @@ describe('processQueue', () => {
     const final = await database.syncOperations.get(created.id)
     expect(final?.status).toBe('failed')
     expect(final?.retryCount).toBe(1)
+  })
+})
+
+const offlineError = () => Object.assign(new Error('The backend is temporarily unavailable.'), { code: 'unavailable' })
+
+describe('queue order', () => {
+  const at = (seconds: number) => new Date(seconds * 1000).toISOString()
+  const ran: string[] = []
+  const record = async (op: SyncOperation) => {
+    ran.push(op.dedupeKey)
+    if (op.dedupeKey === 'create') throw offlineError()
+  }
+
+  it('holds back later changes to the same Kameti until the earlier one goes through', async () => {
+    ran.length = 0
+    await enqueue(operation({ dedupeKey: 'create', createdAt: at(1) }))
+    await enqueue(operation({ dedupeKey: 'update', createdAt: at(2) }))
+    await enqueue(operation({ dedupeKey: 'other', aggregateId: 'kameti-2' as SyncOperation['aggregateId'], createdAt: at(3) }))
+    await processQueue(record)
+    await processQueue(record) // 'create' is now waiting for its retry time
+    expect(ran).toEqual(['create', 'other'])
+  })
+
+  it('does not let a second run overtake a change that is still being sent', async () => {
+    const order: string[] = []
+    let release!: () => void
+    const gate = new Promise<void>((resolve) => (release = resolve))
+    const send = async (op: SyncOperation) => {
+      if (op.dedupeKey === 'start') await gate
+      order.push(op.dedupeKey)
+    }
+    await enqueue(operation({ dedupeKey: 'start', createdAt: at(1) }))
+    const first = processQueue(send)
+    await enqueue(operation({ dedupeKey: 'periods', createdAt: at(2) }))
+    const second = processQueue(send)
+    setTimeout(release, 30)
+    await Promise.all([first, second])
+    expect(order).toEqual(['start', 'periods'])
+  })
+
+  it('retries on its own after the backoff, without waiting for another event', async () => {
+    vi.stubGlobal('window', new EventTarget())
+    vi.stubGlobal('document', Object.assign(new EventTarget(), { hidden: false }))
+    vi.stubGlobal('navigator', { onLine: true })
+    let attempts = 0
+    await enqueue(operation({}))
+    const stop = startSyncLoop(async () => {
+      attempts += 1
+      if (attempts === 1) throw offlineError()
+    })
+    await vi.waitFor(() => expect(attempts).toBe(2), { timeout: 4000, interval: 100 })
+    stop()
+    vi.unstubAllGlobals()
   })
 })
 

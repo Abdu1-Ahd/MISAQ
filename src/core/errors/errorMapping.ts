@@ -19,6 +19,15 @@ const firebaseCodeMap: Record<string, AppErrorCode> = {
   'resource-exhausted': 'configuration',
 }
 
+/** Sign-in codes in plain words. An empty message means there is nothing to tell: the user closed the window. */
+const authMessages: Record<string, string> = {
+  'auth/popup-closed-by-user': '',
+  'auth/cancelled-popup-request': '',
+  'auth/user-cancelled': '',
+  'auth/popup-blocked': 'Your browser blocked the sign-in window. Allow pop-ups and try again.',
+  'auth/user-disabled': 'This account has been turned off.',
+}
+
 export function toAppError(error: unknown): AppError {
   if (error instanceof AppError) return error
   if (error instanceof Error) {
@@ -26,6 +35,7 @@ export function toAppError(error: unknown): AppError {
     if (typeof code === 'string') {
       const mapped = firebaseCodeMap[code]
       if (mapped) return new AppError(mapped, error.message, { cause: error })
+      if (code.startsWith('auth/')) return new AppError('unknown', authMessages[code] ?? 'Could not sign in. Check your connection and try again.', { cause: error })
     }
     if (error.name === 'TypeError' && /fetch|network/i.test(error.message)) return new AppError('offline', 'You appear to be offline.', { cause: error })
   }

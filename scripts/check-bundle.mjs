@@ -1,27 +1,23 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 
 // Fails the build when dist/ exceeds the budgets in perf-budgets.json.
-// Initial = entry chunks (index-*.js/css) loaded on first paint; route chunks are separate.
+// Initial = everything index.html loads before the app runs: the entry script, its modulepreloads and the stylesheet.
 const distAssets = 'dist/assets'
 if (!existsSync(distAssets)) {
   console.error('check-bundle: dist/assets missing — run the production build first.')
   process.exit(1)
 }
 
-const files = readdirSync(distAssets).map((name) => {
-  const kb = statSync(`${distAssets}/${name}`).size / 1024
-  return { name, kb }
-})
-
-const initial = files.filter((f) => /^index-.*\.(js|css)$/.test(f.name))
-const initialJs = initial.filter((f) => f.name.endsWith('.js')).reduce((sum, f) => sum + f.kb, 0)
-const initialCss = initial.filter((f) => f.name.endsWith('.css')).reduce((sum, f) => sum + f.kb, 0)
-const largest = files.reduce((max, f) => (f.kb > max.kb ? f : max), { name: '', kb: 0 })
+const sizeKb = (name) => statSync(`${distAssets}/${name}`).size / 1024
+const html = readFileSync('dist/index.html', 'utf8')
+const initial = [...new Set([...html.matchAll(/(?:src|href)="\/assets\/([^"]+\.(?:js|css))"/g)].map((match) => match[1]))]
+const total = (extension) => initial.filter((name) => name.endsWith(extension)).reduce((sum, name) => sum + sizeKb(name), 0)
+const largest = readdirSync(distAssets).reduce((max, name) => (sizeKb(name) > max.kb ? { name, kb: sizeKb(name) } : max), { name: '', kb: 0 })
 
 const budgets = JSON.parse(readFileSync('perf-budgets.json', 'utf8'))
 const checks = [
-  { label: 'initial JS', actual: initialJs, budget: budgets.initialJsKb },
-  { label: 'initial CSS', actual: initialCss, budget: budgets.initialCssKb },
+  { label: 'initial JS', actual: total('.js'), budget: budgets.initialJsKb },
+  { label: 'initial CSS', actual: total('.css'), budget: budgets.initialCssKb },
   { label: `largest chunk (${largest.name})`, actual: largest.kb, budget: budgets.largestChunkKb },
 ]
 

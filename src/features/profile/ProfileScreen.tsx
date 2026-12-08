@@ -1,14 +1,13 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { User } from 'lucide-react'
-import { Button, InlineError, Input, Screen, useToast } from '../../components'
+import { Button, ConfirmDialog, InlineError, Input, Screen, useToast } from '../../components'
+import { unsentCount } from '../../core/repository/authService'
 import { userRepository } from '../../core/repository/userRepository'
 import { useAuthStore } from '../auth/authStore'
+import { mobileError, toLocalMobile } from '../../utils/phone'
 import type { UserProfile } from '../../types/user'
 import type { UserId } from '../../types/common'
-
-const PHONE_PATTERN = /^03\d{9}$/
-const toLocal = (phone: string) => (phone.startsWith('+92') ? `0${phone.slice(3)}` : phone)
 
 /** Name + mobile form state shared by the S-13 screen (phones) and the desktop profile panel (Figma D-10). */
 function useProfileForm(onSaved: () => void) {
@@ -20,18 +19,20 @@ function useProfileForm(onSaved: () => void) {
   const [phone, setPhone] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  /** Set while asking whether to sign out and lose this many unsent changes. */
+  const [unsent, setUnsent] = useState(0)
 
   useEffect(() => {
     if (!uid) return
     void userRepository.getById(uid).then((found) => {
       setProfile(found)
       setName(found?.displayName ?? '')
-      setPhone(toLocal(found?.phone ?? ''))
+      setPhone(toLocalMobile(found?.phone ?? ''))
     })
   }, [uid])
 
   const nameError = name.trim().length < 2 ? 'Enter your name (at least 2 letters).' : undefined
-  const phoneError = PHONE_PATTERN.test(phone) ? undefined : 'Enter an 11-digit mobile number, e.g. 03001234567.'
+  const phoneError = mobileError(phone)
 
   async function save(event: FormEvent) {
     event.preventDefault()
@@ -51,28 +52,42 @@ function useProfileForm(onSaved: () => void) {
 
   const fields = (
     <>
-      <Input label="Name" autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} error={profile && name ? nameError : undefined} />
+      <Input label="Name" maxLength={80} autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} error={profile && name ? nameError : undefined} />
       <Input
         label="Mobile"
         type="tel"
         inputMode="numeric"
         autoComplete="tel"
-        maxLength={11}
         value={phone}
-        onChange={(event) => setPhone(event.target.value.replace(/\D/g, ''))}
+        onChange={(event) => setPhone(toLocalMobile(event.target.value))}
         error={profile && phone ? phoneError : undefined}
       />
     </>
   )
+  async function leave() {
+    const waiting = await unsentCount()
+    if (waiting) setUnsent(waiting)
+    else await signOut()
+  }
+
   const actions = (formId: string) => (
     <>
       {error && <InlineError message={error} />}
       <Button type="submit" form={formId} loading={saving} disabled={!profile || !!nameError || !!phoneError} className="w-full">
         Save
       </Button>
-      <button type="button" className="touch-target w-full rounded-xl text-base font-semibold text-danger hover:bg-danger-light" onClick={() => void signOut()}>
+      <button type="button" className="touch-target w-full rounded-xl text-base font-semibold text-danger hover:bg-danger-light" onClick={() => void leave()}>
         Sign out
       </button>
+      <ConfirmDialog
+        open={unsent > 0}
+        title="Sign out?"
+        message={`${unsent} change${unsent === 1 ? ' has' : 's have'} not been saved online. Signing out deletes ${unsent === 1 ? 'it' : 'them'}.`}
+        confirmLabel="Sign out"
+        danger
+        onConfirm={() => void signOut()}
+        onCancel={() => setUnsent(0)}
+      />
     </>
   )
   return { save, fields, actions }

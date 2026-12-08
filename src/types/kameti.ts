@@ -16,6 +16,8 @@ export interface Kameti {
   memberOrder: UserId[]
   /** Display names by uid, stored on the Kameti so members can see each other without reading other profiles. */
   memberNames?: Record<string, string>
+  /** The finished Kameti this one was renewed from (PRD F-37). */
+  renewedFrom?: string
   /** Soft delete: Rules forbid deleting documents, so the manager hides the Kameti instead. */
   deleted?: boolean
   status: KametiStatus
@@ -38,5 +40,7 @@ export interface Period {
   startDate: IsoDate
   endDate: IsoDate
   payments: PaymentMap
+  /** What each member paid that turn, so a later change of amount does not re-price it. */
+  amount?: number
   createdAt: IsoDate
 }

@@ -1,15 +1,23 @@
 import { useEffect, useState } from 'react'
-import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
-import { Button, InlineError, ProgressBar, Screen, StatusScreen, Wordmark, usePane } from '../../components'
-import { fetchInvite, joinInvite } from '../../core/repository/inviteService'
+import { Navigate, useNavigate, useParams } from 'react-router-dom'
+import { Button, InlineError, ProgressBar, Screen, StatusScreen, Wordmark, usePane, ButtonLink } from '../../components'
+import { fetchInvite, joinInvite, type OpenedInvite } from '../../core/repository/inviteService'
 import { userRepository } from '../../core/repository/userRepository'
 import { formatCurrency } from '../../core/currency/formatCurrency'
 import { toAppError } from '../../core/errors/errorMapping'
+import type { AppErrorCode } from '../../core/errors/AppError'
 import { LoadingScreen } from '../kameti-shared/gate'
 import { frequencyLabel } from '../kameti-shared/useKameti'
 import { useAuthStore } from '../auth/authStore'
-import type { Kameti } from '../../types/kameti'
 import type { UserId } from '../../types/common'
+
+// Our own validation messages are written for people; Firebase's are not.
+function joinFailure(code: AppErrorCode, message: string): string {
+  if (code === 'offline') return 'No internet. Connect and try again.'
+  if (code === 'validation') return message
+  if (code === 'permission-denied') return 'This invite no longer works. Ask the Manager for a new link.'
+  return 'Could not join. Try again.'
+}
 
 /** S-08 Join from an invite link (/join/:id): see the terms, then Join or Decline (task T1). */
 export default function JoinKametiScreen() {
@@ -17,36 +25,35 @@ export default function JoinKametiScreen() {
   const uid = useAuthStore((state) => state.uid) as UserId | null
   const navigate = useNavigate()
   const pane = usePane()
-  const [state, setState] = useState<{ loading: boolean; kameti?: Kameti; offline?: boolean }>({ loading: true })
+  // `token` marks which link the result belongs to, so the previous invite never shows under a new one.
+  const [state, setState] = useState<{ token?: string; result?: OpenedInvite; offline?: boolean }>({})
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    if (!id) return
-    fetchInvite(id).then(
-      (kameti) => setState({ loading: false, kameti }),
-      () => setState({ loading: false, offline: true }),
+    if (!id || !uid) return
+    fetchInvite(id, uid).then(
+      (result) => setState({ token: id, result }),
+      () => setState({ token: id, offline: true }),
     )
-  }, [id])
+  }, [id, uid])
 
   const back = (
-    <Link to="/dashboard" className="contents">
-      <Button className="w-full" tabIndex={-1}>Back</Button>
-    </Link>
+    <ButtonLink to="/dashboard" className="w-full">Back</ButtonLink>
   )
-  if (state.loading) return <LoadingScreen />
+  if (state.token !== id) return <LoadingScreen />
   if (state.offline) return <StatusScreen title="Can't open the invite" message="Check your internet connection and try again." action={back} />
-  const { kameti } = state
+  const started = <StatusScreen title="Already started" message="This Kameti has already started. Ask the Manager." action={back} />
+  const kameti = state.result
+  if (kameti === 'started') return started
   if (!kameti) {
     return (
       <StatusScreen
         title="Invite not found"
-        message="Check the code, or ask the Manager for a new link."
+        message="The link may have expired or been turned off. Ask the Manager for a new one."
         action={
           <div className="flex flex-col gap-2">
-            <Link to="/join" className="contents">
-              <Button className="w-full" tabIndex={-1}>Enter another code</Button>
-            </Link>
+            <ButtonLink to="/join" className="w-full">Enter another code</ButtonLink>
             {back}
           </div>
         }
@@ -55,13 +62,13 @@ export default function JoinKametiScreen() {
   }
   const isManager = kameti.managerId === uid
   if (isManager || (uid && kameti.memberIds.includes(uid))) return <Navigate to={`/kameti/${kameti.id}/${isManager ? 'manager' : 'contributor'}`} replace />
-  if (kameti.status !== 'processing') return <StatusScreen title="Already started" message="This Kameti has already started. Ask the Manager." action={back} />
+  if (kameti.status !== 'processing') return started
 
   const joined = kameti.memberIds.length
   const full = joined >= kameti.memberCap
 
   async function join() {
-    if (!kameti || !uid) return
+    if (!kameti || kameti === 'started' || !uid) return
     setSaving(true)
     setError(null)
     try {
@@ -69,8 +76,12 @@ export default function JoinKametiScreen() {
       await joinInvite(kameti, uid, profile?.displayName ?? 'Member')
       navigate(`/kameti/${kameti.id}/contributor`, { replace: true })
     } catch (err) {
-      const code = toAppError(err).code
-      setError(code === 'offline' ? 'No internet. Connect and try again.' : (toAppError(err).message || 'Could not join. Try again.'))
+      const { code, message } = toAppError(err)
+      // A refusal does not say why, but the Kameti does: someone else may just have taken the last place.
+      const latest = code === 'permission-denied' ? await fetchInvite(id!, uid).catch(() => undefined) : undefined
+      if (latest) setState({ token: id, result: latest })
+      const taken = typeof latest === 'object' && latest.memberIds.length >= latest.memberCap
+      setError(taken ? 'This Kameti is full.' : joinFailure(code, message))
       setSaving(false)
     }
   }
@@ -84,9 +95,7 @@ export default function JoinKametiScreen() {
     </Button>
   )
   const declineButton = (
-    <Link to="/dashboard" className="contents">
-      <Button variant="ghost" className="w-full" tabIndex={-1}>Decline</Button>
-    </Link>
+    <ButtonLink to="/dashboard" variant="ghost" className="w-full">Decline</ButtonLink>
   )
 
   return (

@@ -1,5 +1,5 @@
 {
-  "comment": "Bundle budgets enforced by scripts/check-bundle.mjs. Values recorded 2026-09-07 from the first fully code-split production build (plan §7 gate 12). Initial JS ≈ react-dom + router + Dexie + i18n + shell code (~150 kB gzip); the Firebase SDK lives in a lazily-imported chunk that IS precached so offline sync works. Route chunks are each under 2 kB raw.",
+  "comment": "Bundle budgets enforced by scripts/check-bundle.mjs. Values recorded 2026-09-07 from the first fully code-split production build (plan §7 gate 12). Initial JS = the entry script plus its modulepreloads (react-dom, router, Dexie, shell code); the Firebase SDK lives in a lazily-imported chunk that IS precached so offline sync works.",
   "initialJsKb": 520,
   "initialCssKb": 60,
   "largestChunkKb": 520

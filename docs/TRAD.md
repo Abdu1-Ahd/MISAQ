@@ -66,7 +66,7 @@ Domain and local records use ISO 8601 UTC strings; Firestore `Timestamp` exists 
 | `kametis` | `name`, `managerId`, `amount` (PKR), `frequencyValue`, `frequencyUnit` (`days`/`weeks`/`months`), `memberCap`, `memberIds[]`, `memberNames{uid: name}`, `memberOrder[]` (index = turn), `status` (`processing`/`active`/`completed`), `startedAt?`, `firstTurnDate?`, `renewedFrom?`, `version`, `schemaVersion`, `createdAt`, `updatedAt` |
 | `periods` | `kametiId`, `periodIndex`, `turnHolderUid`, `amount`, `managerId`, `memberIds[]`, `startDate`, `endDate`, `payments{uid: {status, updatedAt, updatedBy}}`, `history[]` (`{uid, status, at, by}`), `createdAt` |
 | `joins` | `token`, `createdAt` |
-| `invites` | `kametiId`, `createdBy`, `kametiName`, `amount`, `frequencyValue`, `frequencyUnit`, `managerName`, `status` (`active`/`revoked`), `createdAt`, `expiresAt` |
+| `invites` | `kametiId`, `createdBy`, `status` (`active`/`revoked`), `createdAt`, `expiresAt` |
 
 - `completed` is shown to users as **Archived**.
 - If the Manager is also a member (F-38), their uid is in `memberIds` and `memberOrder`. They appear once on the dashboard, under "Kametis I Manage".
@@ -75,20 +75,20 @@ Domain and local records use ISO 8601 UTC strings; Firestore `Timestamp` exists 
 
 ### Queries and indexes
 
-Dashboard: `kametis` where `managerId == uid`, plus `kametis` where `memberIds array-contains uid`. Both are indexed by `updatedAt`. Each card also needs the current period (about 2 reads per Kameti). History and timeline load on **Learn More**. Live listeners only for the open Kameti or join pool.
+Dashboard: `kametis` where `managerId == uid`, plus `kametis` where `memberIds array-contains uid`. No composite indexes are needed. Each card also needs the current period (about 2 reads per Kameti). History and timeline load on **Learn More**. Live listeners only for the open Kameti or join pool.
 
 ## 5. Lifecycle
 
 | Step | Behaviour |
 |------|-----------|
-| Create | `status: processing`. `memberIds` is empty, or the Manager alone. An invite is created |
-| Invite | Link `/kameti/join?token=<random UUID>`; the QR encodes the same link. Reusable until expiry (7 days), revocation or Start |
-| Join | Preview reads the invite only. One transaction writes `joins/{uid}` and appends to `memberIds` and `memberNames`, within the cap |
-| Order | Manager drags members into `memberOrder` |
-| Start / Force Start | Manager enters the first turn date and previews Member -> Date. One batch sets `active`, creates all periods (one per member) and revokes the invite. Unfilled slots are dropped |
+| Create | `status: processing`. `memberIds` is empty, or the Manager alone |
+| Invite | Made when the Manager first opens Invite. Link `/join/<random UUID>`; the QR encodes the same link. Reusable until expiry (7 days) or revocation (a new link, or removing a member). Joining closes at Start |
+| Join | Opening the link writes `joins/{uid}`, which lets the holder read the Kameti while it is `processing`. Join is one transaction that appends to `memberIds` and `memberNames`, within the cap |
+| Order | Manager moves members up or down on the Start screen |
+| Start / Force Start | Manager enters the first turn date and previews Member -> Date. Sets `active` and `memberOrder`; unfilled slots are dropped. The Manager's app creates each period when its turn begins |
 | Payments | Manager updates `payments` and appends to `history` |
-| Edit details | Name, amount, frequency. Periods that already began keep their amount, dates and records; future periods are recalculated |
-| Remove member | Processing: remove from the roster. Active: only before their turn; delete the last future period, shift later turn holders, and strip their uid from every `memberIds` |
+| Edit details | Name and amount; frequency only while `processing`. Periods that already began keep their amount, dates and records |
+| Remove member | Processing: remove from the roster. Active: only before their turn and with two members left; later turns move up, past records and their name stay, and their uid leaves every period's `memberIds`. Invite links are revoked |
 | Complete | When the last period ends, the Manager's app sets `completed` |
 | Renew | New Kameti with `renewedFrom`, pre-filled members and editable details, in `processing`; then the normal Start flow with a new date. The old one is untouched |
 | Delete | Only while `processing` |
@@ -98,7 +98,7 @@ Turn math lives only in `core/engine`. Monthly steps clamp to the last day of th
 ## 6. Sync and conflicts
 
 - Single writer: only the Manager changes a Kameti's records.
-- Repeated unsynced changes to the same record coalesce; `history` entries are all kept.
+- Repeated unsynced changes to the same record coalesce, so `history` records the value that was sent, not every tap made offline.
 - `version` increases on each Manager write to the Kameti. A mismatch is a conflict: fetch again and replace local data.
 - Only connectivity errors retry, with capped backoff. Permission, validation and conflict errors surface in the UI.
 - UI states: Offline -> Saved Locally -> Syncing -> Synced.
@@ -116,4 +116,6 @@ Cached dashboard usable in about 2 seconds (NFR-01). Mobile first, 360–430px. 
 
 ## 9. Not yet implemented
 
-Invites and join records, QR, `memberNames`, payment `history`, Manager-as-member, member removal, delete, Renew rules, and most feature screens. The current rules allow joining without an invite, so **do not launch** before SECURITY §3 is implemented and tested.
+- App Check is in the code but needs a reCAPTCHA site key and enforcement in the Firebase console.
+- The weekly backup script (SECURITY §8).
+- Invite links and join records are never deleted; they expire or are revoked.

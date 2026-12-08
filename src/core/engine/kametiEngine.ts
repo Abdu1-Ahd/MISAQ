@@ -70,6 +70,13 @@ export function countPayments(payments: PaymentMap): { paid: number; remaining: 
   return { paid, remaining: Object.keys(payments).length - paid }
 }
 
+/** Who a turn's record is about: today's members while it runs, everyone recorded once it has ended (removals keep the past). */
+export function periodRoster(memberOrder: UserId[], period: Pick<Period, 'endDate' | 'payments'> | undefined, referenceDate: Date): UserId[] {
+  if (!period || referenceDate.getTime() < Date.parse(period.endDate)) return memberOrder
+  const recorded = Object.keys(period.payments) as UserId[]
+  return [...memberOrder.filter((member) => recorded.includes(member)), ...recorded.filter((member) => !memberOrder.includes(member))]
+}
+
 export function getOwnTurn(timeline: TurnSummary[], userId: UserId): TurnSummary | undefined {
   return timeline.find((turn) => turn.userId === userId)
 }
@@ -95,6 +102,7 @@ export function periodFromTurn(kameti: Kameti, turn: TurnSummary, createdAt: str
     startDate: turn.startDate,
     endDate: turn.endDate,
     payments: {},
+    amount: kameti.amount,
     createdAt,
   }
 }

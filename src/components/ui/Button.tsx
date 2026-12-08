@@ -1,4 +1,5 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import { cn } from '../../utils/cn'
 import { Spinner } from './Spinner'
 
@@ -19,6 +20,17 @@ const variantClasses: Record<ButtonVariant, string> = {
   ghost: 'bg-transparent text-primary hover:bg-mint-subtle active:scale-[0.98]',
 }
 
+const baseClasses = 'touch-target inline-flex items-center justify-center gap-2 rounded-xl px-5 text-base font-semibold transition-all'
+
+/** A navigation that looks like a button. Never nest a Button inside a Link. */
+export function ButtonLink({ to, variant = 'primary', className, children }: { to: string; variant?: ButtonVariant; className?: string; children: ReactNode }) {
+  return (
+    <Link to={to} className={cn(baseClasses, variantClasses[variant], className)}>
+      {children}
+    </Link>
+  )
+}
+
 export function Button({ variant = 'primary', loading = false, icon, disabled, className, children, type, ...rest }: ButtonProps) {
   return (
     <button
@@ -26,7 +38,7 @@ export function Button({ variant = 'primary', loading = false, icon, disabled, c
       disabled={disabled || loading}
       aria-busy={loading || undefined}
       className={cn(
-        'touch-target inline-flex items-center justify-center gap-2 rounded-xl px-5 text-base font-semibold transition-all',
+        baseClasses,
         variantClasses[variant],
         disabled && !loading && 'cursor-not-allowed bg-surface-container-highest text-ink-muted opacity-70 hover:opacity-70 active:scale-100',
         className,

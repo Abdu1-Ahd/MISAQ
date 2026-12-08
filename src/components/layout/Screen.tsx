@@ -33,6 +33,8 @@ export const usePane = () => useContext(PaneContext)
 export function Screen({ title, back, onBack, backIcon, actions, header, footer, tabs, className, children }: ScreenProps) {
   const pane = usePane()
   const showBack = !pane
+  // The desktop layout already has its own <main>.
+  const Body = pane ? 'div' : 'main'
   // In the desktop pane, "back" to Home or the Kameti hub means closing the pane; deeper steps keep a back arrow.
   const paneExit = pane && back ? (/\/(dashboard|manager|contributor)$/.test(back) ? 'close' : 'back') : undefined
   return (
@@ -68,7 +70,7 @@ export function Screen({ title, back, onBack, backIcon, actions, header, footer,
         </header>
       )}
       {pane && tabs}
-      <main className={cn('flex flex-1 flex-col gap-4 px-4 pb-4', pane && tabs ? 'pt-4' : 'pt-2', className)}>{children}</main>
+      <Body className={cn('flex flex-1 flex-col gap-4 px-4 pb-4', pane && tabs ? 'pt-4' : 'pt-2', className)}>{children}</Body>
       {footer &&
         (pane ? (
           <footer className="flex flex-col gap-1 px-4 pb-4">{footer}</footer>

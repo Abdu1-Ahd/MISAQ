@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { Pencil } from 'lucide-react'
-import { Badge, Button, ConfirmDialog, InlineError, NumberCircle, ProgressBar, Screen, usePane } from '../../components'
+import { Pencil, UserMinus } from 'lucide-react'
+import { Badge, BarButton, Button, ConfirmDialog, InlineError, NumberCircle, ProgressBar, Screen, usePane, ButtonLink } from '../../components'
 import { DeleteKametiButton, ManagerTabs } from './managerPane'
 import { kametiRepository } from '../../core/repository/kametiRepository'
 import { gate } from '../kameti-shared/gate'
@@ -24,44 +24,69 @@ export default function MembersScreen() {
   const home = data.isManager ? (kameti.status === 'processing' ? '/dashboard' : `/kameti/${kameti.id}/manager`) : `/kameti/${kameti.id}/contributor`
 
   const title = pane ? kameti.name : 'Members'
-  if (kameti.status !== 'processing') {
-    return (
-      <Screen
-        title={title}
-        back={home}
-        tabs={data.isManager && <ManagerTabs kameti={kameti} />}
-      >
-        <ul className="flex flex-col gap-2">
-          {kameti.memberOrder.map((member, index) => {
-            const status = data.period?.payments[member]?.status
-            return (
-              <li key={member} className="flex items-center gap-3 rounded-2xl border border-border-subtle bg-card p-3">
-                <span className="tnum flex size-9 items-center justify-center rounded-full border-[1.5px] border-mint-border bg-mint-subtle text-sm font-bold text-primary">{index + 1}</span>
-                <span className="flex-1 text-base font-medium text-ink">{data.nameOf(member)}</span>
-                {status && <Badge tone={status}>{status === 'paid' ? 'Paid' : 'Pending'}</Badge>}
-              </li>
-            )
-          })}
-        </ul>
-      </Screen>
-    )
-  }
-
+  const started = kameti.status !== 'processing'
   const joined = kameti.memberOrder.length
   const open = kameti.memberCap - joined
   const full = open <= 0
+  // After Start only someone still waiting for their turn can leave, and two members must remain (PRD F-18).
+  const waiting = new Set(data.timeline.filter((turn) => turn.state === 'upcoming').map((turn) => turn.userId))
+  const canRemove = (member: UserId) => data.isManager && member !== kameti.managerId && (!started || (kameti.status === 'active' && joined > 2 && waiting.has(member)))
 
   async function remove() {
     if (!removing) return
     setError(null)
     try {
       const keep = (members: UserId[]) => members.filter((member) => member !== removing)
-      const memberNames = Object.fromEntries(Object.entries(kameti.memberNames ?? {}).filter(([member]) => member !== removing))
-      await kametiRepository.saveWithSync({ ...kameti, memberIds: keep(kameti.memberIds), memberOrder: keep(kameti.memberOrder), memberNames, updatedAt: new Date().toISOString(), version: kameti.version + 1 }, 'updateKameti')
+      // Once started, the name stays so past records still say who it was, and the turn list closes up.
+      const memberNames = started ? kameti.memberNames : Object.fromEntries(Object.entries(kameti.memberNames ?? {}).filter(([member]) => member !== removing))
+      const next = { ...kameti, memberIds: keep(kameti.memberIds), memberOrder: keep(kameti.memberOrder), memberNames, updatedAt: new Date().toISOString(), version: kameti.version + 1 }
+      await kametiRepository.saveWithSync(started ? { ...next, memberCap: next.memberOrder.length } : next, 'updateKameti', { [removing]: null })
     } catch {
       setError('Not saved. Try again.')
     }
     setRemoving(null)
+  }
+
+  const confirmRemove = (
+    <ConfirmDialog
+      open={removing !== null}
+      title={`Remove ${removing ? data.nameOf(removing) : ''}?`}
+      message={started ? 'Later turns move up. Past payments stay.' : 'Their spot opens again. The old invite link stops working.'}
+      confirmLabel="Remove"
+      danger
+      onConfirm={() => void remove()}
+      onCancel={() => setRemoving(null)}
+    />
+  )
+
+  if (started) {
+    return (
+      <Screen
+        title={title}
+        back={home}
+        tabs={data.isManager && <ManagerTabs kameti={kameti} />}
+      >
+        {error && <InlineError message={error} />}
+        <ul className="flex flex-col gap-2">
+          {kameti.memberOrder.map((member, index) => {
+            const status = data.period?.payments[member]?.status
+            return (
+              <li key={member} className="flex min-h-16 items-center gap-3 rounded-2xl border border-border-subtle bg-card p-3">
+                <span className="tnum flex size-9 shrink-0 items-center justify-center rounded-full border-[1.5px] border-mint-border bg-mint-subtle text-sm font-bold text-primary">{index + 1}</span>
+                <span className="min-w-0 flex-1 text-base font-medium text-ink">{data.nameOf(member)}</span>
+                {status && <Badge tone={status}>{status === 'paid' ? 'Paid' : 'Pending'}</Badge>}
+                {canRemove(member) && (
+                  <BarButton label={`Remove ${data.nameOf(member)}`} onClick={() => setRemoving(member)}>
+                    <UserMinus />
+                  </BarButton>
+                )}
+              </li>
+            )
+          })}
+        </ul>
+        {confirmRemove}
+      </Screen>
+    )
   }
 
   return (
@@ -83,16 +108,12 @@ export default function MembersScreen() {
           <>
             {error && <InlineError message={error} />}
             {full ? (
-              <Link to={`/kameti/${kameti.id}/start`} className="contents">
-                <Button className="w-full" tabIndex={-1}>Start</Button>
-              </Link>
+              <ButtonLink to={`/kameti/${kameti.id}/start`} className="w-full">Start</ButtonLink>
             ) : (
               <>
                 <Button className="w-full" onClick={() => setInviteOpen(true)}>Invite</Button>
                 {joined >= 2 && (
-                  <Link to={`/kameti/${kameti.id}/start`} className="contents">
-                    <Button variant="ghost" className="w-full" tabIndex={-1}>Start with {joined} members</Button>
-                  </Link>
+                  <ButtonLink to={`/kameti/${kameti.id}/start`} variant="ghost" className="w-full">Start with {joined} members</ButtonLink>
                 )}
               </>
             )}
@@ -110,15 +131,15 @@ export default function MembersScreen() {
       <div className="grid grid-cols-3 gap-x-2 gap-y-3 sm:grid-cols-4">
         {kameti.memberOrder.map((member, index) => {
           const name = data.nameOf(member)
-          const canRemove = data.isManager && member !== kameti.managerId
+          const removable = canRemove(member)
           return (
             <NumberCircle
               key={member}
               number={index + 1}
               name={name}
               tone={member === kameti.managerId ? 'self' : 'member'}
-              onClick={canRemove ? () => setRemoving(member) : undefined}
-              label={canRemove ? `Remove ${name}` : undefined}
+              onClick={removable ? () => setRemoving(member) : undefined}
+              label={removable ? `Remove ${name}` : undefined}
             />
           )
         })}
@@ -127,15 +148,7 @@ export default function MembersScreen() {
         ))}
       </div>
       <InviteSheet kameti={kameti} open={inviteOpen} onClose={() => setInviteOpen(false)} />
-      <ConfirmDialog
-        open={removing !== null}
-        title={`Remove ${removing ? data.nameOf(removing) : ''}?`}
-        message="Their spot opens again."
-        confirmLabel="Remove"
-        danger
-        onConfirm={() => void remove()}
-        onCancel={() => setRemoving(null)}
-      />
+      {confirmRemove}
     </Screen>
   )
 }

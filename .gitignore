@@ -55,6 +55,7 @@ build/
 .firebase/
 
 # Playwright cache
+.journeys-dist/
 blob-report/
 playwright/.cache/
 

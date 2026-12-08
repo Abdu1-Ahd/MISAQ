@@ -1,20 +1,35 @@
-import { Link, useParams } from 'react-router-dom'
-import { Badge, Button, CalendarTile, RupeeAmount, Screen, SpeakButton, usePane } from '../../components'
+import { useParams } from 'react-router-dom'
+import { Badge, CalendarTile, RupeeAmount, Screen, SpeakButton, usePane, ButtonLink } from '../../components'
 import { TurnList } from './TurnsScreen'
-import { getCountdown } from '../../core/engine/kametiEngine'
+import { getCountdown, type TurnSummary } from '../../core/engine/kametiEngine'
 import { formatCurrency } from '../../core/currency/formatCurrency'
 import { gate } from '../kameti-shared/gate'
-import { formatDayMonth, formatMonth, useKameti } from '../kameti-shared/useKameti'
+import { HistoryList } from '../kameti-shared/HistoryList'
+import { formatDayMonth, paymentSummary, turnAmount, turnLabel, useKameti } from '../kameti-shared/useKameti'
 import { cn } from '../../utils/cn'
+import type { Period } from '../../types/kameti'
 
-/** S-11 My turn (and "State: Turn passed"): when I get paid and whether my payment this turn is recorded (task T3). */
+type KametiData = ReturnType<typeof useKameti>
+
+/** The countdown card's words, and the same thing as a sentence for read-aloud. */
+function turnWords(turn: TurnSummary | undefined, now: Date) {
+  if (!turn) return { headline: 'No turn', subline: 'You are not in the turn list', spoken: '' }
+  if (turn.state === 'passed') return { headline: 'Done', subline: 'Turn passed', spoken: 'Your turn is done.' }
+  const { totalDays } = getCountdown(turn.startDate, now)
+  // A turn lasts a week or a month; "Today" is only true on its first day.
+  if (turn.state === 'current') return { headline: totalDays === 0 ? 'Today' : 'Now', subline: 'It is your turn', spoken: 'It is your turn now.' }
+  const days = `${totalDays} day${totalDays === 1 ? '' : 's'}`
+  return { headline: days, subline: 'until your turn', spoken: `Your turn is in ${days}, on ${formatDayMonth(turn.startDate)}.` }
+}
+
+/** S-11 My turn (and "State: Turn passed"): when I get paid, whether my payment is recorded, and who else has paid (task T3). */
 export default function ContributorKametiScreen() {
   const { id } = useParams()
   const data = useKameti(id)
   const pane = usePane()
   const blocked = gate(data)
   if (blocked) return blocked
-  const { kameti } = data.detail!
+  const { kameti, periods } = data.detail!
   const back = '/dashboard'
 
   if (kameti.status === 'processing') {
@@ -32,14 +47,11 @@ export default function ContributorKametiScreen() {
 
   const turn = data.ownTurn
   const total = kameti.memberOrder.length
-  const payout = kameti.amount * total
-  const countdown = turn && getCountdown(turn.startDate, data.now)
+  // A turn already paid out keeps the amount it was paid at.
+  const payout = turnAmount(kameti, periods.find((period) => period.periodIndex === turn?.periodIndex)) * total
+  const { headline, subline, spoken } = turnWords(turn, data.now)
   const mine = data.uid ? data.period?.payments[data.uid] : undefined
-  const recorder = mine?.updatedBy ? data.nameOf(mine.updatedBy) : data.nameOf(kameti.managerId)
-  const headline =
-    !turn || !countdown ? 'No turn' : turn.state === 'passed' ? 'Done' : turn.state === 'current' ? 'Today' : `${countdown.totalDays} day${countdown.totalDays === 1 ? '' : 's'}`
-  const subline = !turn ? 'You are not in the turn list' : turn.state === 'passed' ? 'Turn passed' : turn.state === 'current' ? 'It is your turn' : 'until your turn'
-  const speech = `${kameti.name}. ${turn ? `Your turn is ${turn.state === 'upcoming' ? `in ${countdown!.totalDays} days, on ${formatDayMonth(turn.startDate)}` : turn.state === 'current' ? 'now' : 'done'}. You get ${formatCurrency(payout)}.` : ''} ${data.period ? `This month you are ${mine?.status === 'paid' ? 'paid' : 'pending'}.` : ''}`
+  const speech = [kameti.name, spoken, turn ? `You get ${formatCurrency(payout)}.` : '', data.period ? `This turn you are ${mine?.status === 'paid' ? 'paid' : 'pending'}.` : ''].join(' ')
 
   return (
     <Screen
@@ -47,11 +59,7 @@ export default function ContributorKametiScreen() {
       back={back}
       actions={<SpeakButton text={speech} />}
       footer={
-        !pane && <Link to={`/kameti/${kameti.id}/turns`} className="contents">
-          <Button variant="tonal" className="w-full" tabIndex={-1}>
-            All turns
-          </Button>
-        </Link>
+        !pane && <ButtonLink to={`/kameti/${kameti.id}/turns`} variant="tonal" className="w-full">All turns</ButtonLink>
       }
     >
       <section className="flex items-center justify-center gap-5 rounded-2xl border-[1.5px] border-mint-border bg-mint-subtle p-5" aria-label="Your turn">
@@ -69,33 +77,67 @@ export default function ContributorKametiScreen() {
         )}
         <RupeeAmount amount={payout} size="lg" className="text-primary" />
       </div>
-      {data.period && (
-        <section
-          className={cn(
-            'flex flex-col gap-1 rounded-2xl border-[1.5px] p-4',
-            mine?.status === 'paid' ? 'border-success bg-success-light' : 'border-amber-accent bg-amber-light',
-          )}
-          aria-label="Your payment this turn"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-lg font-semibold text-ink">{formatMonth(data.period.startDate)}</p>
-            <Badge tone={mine?.status === 'paid' ? 'paid' : 'pending'}>{mine?.status === 'paid' ? 'Paid' : 'Pending'}</Badge>
-          </div>
-          <p className="text-base text-ink-muted">
-            {mine?.status === 'paid'
-              ? `Recorded by ${recorder}${mine.updatedAt ? ` · ${formatDayMonth(mine.updatedAt)}` : ''}`
-              : `Pay ${formatCurrency(kameti.amount)} to ${data.nameOf(kameti.managerId)}`}
-          </p>
-        </section>
-      )}
+      {data.period && <MyPayment data={data} period={data.period} />}
+      {data.period && <WhoPaid data={data} period={data.period} />}
       {pane && (
         <section className="flex flex-col gap-3 pt-2" aria-labelledby="all-turns">
           <h2 id="all-turns" className="text-lg font-bold text-ink">
             All turns
           </h2>
-          <TurnList data={data} payout={payout} />
+          <TurnList data={data} />
         </section>
       )}
     </Screen>
+  )
+}
+
+function MyPayment({ data, period }: { data: KametiData; period: Period }) {
+  const { kameti } = data.detail!
+  const mine = data.uid ? period.payments[data.uid] : undefined
+  const paid = mine?.status === 'paid'
+  const detail = paid
+    ? `Recorded by ${data.nameOf(mine.updatedBy ?? kameti.managerId)}${mine.updatedAt ? ` · ${formatDayMonth(mine.updatedAt)}` : ''}`
+    : `Pay ${formatCurrency(turnAmount(kameti, period))} to ${data.nameOf(kameti.managerId)}`
+
+  return (
+    <section className={cn('flex flex-col gap-1 rounded-2xl border-[1.5px] p-4', paid ? 'border-success bg-success-light' : 'border-amber-accent bg-amber-light')} aria-label="Your payment this turn">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-lg font-semibold text-ink">{turnLabel(kameti, period.startDate)}</p>
+        <Badge tone={paid ? 'paid' : 'pending'}>{paid ? 'Paid' : 'Pending'}</Badge>
+      </div>
+      <p className="text-base text-ink-muted">{detail}</p>
+    </section>
+  )
+}
+
+/** PRD F-22: everyone's status this turn, and the earlier turns. Read-only. */
+function WhoPaid({ data, period }: { data: KametiData; period: Period }) {
+  const { kameti, periods } = data.detail!
+  const { paid, total, roster } = paymentSummary(kameti, period, data.now)
+
+  return (
+    <details className="rounded-2xl border border-border-subtle bg-card px-4">
+      <summary className="flex min-h-12 cursor-pointer items-center justify-between gap-2 text-base font-semibold text-ink">
+        Who paid
+        <span className="tnum text-primary">
+          {paid}/{total}
+        </span>
+      </summary>
+      <ul className="flex flex-col pb-3">
+        {roster.map((member) => {
+          const done = period.payments[member]?.status === 'paid'
+          return (
+            <li key={member} className="flex min-h-11 items-center justify-between gap-2">
+              <span className="min-w-0 text-base text-ink">{data.nameOf(member)}</span>
+              <Badge tone={done ? 'paid' : 'pending'}>{done ? 'Paid' : 'Pending'}</Badge>
+            </li>
+          )
+        })}
+      </ul>
+      <h2 className="pb-2 text-base font-semibold text-ink">History</h2>
+      <div className="pb-4">
+        <HistoryList kameti={kameti} periods={periods} now={data.now} />
+      </div>
+    </details>
   )
 }
