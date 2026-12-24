@@ -4,6 +4,7 @@ import { RouteGuard } from './RouteGuard'
 import { AppShell } from './AppShell'
 import { DesktopLayout } from './DesktopLayout'
 import { LoadingState, StatusScreen, ButtonLink } from '../components'
+import { useScreenChange } from './useScreenChange'
 
 // Route-level lazy boundaries keep optional features out of the initial shell chunk (plan §15.2).
 const SignInScreen = lazy(() => import('../features/auth/SignInScreen'))
@@ -59,6 +60,7 @@ const homeRoutes: RouteList = [
 ]
 
 export function AppRouter() {
+  useScreenChange()
   return (
     <Routes>
       <Route path="/sign-in" element={page(SignInScreen)} />

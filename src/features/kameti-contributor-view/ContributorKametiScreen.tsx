@@ -51,7 +51,8 @@ export default function ContributorKametiScreen() {
   const payout = turnAmount(kameti, periods.find((period) => period.periodIndex === turn?.periodIndex)) * total
   const { headline, subline, spoken } = turnWords(turn, data.now)
   const mine = data.uid ? data.period?.payments[data.uid] : undefined
-  const speech = [kameti.name, spoken, turn ? `You get ${formatCurrency(payout)}.` : '', data.period ? `This turn you are ${mine?.status === 'paid' ? 'paid' : 'pending'}.` : ''].join(' ')
+  const youGet = turn?.state === 'passed' ? 'You got' : 'You get'
+  const speech = [kameti.name, spoken, turn ? `${youGet} ${formatCurrency(payout)}.` : '', data.period ? `This turn you are ${mine?.status === 'paid' ? 'paid' : 'pending'}.` : ''].join(' ')
 
   return (
     <Screen
@@ -75,7 +76,12 @@ export default function ContributorKametiScreen() {
             Turn {turn.periodIndex + 1} of {total}
           </span>
         )}
-        <RupeeAmount amount={payout} size="lg" className="text-primary" />
+        {turn && (
+          <div className="text-right">
+            <p className="text-sm text-ink-muted">{youGet}</p>
+            <RupeeAmount amount={payout} size="lg" className="text-primary" />
+          </div>
+        )}
       </div>
       {data.period && <MyPayment data={data} period={data.period} />}
       {data.period && <WhoPaid data={data} period={data.period} />}

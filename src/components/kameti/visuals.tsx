@@ -85,7 +85,7 @@ export function NumberCircle({
           </span>
         )}
       </span>
-      <span className={cn('max-w-full truncate text-base font-semibold', tone === 'open' ? 'text-ink-muted' : 'text-ink')}>{name}</span>
+      <span className={cn('line-clamp-2 wrap-anywhere max-w-full text-center text-base font-semibold', tone === 'open' ? 'text-ink-muted' : 'text-ink')}>{name}</span>
       {caption && <span className="text-sm font-bold text-amber-dark">{caption}</span>}
     </>
   )

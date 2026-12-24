@@ -12,6 +12,7 @@ import type { UserId } from '../../types/common'
 export default function ArchiveScreen() {
   return (
     <Screen header={<HomeHeader showTabs />}>
+      <h1 className="sr-only">Archive</h1>
       <ArchiveList />
     </Screen>
   )
@@ -41,7 +42,7 @@ export function ArchiveList() {
         completed.map((kameti) => (
           <div key={kameti.id} className="flex items-center gap-3 rounded-2xl border border-border-subtle bg-card p-4">
             <Link to={`/kameti/${kameti.id}/${kameti.managerId === uid ? 'manager' : 'contributor'}`} className="min-w-0 flex-1">
-              <p className="truncate text-base font-semibold text-ink">{kameti.name}</p>
+              <p className="line-clamp-2 wrap-anywhere text-base font-semibold text-ink">{kameti.name}</p>
               <p className="text-sm text-ink-muted">
                 Finished · {kameti.memberOrder.length}/{kameti.memberOrder.length}
               </p>

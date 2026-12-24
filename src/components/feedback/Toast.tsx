@@ -27,6 +27,8 @@ const toneClasses: Record<ToastTone, string> = {
 }
 
 const AUTO_DISMISS_MS = 4_000
+/** Longer when there is something to tap. */
+const WITH_ACTION_MS = 8_000
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([])
@@ -34,8 +36,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   const showToast = useCallback<ShowToast>((options) => {
     const id = nextId.current++
-    setToasts((current) => [...current.slice(-2), { id, tone: options.tone ?? 'info', message: options.message, action: options.action }])
-    setTimeout(() => setToasts((current) => current.filter((toast) => toast.id !== id)), AUTO_DISMISS_MS)
+    // One at a time: the newest replaces whatever is showing.
+    setToasts([{ id, tone: options.tone ?? 'info', message: options.message, action: options.action }])
+    setTimeout(() => setToasts((current) => current.filter((toast) => toast.id !== id)), options.action ? WITH_ACTION_MS : AUTO_DISMISS_MS)
   }, [])
 
   const value = useMemo(() => showToast, [showToast])

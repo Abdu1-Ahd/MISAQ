@@ -73,7 +73,7 @@ export default function MembersScreen() {
             return (
               <li key={member} className="flex min-h-16 items-center gap-3 rounded-2xl border border-border-subtle bg-card p-3">
                 <span className="tnum flex size-9 shrink-0 items-center justify-center rounded-full border-[1.5px] border-mint-border bg-mint-subtle text-sm font-bold text-primary">{index + 1}</span>
-                <span className="min-w-0 flex-1 text-base font-medium text-ink">{data.nameOf(member)}</span>
+                <span className="min-w-0 flex-1 text-base font-medium wrap-anywhere text-ink">{data.nameOf(member)}</span>
                 {status && <Badge tone={status}>{status === 'paid' ? 'Paid' : 'Pending'}</Badge>}
                 {canRemove(member) && (
                   <BarButton label={`Remove ${data.nameOf(member)}`} onClick={() => setRemoving(member)}>
@@ -128,6 +128,7 @@ export default function MembersScreen() {
         <ProgressBar value={joined} max={kameti.memberCap} />
         <p className="text-base text-ink-muted">{full ? 'All spots filled' : `${open} spot${open === 1 ? '' : 's'} open`}</p>
       </div>
+      {kameti.memberOrder.some(canRemove) && <p className="text-center text-sm text-ink-muted">Tap a name to remove.</p>}
       <div className="grid grid-cols-3 gap-x-2 gap-y-3 sm:grid-cols-4">
         {kameti.memberOrder.map((member, index) => {
           const name = data.nameOf(member)

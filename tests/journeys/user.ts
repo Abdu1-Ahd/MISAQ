@@ -96,6 +96,7 @@ export async function join(user: User, link: string) {
 export async function start(manager: User, id: string) {
   await manager.page.goto(`/kameti/${id}/start`)
   await manager.page.getByRole('button', { name: 'Start', exact: true }).click()
+  await manager.page.getByRole('dialog').getByRole('button', { name: 'Start' }).click()
   await expect(manager.page).toHaveURL(/\/(manager|payments)$/)
 }
 

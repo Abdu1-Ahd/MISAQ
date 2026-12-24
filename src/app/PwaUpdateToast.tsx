@@ -9,7 +9,7 @@ import { Button, Card, useToast } from '../components'
 export function PwaUpdateToast() {
   const { needRefresh, offlineReady, updateServiceWorker } = useRegisterSW()
   const showToast = useToast()
-  const [updateReady] = needRefresh
+  const [updateReady, setUpdateReady] = needRefresh
   const [isOfflineReady] = offlineReady
 
   useEffect(() => {
@@ -21,9 +21,14 @@ export function PwaUpdateToast() {
     <div className="fixed inset-x-0 bottom-20 z-50 flex justify-center px-4">
       <Card variant="tinted" className="flex items-center justify-between gap-3 shadow-overlay">
         <p className="text-sm font-semibold text-on-primary-container">Update available</p>
-        <Button variant="secondary" onClick={() => updateServiceWorker(true)}>
-          Reload
-        </Button>
+        <div className="flex gap-1">
+          <Button variant="ghost" onClick={() => setUpdateReady(false)}>
+            Later
+          </Button>
+          <Button variant="secondary" onClick={() => updateServiceWorker(true)}>
+            Reload
+          </Button>
+        </div>
       </Card>
     </div>
   )

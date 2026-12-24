@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import QRCode from 'qrcode'
 import { Copy, MessageSquare, Share2 } from 'lucide-react'
-import { BottomSheet, useToast } from '../../components'
+import { BottomSheet } from '../../components'
+import { useOnlineStatus } from '../../hooks/useOnlineStatus'
 import { inviteToken, replaceInvite } from '../../core/repository/inviteService'
 import type { Kameti } from '../../types/kameti'
 
@@ -9,7 +10,19 @@ const inviteLink = (token: string) => `${window.location.origin}/join/${token}`
 
 /** S-07 Invite: QR code + WhatsApp / SMS / Copy for a join link that lasts 7 days (PRD F-42). */
 export function InviteSheet({ kameti, open, onClose }: { kameti: Kameti; open: boolean; onClose: () => void }) {
-  const showToast = useToast()
+  // The body only exists while the sheet is open, so every opening starts fresh and
+  // a late reply from an earlier one has nowhere to land.
+  return (
+    <BottomSheet open={open} onClose={onClose} title="Invite">
+      <InviteBody key={kameti.id} kameti={kameti} />
+    </BottomSheet>
+  )
+}
+
+function InviteBody({ kameti }: { kameti: Kameti }) {
+  const online = useOnlineStatus()
+  // Toasts would sit behind the open dialog, so messages show in the sheet itself.
+  const [note, setNote] = useState<{ text: string; error?: boolean }>()
   const [invite, setInvite] = useState<{ token?: string; failed?: boolean }>({})
   const [qr, setQr] = useState<{ link: string; image: string }>()
   const [replacing, setReplacing] = useState(false)
@@ -17,13 +30,17 @@ export function InviteSheet({ kameti, open, onClose }: { kameti: Kameti; open: b
   const message = `Join my Kameti "${kameti.name}" on MISAQ: ${link}`
 
   useEffect(() => {
-    if (!open) return
+    if (invite.token) return
+    let current = true
     inviteToken(kameti).then(
-      (token) => setInvite({ token }),
-      () => setInvite({ failed: true }),
+      (token) => current && setInvite({ token }),
+      () => current && setInvite({ failed: true }),
     )
-    // The token depends on which Kameti it is, not on later edits to it.
-  }, [open, kameti.id]) // eslint-disable-line react-hooks/exhaustive-deps
+    return () => {
+      current = false
+    }
+    // Runs on opening, and again when the connection changes while there is still no link.
+  }, [online]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (link) void QRCode.toDataURL(link, { margin: 1, width: 360, color: { dark: '#111c2d', light: '#ffffff' } }).then((image) => setQr({ link, image }))
@@ -32,19 +49,20 @@ export function InviteSheet({ kameti, open, onClose }: { kameti: Kameti; open: b
   async function copy() {
     try {
       await navigator.clipboard.writeText(link!)
-      showToast({ message: 'Link copied', tone: 'success' })
+      setNote({ text: 'Link copied' })
     } catch {
-      showToast({ message: 'Could not copy. Long-press the link to copy it.', tone: 'error' })
+      setNote({ text: 'Could not copy. Long-press the link to copy it.', error: true })
     }
   }
 
   async function replace() {
     setReplacing(true)
+    setNote(undefined)
     try {
       setInvite({ token: await replaceInvite(kameti) })
-      showToast({ message: 'New link made. The old one is off.', tone: 'success' })
+      setNote({ text: 'New link made. The old one is off.' })
     } catch {
-      showToast({ message: 'Not saved. Check your internet.', tone: 'error' })
+      setNote({ text: 'Not saved. Check your internet.', error: true })
     }
     setReplacing(false)
   }
@@ -53,7 +71,6 @@ export function InviteSheet({ kameti, open, onClose }: { kameti: Kameti; open: b
   const circle = 'flex size-14 items-center justify-center rounded-full'
 
   return (
-    <BottomSheet open={open} onClose={onClose} title="Invite">
       <div className="flex flex-col items-center gap-5 pb-2">
         {!link ? (
           <p role="status" className="py-8 text-center text-base text-ink-muted">
@@ -85,6 +102,11 @@ export function InviteSheet({ kameti, open, onClose }: { kameti: Kameti; open: b
                 Copy
               </button>
             </div>
+            {note && (
+              <p role={note.error ? 'alert' : 'status'} className={`text-center text-sm font-semibold ${note.error ? 'text-danger-dark' : 'text-success-dark'}`}>
+                {note.text}
+              </p>
+            )}
             <p className="text-sm text-ink-muted">Works for 7 days.</p>
             <button type="button" disabled={replacing} onClick={() => void replace()} className="touch-target text-base font-semibold text-primary underline disabled:opacity-50">
               Make a new link
@@ -92,6 +114,5 @@ export function InviteSheet({ kameti, open, onClose }: { kameti: Kameti; open: b
           </>
         )}
       </div>
-    </BottomSheet>
   )
 }

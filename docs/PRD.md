@@ -82,7 +82,7 @@ MISAQ is a **record-keeping tool only**. It does not move money, integrate with 
 |---|-------------|
 | F-07 | Manager provides: name, contribution amount, interval/frequency, and number of members (member cap) |
 | F-08 | On creation the Kameti enters **Processing** status and has an invite link and QR code |
-| F-09 | During Processing the Manager sees joined members (the join pool) live and drags them to set the turn order |
+| F-09 | During Processing the Manager sees joined members (the join pool) live and picks each one's position to set the turn order |
 | F-10 | Manager can **Start** once the cap is filled, or **Force Start** at any time with the members joined so far; unfilled slots are dropped from the cycle |
 | F-33 | Starting requires the first turn date; the system then generates the full turn schedule |
 | F-34 | Manager reviews a schedule preview (Member → Turn Date) and can correct details before confirming Start |

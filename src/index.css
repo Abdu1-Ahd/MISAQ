@@ -102,6 +102,10 @@
   }
 
   /* Keyboard focus — high-visibility amber for outdoor/bright conditions */
+  /* A heading focused to announce a new screen is not a control. */
+  h1[tabindex='-1']:focus {
+    outline: none;
+  }
   :focus-visible {
     outline: 3px solid var(--color-focus-ring);
     outline-offset: 2px;
