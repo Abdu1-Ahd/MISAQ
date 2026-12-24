@@ -1,6 +1,6 @@
 // What a Manager and members do in an ordinary month, each on their own phone.
 import { expect, test } from '@playwright/test'
-import { createKameti, inviteLink, join, newAccount, onboard, overflowsSideways, payer, phone, signIn, start, synced } from './user'
+import { createKameti, inviteLink, join, newAccount, onboard, overflowsSideways, payer, phone, signIn, start, synced, type User } from './user'
 
 test('A1 first visit: when Google cannot be reached, the message is in plain words', async ({ browser }) => {
   const user = await phone(browser, 'Ayesha')
@@ -111,6 +111,16 @@ test('G1–G4 changes in the middle of a cycle', async ({ browser }) => {
   for (const user of [manager, omar, hina]) expect.soft(user.problems, `${user.name} console`).toEqual([])
 })
 
+/** Makes a Kameti older on the server: real time moves the phones and the server together, a faked phone clock only one of them. */
+async function age(user: User, id: string, days: number) {
+  const document = `http://127.0.0.1:8080/v1/projects/demo-misaq/databases/(default)/documents/kametis/${id}`
+  const headers = { Authorization: 'Bearer owner' }
+  const stored = (await (await user.page.request.get(document, { headers })).json()) as { fields: { firstTurnDate: { timestampValue: string } } }
+  const earlier = new Date(Date.parse(stored.fields.firstTurnDate.timestampValue) - days * 86_400_000).toISOString()
+  const response = await user.page.request.patch(`${document}?updateMask.fieldPaths=firstTurnDate`, { headers, data: { fields: { firstTurnDate: { timestampValue: earlier } } } })
+  expect(response.ok()).toBe(true)
+}
+
 test('H1–H4 months pass: next turn, finish, archive, renew', async ({ browser }) => {
   const manager = await newAccount(browser, 'Tariq')
   const id = await createKameti(manager, { name: 'Weekly Circle', members: 2, weekly: true })
@@ -122,8 +132,7 @@ test('H1–H4 months pass: next turn, finish, archive, renew', async ({ browser 
   await start(manager, id)
   await synced(manager)
 
-  const later = (days: number) => new Date(Date.now() + days * 86_400_000)
-  await manager.page.clock.install({ time: later(8) })
+  await age(manager, id, 8)
   await manager.page.goto(`/kameti/${id}/payments`)
   await expect(manager.page.getByRole('heading', { level: 1 })).toBeVisible()
   await expect(manager.page.getByText('0/2'), 'H1 a new turn opens with nobody paid').toBeVisible()
@@ -131,13 +140,12 @@ test('H1–H4 months pass: next turn, finish, archive, renew', async ({ browser 
   await manager.page.goto(`/kameti/${id}/history`)
   await expect(manager.page.getByRole('link', { name: /paid\. Open$/ })).toHaveCount(2)
 
-  await manager.page.clock.setSystemTime(later(30))
+  await age(manager, id, 22)
   await manager.page.goto('/dashboard')
   await expect(manager.page.getByRole('link', { name: /archive/i }), 'H2 finished goes to Archive').toBeVisible()
   await synced(manager)
   await manager.page.getByRole('link', { name: /archive/i }).click()
   await expect(manager.page.getByText('Weekly Circle')).toBeVisible()
-  await zain.page.clock.install({ time: later(30) })
   await zain.page.goto('/archive')
   await expect(zain.page.getByText('Weekly Circle'), 'H3 member sees it archived').toBeVisible()
 

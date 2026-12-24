@@ -4,6 +4,7 @@ import { kametiRepository, type KametiDetail } from '../../core/repository/kamet
 import { periodRepository } from '../../core/repository/periodRepository'
 import { getOwnTurn, getTurnTimeline, isComplete, periodRoster } from '../../core/engine/kametiEngine'
 import { APP_TIMEZONE } from '../../core/config/constants'
+import { todayInPakistan } from '../../core/dates/dateUtils'
 import { useAuthStore } from '../auth/authStore'
 import { useNow } from '../../hooks/useNow'
 import type { Kameti, Period } from '../../types/kameti'
@@ -70,8 +71,8 @@ export function useKameti(id: string | undefined) {
   }, [id])
 
   const kameti = state.detail?.kameti
-  // Re-check only when the Kameti changes or a new day starts — not every clock tick.
-  const day = now.toDateString()
+  // Re-check only when the Kameti changes or a new day starts in Pakistan — not every clock tick.
+  const day = todayInPakistan()
   useEffect(() => {
     // Only the manager creates periods (Rules); members receive them through the pull.
     if (kameti && kameti.managerId === uid) void periodRepository.ensurePeriods(kameti, new Date())

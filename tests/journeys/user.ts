@@ -36,9 +36,7 @@ export function watch(user: User, page: Page) {
       const reason = await message.args()[1]?.evaluate((error) => (error as Error).message).catch(() => '')
       text = `${text.split('\n')[0]} ${reason?.replace(/\s+/g, ' ')}`
     }
-    // The emulator banner and aborted outside requests are expected here. So is "received null": the phone reading
-    // its own write before the server has stamped the time (noted in the report).
-    if (text.startsWith('Skipping invalid document') && /received n/.test(text)) return
+    // The emulator banner and aborted outside requests are expected here.
     if ((message.type() === 'error' || message.type() === 'warning') && !/emulator|ERR_FAILED|ERR_INTERNET_DISCONNECTED|Service Worker registration blocked/i.test(text)) user.problems.push(`${message.type()}: ${text.slice(0, 300)}`)
   })
 }

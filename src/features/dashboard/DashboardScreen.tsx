@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { ChevronRight, Plus, QrCode, Users } from 'lucide-react'
 import { kametiRepository, type KametiDetail } from '../../core/repository/kametiRepository'
 import { getCountdown, getOwnTurn, getTurnTimeline } from '../../core/engine/kametiEngine'
+import { todayInPakistan } from '../../core/dates/dateUtils'
 import { useAuthStore } from '../auth/authStore'
 import { useNow } from '../../hooks/useNow'
 import { Badge, ButtonLink, CalendarTile, HomeHeader, Screen, Skeleton } from '../../components'
@@ -24,7 +25,7 @@ export function useDashboard() {
   }, [uid])
 
   // Turns are recorded for every Kameti this Manager runs, not only the one they happen to open.
-  const day = now.toDateString()
+  const day = todayInPakistan()
   useEffect(() => {
     for (const { kameti } of details ?? []) if (kameti.managerId === uid) void periodRepository.ensurePeriods(kameti, new Date())
   }, [details, uid, day])

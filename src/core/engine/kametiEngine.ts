@@ -1,4 +1,4 @@
-import { addDays, addMonths, addWeeks, differenceInCalendarDays, format, getDaysInMonth, isLastDayOfMonth, parseISO, setDate } from 'date-fns'
+import { addDays, addMonths, addWeeks, differenceInCalendarDays, format, parseISO } from 'date-fns'
 import { fromZonedTime, toZonedTime } from 'date-fns-tz'
 import { APP_TIMEZONE } from '../config/constants'
 import type { Kameti, Period } from '../../types/kameti'
@@ -17,12 +17,11 @@ export interface TurnSummary {
 
 export interface Countdown { totalDays: number; label: 'before' | 'today' | 'passed' }
 
-/** Adds one frequency step on Karachi wall-clock fields, clamping month-end (Jan 31 + 1mo → Feb 28). */
+/** Adds one frequency step on Karachi wall-clock fields, keeping the day of the month and clamping only where it is too short (Jan 31 + 1mo → Feb 28). */
 export function addFrequency(date: Date, value: number, unit: Kameti['frequencyUnit']): Date {
   if (unit === 'days') return addDays(date, value)
   if (unit === 'weeks') return addWeeks(date, value)
-  const result = addMonths(date, value)
-  return isLastDayOfMonth(date) ? setDate(result, getDaysInMonth(result)) : result
+  return addMonths(date, value)
 }
 
 /**

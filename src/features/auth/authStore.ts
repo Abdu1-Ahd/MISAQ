@@ -45,7 +45,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     })),
   signOut: async () => {
     set({ signingOut: true })
-    if (!isMockMode) await (await import('../../core/repository/authService')).signOut()
+    if (!isMockMode) {
+      await (await import('../../core/repository/authService')).signOut()
+      // A fresh page: a send of this person's that never got its answer would hold up the next person's changes.
+      window.location.replace('/sign-in')
+    }
     get().setStatus('signed-out')
   },
 }))

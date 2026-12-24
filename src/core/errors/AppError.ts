@@ -1,4 +1,4 @@
-export type AppErrorCode = 'permission-denied' | 'offline' | 'conflict' | 'validation' | 'configuration' | 'unknown'
+export type AppErrorCode = 'permission-denied' | 'offline' | 'quota' | 'conflict' | 'validation' | 'configuration' | 'unknown'
 
 export class AppError extends Error {
   readonly code: AppErrorCode

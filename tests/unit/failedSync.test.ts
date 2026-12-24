@@ -59,4 +59,17 @@ describe('failed changes', () => {
     expect(await database.kametis.toCollection().primaryKeys()).toEqual(['other'])
     expect(await database.periods.count()).toBe(0)
   })
+
+  it('discards, with a refused turn record, the later ones a wrong phone date queued behind it', async () => {
+    const turn = (id: string, startDate: string, status: SyncOperation['status']) =>
+      operation({ type: 'savePeriod', dedupeKey: id, status, payload: { period: { id, startDate } } })
+    for (const id of ['kameti-1-0', 'kameti-1-1', 'kameti-1-2']) await database.periods.put({ id, kametiId: 'kameti-1' } as never)
+    await enqueue(turn('kameti-1-1', '2999-01-01T00:00:00.000Z', 'failed'))
+    await enqueue(turn('kameti-1-2', '2999-02-01T00:00:00.000Z', 'queued'))
+    await enqueue(turn('kameti-1-0', '2000-01-01T00:00:00.000Z', 'queued'))
+    await enqueue(operation({ dedupeKey: 'mark', payload: { periodId: 'kameti-1-2' } }))
+    await discardFailed()
+    expect((await database.syncOperations.toArray()).map((entry) => entry.dedupeKey)).toEqual(['kameti-1-0'])
+    expect(await database.periods.toCollection().primaryKeys()).toEqual(['kameti-1-0'])
+  })
 })

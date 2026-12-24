@@ -1,7 +1,7 @@
 import { database } from '../db/database'
 import { requestSyncRun } from '../sync/syncEngine'
 import { AppError } from '../errors/AppError'
-import { getTurnTimeline, isComplete, periodFromTurn } from '../engine/kametiEngine'
+import { getTurnTimeline, periodFromTurn } from '../engine/kametiEngine'
 import { queueOperation } from '../sync/intents'
 import type { PeriodRepository } from './types'
 
@@ -23,7 +23,7 @@ export const periodRepository: PeriodRepository = {
     if (kameti.status !== 'active') return
     const nowIso = now.toISOString()
     const started = getTurnTimeline(kameti, now).filter((turn) => turn.state !== 'upcoming')
-    await database.transaction('rw', database.periods, database.kametis, database.syncOperations, async () => {
+    await database.transaction('rw', database.periods, database.syncOperations, async () => {
       const existing = new Set((await database.periods.where('kametiId').equals(kameti.id).toArray()).map((period) => period.periodIndex))
       const missing = started
         .filter((turn) => !existing.has(turn.periodIndex))
@@ -33,11 +33,6 @@ export const periodRepository: PeriodRepository = {
         }))
       if (missing.length) await database.periods.bulkPut(missing)
       for (const period of missing) await queueOperation('savePeriod', kameti.id, `savePeriod:${period.id}`, { period }, kameti.version)
-      if (isComplete(kameti, now)) {
-        const completed = { ...kameti, status: 'completed' as const, updatedAt: nowIso, version: kameti.version + 1 }
-        await database.kametis.put(completed)
-        await queueOperation('updateKameti', kameti.id, `updateKameti:${kameti.id}:completed`, { kameti: completed }, completed.version)
-      }
     })
     requestSyncRun()
   },

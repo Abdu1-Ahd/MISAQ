@@ -1,4 +1,4 @@
-import { collection, doc, getDoc, onSnapshot, query, where, type DocumentData, type QueryDocumentSnapshot, type Unsubscribe } from 'firebase/firestore'
+import { collection, doc, getDoc, onSnapshot, query, where, type DocumentData, type DocumentSnapshot, type QueryDocumentSnapshot, type Unsubscribe } from 'firebase/firestore'
 import { database } from '../db/database'
 import { useSyncStore } from '../sync/syncStore'
 import { kametiConverter, periodConverter, userConverter } from './converters'
@@ -12,8 +12,9 @@ import type { UserProfile } from '../../types/user'
  * copy is applied once the queue is clear.
  */
 
-const withId = (snapshot: QueryDocumentSnapshot | { id: string; data: () => DocumentData | undefined }) => ({
-  data: () => ({ ...snapshot.data(), id: snapshot.id }),
+// A write of ours echoes back before the server has set its time: 'estimate' fills that in, where null would make the record unreadable.
+const withId = (snapshot: DocumentSnapshot) => ({
+  data: () => ({ ...snapshot.data({ serverTimestamps: 'estimate' }), id: snapshot.id }),
 })
 
 async function hasPendingOps(aggregateId: string): Promise<boolean> {

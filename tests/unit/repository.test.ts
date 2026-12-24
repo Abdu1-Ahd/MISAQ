@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { database } from '../../src/core/db/database'
 import { kametiRepository } from '../../src/core/repository/kametiRepository'
 import { periodRepository } from '../../src/core/repository/periodRepository'
+import { queueOperation } from '../../src/core/sync/intents'
 import type { Kameti, Period } from '../../src/types/kameti'
 import type { UserId } from '../../src/types/common'
 
@@ -85,6 +86,45 @@ describe('kametiRepository', () => {
   })
 })
 
+describe('an edit sends only what changed', () => {
+  const queued = () => database.syncOperations.where('status').equals('queued').toArray()
+  const edit = async (overrides: Partial<Kameti>) =>
+    kametiRepository.saveWithSync({ ...(await database.kametis.get('kameti-1'))!, ...overrides }, 'updateKameti')
+  const sentPatch = async () => {
+    const operations = await queued()
+    expect(operations).toHaveLength(1)
+    return (operations[0]!.payload as { patch: unknown }).patch
+  }
+
+  beforeEach(() => kametiRepository.save(kametiFixture()))
+
+  it('queues only the name for a rename', async () => {
+    await edit({ name: 'Renamed' })
+    expect(await sentPatch()).toEqual({ name: 'Renamed' })
+  })
+
+  it('keeps an unsent amount when a rename follows it', async () => {
+    await edit({ amount: 20000 })
+    await edit({ name: 'Renamed' })
+    expect(await sentPatch()).toEqual({ amount: 20000, name: 'Renamed' })
+  })
+
+  it('keeps the settings of an unsent change queued by the previous app version', async () => {
+    const old = kametiFixture({ amount: 20000 })
+    await kametiRepository.save(old)
+    await queueOperation('updateKameti', old.id, `updateKameti:${old.id}:active`, { kameti: old })
+    await edit({ name: 'Renamed' })
+    expect(await sentPatch()).toEqual({ name: 'Renamed', amount: 20000, frequencyValue: 1, frequencyUnit: 'months', memberCap: 5, deleted: false })
+  })
+
+  it('queues nothing when nothing changed, and only the removal for a delete', async () => {
+    await edit({})
+    expect(await queued()).toHaveLength(0)
+    await kametiRepository.remove('kameti-1' as Kameti['id'])
+    expect(await sentPatch()).toEqual({ deleted: true })
+  })
+})
+
 describe('periodRepository', () => {
   it('setPayment writes through locally and coalesces rapid toggles to one queued operation', async () => {
     await database.periods.put(periodFixture())
@@ -105,7 +145,7 @@ describe('periodRepository', () => {
     ).rejects.toMatchObject({ code: 'validation' })
   })
 
-  it('ensurePeriods backfills started turns as Pending, keeps existing ones, and completes a finished Kameti', async () => {
+  it('ensurePeriods backfills started turns as Pending, and keeps existing ones', async () => {
     const kameti = kametiFixture()
     await database.kametis.put(kameti)
     await database.periods.put(periodFixture({ payments: { 'manager-1': { status: 'paid' } } }))
@@ -118,8 +158,13 @@ describe('periodRepository', () => {
     expect(periods[1]?.payments).toEqual({ 'manager-1': { status: 'pending' }, 'user-1': { status: 'pending' } })
     expect((await database.kametis.get(kameti.id))?.status).toBe('active')
 
-    // After the last turn ends the Kameti moves to the Archive.
-    await periodRepository.ensurePeriods(kameti, new Date('2026-04-01T00:00:00Z'))
-    expect((await database.kametis.get(kameti.id))?.status).toBe('completed')
+  })
+
+  it('ensurePeriods never stores completion, however far ahead the phone clock is', async () => {
+    const kameti = kametiFixture()
+    await database.kametis.put(kameti)
+    await periodRepository.ensurePeriods(kameti, new Date('2036-01-01T00:00:00Z'))
+    expect((await database.kametis.get(kameti.id))?.status).toBe('active')
+    expect(await database.syncOperations.filter((operation) => operation.type === 'updateKameti').count()).toBe(0)
   })
 })

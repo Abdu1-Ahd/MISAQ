@@ -32,6 +32,15 @@ describe('kametiEngine — Karachi-anchored periods', () => {
     expect(periods[1]?.startDate).toBe('2026-02-27T19:00:00.000Z')
   })
 
+  it.each([
+    ['2026-04-30', ['2026-04-30', '2026-05-30', '2026-06-30', '2026-07-30']],
+    ['2026-02-28', ['2026-02-28', '2026-03-28', '2026-04-28', '2026-05-28']],
+    ['2026-01-31', ['2026-01-31', '2026-02-28', '2026-03-31', '2026-04-30']],
+  ])('keeps the day of the month for a first turn on %s', (first, expected) => {
+    const kameti = { memberOrder: ['a', 'b', 'c', 'd'].map(id), firstTurnDate: `${first}T00:00:00+05:00`, frequencyValue: 1, frequencyUnit: 'months' as const }
+    expect(calculatePeriods(kameti).map((turn) => turn.startDate)).toEqual(expected.map((day) => new Date(`${day}T00:00:00+05:00`).toISOString()))
+  })
+
   it('steps weekly periods by whole Karachi days', () => {
     const kameti = { memberOrder: [id('a'), id('b'), id('c')], firstTurnDate: firstJanKarachi, frequencyValue: 1, frequencyUnit: 'weeks' as const }
     const starts = calculatePeriods(kameti).map((turn) => turn.startDate)

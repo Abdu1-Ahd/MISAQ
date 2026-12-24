@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { SYNC_RETRY_MAX_DELAY_MS } from '../../src/core/config/constants'
 import { database } from '../../src/core/db/database'
 import { claimOperation, enqueue, pendingOperations } from '../../src/core/sync/syncQueue'
 import { processQueue, startSyncLoop } from '../../src/core/sync/syncEngine'
@@ -65,24 +66,25 @@ describe('processQueue', () => {
     expect((await database.syncOperations.get(created.id))?.status).toBe('synced')
   })
 
-  it('retries offline errors and exhausts retries into a failed state', async () => {
-    const created = operation({})
+  it('keeps retrying connectivity errors, never further apart than the longest backoff', async () => {
+    const created = operation({ retryCount: 2000 })
     await enqueue(created)
-    for (let round = 0; round <= 6; round += 1) {
-      const result = await processQueue(async () => {
-        const offline = new Error('The backend is temporarily unavailable.')
-        ;(offline as Error & { code: string }).code = 'unavailable'
-        throw offline
-      })
-      if (result.failed === 0) break
+    for (let round = 0; round < 10; round += 1) {
+      await processQueue(async () => { throw offlineError() })
       const stuck = await database.syncOperations.get(created.id)
-      if (stuck?.status === 'failed') break
-      // Fast-forward the exponential backoff window before the next round.
+      expect(stuck?.status).toBe('queued')
+      expect(Date.parse(stuck!.nextRetryAt) - Date.now()).toBeLessThanOrEqual(SYNC_RETRY_MAX_DELAY_MS)
+      // Fast-forward the backoff window before the next round.
       await database.syncOperations.update(created.id, { nextRetryAt: new Date(0).toISOString() })
     }
-    const final = await database.syncOperations.get(created.id)
-    expect(final?.status).toBe('failed')
-    expect(final?.retryCount).toBe(6) // 5 queued retries (MAX_SYNC_RETRIES) + the final fatal attempt
+    expect((await database.syncOperations.get(created.id))?.retryCount).toBe(2010)
+  })
+
+  it('keeps a change queued while the daily free quota is used up', async () => {
+    const created = operation({})
+    await enqueue(created)
+    await processQueue(async () => { throw Object.assign(new Error('Quota exceeded.'), { code: 'resource-exhausted' }) })
+    expect((await database.syncOperations.get(created.id))?.status).toBe('queued')
   })
 
   it('fails fast on non-retryable permission errors without consuming retries blindly', async () => {
@@ -149,6 +151,89 @@ describe('queue order', () => {
     await vi.waitFor(() => expect(attempts).toBe(2), { timeout: 4000, interval: 100 })
     stop()
     vi.unstubAllGlobals()
+  })
+})
+
+// One lock shared by both "tabs", granted in request order, as the browser does.
+const fakeLocks = () => {
+  let tail: Promise<unknown> = Promise.resolve()
+  let held = 0
+  const locks = {
+    waiting: 0,
+    request: (_name: string, work: () => Promise<unknown>) => {
+      if (held++ > 0) locks.waiting += 1
+      const run = tail.then(work).finally(() => (held -= 1))
+      tail = run.catch(() => undefined)
+      return run
+    },
+  }
+  return locks
+}
+
+describe('two tabs', () => {
+  const stubBrowser = () => {
+    const locks = fakeLocks()
+    vi.stubGlobal('window', new EventTarget())
+    vi.stubGlobal('document', Object.assign(new EventTarget(), { hidden: false }))
+    vi.stubGlobal('navigator', { onLine: true, locks })
+    return locks
+  }
+  const openTab = async () => {
+    vi.resetModules()
+    return import('../../src/core/sync/syncEngine')
+  }
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('a second tab does not send what the first is still sending', async () => {
+    const locks = stubBrowser()
+    const sent: string[] = []
+    let release!: () => void
+    const gate = new Promise<void>((resolve) => (release = resolve))
+    const created = operation({})
+    await enqueue(created)
+    const stopFirst = (await openTab()).startSyncLoop(async () => {
+      sent.push('first')
+      await gate
+    })
+    await vi.waitFor(() => expect(sent).toEqual(['first']))
+    const stopSecond = (await openTab()).startSyncLoop(async () => void sent.push('second'))
+    // The second tab has either sent or is waiting its turn.
+    await vi.waitFor(() => expect(sent.length > 1 || locks.waiting > 0).toBe(true))
+    expect(sent).toEqual(['first'])
+    release()
+    await vi.waitFor(async () => expect((await database.syncOperations.get(created.id))?.status).not.toBe('syncing'))
+    await locks.request('misaq-sync', async () => undefined)
+    expect(sent).toEqual(['first'])
+    stopFirst()
+    stopSecond()
+  })
+
+  it('still sends a change stranded by a tab that died', async () => {
+    stubBrowser()
+    const created = operation({ status: 'syncing' })
+    await database.syncOperations.put(created)
+    const send = vi.fn(async () => undefined)
+    const stop = (await openTab()).startSyncLoop(send)
+    await vi.waitFor(async () => expect((await database.syncOperations.get(created.id))?.status).toBe('synced'))
+    expect(send).toHaveBeenCalledTimes(1)
+    stop()
+  })
+
+  it('starts no further sends once the loop is stopped', async () => {
+    stubBrowser()
+    let release!: () => void
+    const gate = new Promise<void>((resolve) => (release = resolve))
+    const send = vi.fn(async () => gate)
+    await enqueue(operation({}))
+    await enqueue(operation({ dedupeKey: 'b', aggregateId: 'kameti-2' as SyncOperation['aggregateId'] }))
+    const tab = await openTab()
+    const stop = tab.startSyncLoop(send)
+    await vi.waitFor(() => expect(send).toHaveBeenCalled())
+    stop()
+    release()
+    // Queued behind the stopped loop's run, so it resolves once that run has finished.
+    await tab.processQueue(async () => undefined)
+    expect(send).toHaveBeenCalledTimes(1)
   })
 })
 

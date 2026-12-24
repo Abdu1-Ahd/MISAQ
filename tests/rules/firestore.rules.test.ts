@@ -36,8 +36,8 @@ const periodFixture = (overrides: Record<string, unknown> = {}): Record<string, 
   turnHolderUid: MANAGER,
   managerId: MANAGER,
   memberIds: [MANAGER, MEMBER],
-  startDate: new Date().toISOString(),
-  endDate: new Date().toISOString(),
+  startDate: new Date(),
+  endDate: new Date(),
   payments: {},
   createdAt: serverTimestamp(),
   ...overrides,
@@ -309,6 +309,13 @@ describe('records cannot be rewritten', () => {
 })
 
 describe('kametis/{id}/periods/{id} — denormalized authorization', () => {
+  it('refuses a turn that has not started yet, whatever the phone clock says', async () => {
+    await seedKameti({ status: 'active', memberIds: [MANAGER, MEMBER], memberOrder: [MANAGER, MEMBER] })
+    const period = doc(dbFor(MANAGER), 'kametis', 'k1', 'periods', 'k1-0')
+    await assertFails(setDoc(period, periodFixture({ startDate: inDays(2) })))
+    await assertSucceeds(setDoc(period, periodFixture()))
+  })
+
   const seedActive = () => seedKameti({ memberIds: [MANAGER, MEMBER], memberOrder: [MANAGER, MEMBER], status: 'active', version: 2 })
 
   it('allows the manager to create a period with the roster snapshot and rejects others', async () => {

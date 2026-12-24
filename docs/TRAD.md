@@ -68,7 +68,7 @@ Domain and local records use ISO 8601 UTC strings; Firestore `Timestamp` exists 
 | `joins` | `token`, `createdAt` |
 | `invites` | `kametiId`, `createdBy`, `status` (`active`/`revoked`), `createdAt`, `expiresAt` |
 
-- `completed` is shown to users as **Archived**.
+- `completed` is only on Kametis finished under older versions. Finished Kametis are shown to users as **Archived**.
 - If the Manager is also a member (F-38), their uid is in `memberIds` and `memberOrder`. They appear once on the dashboard, under "Kametis I Manage".
 - Names are snapshots taken at join or Renew, so no profile reads are needed. Phone and email are never copied.
 - `payments` is the current state. `history` is append-only.
@@ -89,18 +89,18 @@ Dashboard: `kametis` where `managerId == uid`, plus `kametis` where `memberIds a
 | Payments | Manager updates `payments` and appends to `history` |
 | Edit details | Name and amount; frequency only while `processing`. Periods that already began keep their amount, dates and records |
 | Remove member | Processing: remove from the roster. Active: only before their turn and with two members left; later turns move up, past records and their name stay, and their uid leaves every period's `memberIds`. Invite links are revoked |
-| Complete | When the last period ends, the Manager's app sets `completed` |
+| Complete | When the last period ends, every app works it out from the dates. It is never stored, so a wrong phone clock cannot end a Kameti |
 | Renew | New Kameti with `renewedFrom`, pre-filled members and editable details, in `processing`; then the normal Start flow with a new date. The old one is untouched |
 | Delete | Only while `processing` |
 
-Turn math lives only in `core/engine`. Monthly steps clamp to the last day of the month. Contributors see "Your turn has passed" once their period is over.
+Turn math lives only in `core/engine`. Monthly turns keep the first turn's day, or the last day of a shorter month. Contributors see "Your turn has passed" once their period is over.
 
 ## 6. Sync and conflicts
 
 - Single writer: only the Manager changes a Kameti's records.
 - Repeated unsynced changes to the same record coalesce, so `history` records the value that was sent, not every tap made offline.
-- `version` increases on each Manager write to the Kameti. A mismatch is a conflict: fetch again and replace local data.
-- Only connectivity errors retry, with capped backoff. Permission, validation and conflict errors surface in the UI.
+- `version` increases on each Manager write to the Kameti. An edit sends only the changed fields; for the same field, the last write wins.
+- Connectivity errors and a used-up daily quota retry until they succeed, with capped backoff. Permission, validation and conflict errors surface in the UI.
 - UI states: Offline -> Saved Locally -> Syncing -> Synced.
 - A service-worker update must never delete local data or queued operations.
 

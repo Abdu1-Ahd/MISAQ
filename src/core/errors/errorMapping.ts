@@ -16,7 +16,7 @@ const firebaseCodeMap: Record<string, AppErrorCode> = {
   'not-found': 'validation',
   'invalid-argument': 'validation',
   'out-of-range': 'validation',
-  'resource-exhausted': 'configuration',
+  'resource-exhausted': 'quota',
 }
 
 /** Sign-in codes in plain words. An empty message means there is nothing to tell: the user closed the window. */
@@ -42,7 +42,7 @@ export function toAppError(error: unknown): AppError {
   return new AppError('unknown', error instanceof Error ? error.message : 'Something went wrong.', { cause: error })
 }
 
-/** Only transient connectivity problems retry; everything else surfaces to the user (plan §15.7). */
+/** Only what passes by itself retries (connectivity, the daily free quota); everything else surfaces to the user (plan §15.7). */
 export function isRetryableAppError(error: AppError): boolean {
-  return error.code === 'offline'
+  return error.code === 'offline' || error.code === 'quota'
 }

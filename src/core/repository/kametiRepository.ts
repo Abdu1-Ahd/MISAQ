@@ -5,6 +5,7 @@ import { requestSyncRun } from '../sync/syncEngine'
 import type { KametiDetail, KametiRepository, Observe } from './types'
 import type { Kameti } from '../../types/kameti'
 import type { KametiId, UserId } from '../../types/common'
+import { settingsOf, type KametiPatch } from '../sync/sync.types'
 
 async function dashboardFor(userId: UserId): Promise<Kameti[]> {
   const [managed, member] = await Promise.all([
@@ -13,6 +14,9 @@ async function dashboardFor(userId: UserId): Promise<Kameti[]> {
   ])
   return [...new Map([...managed, ...member].map((kameti) => [kameti.id, kameti])).values()]
 }
+
+/** What the processor needs to know about the Kameti, beside the changes themselves. */
+const editOf = ({ id, managerId, status }: Kameti, patch: KametiPatch) => ({ kametiId: id, managerId, status, patch })
 
 async function detailOf(kameti: Kameti): Promise<KametiDetail> {
   const [periods, profiles] = await Promise.all([
@@ -29,7 +33,7 @@ export const kametiRepository: KametiRepository = {
     const kameti = await database.kametis.get(id)
     if (!kameti) return
     await database.transaction('rw', database.kametis, database.periods, database.syncOperations, async () => {
-      await queueOperation('updateKameti', id, `updateKameti:${id}:${kameti.status}`, { kameti: { ...kameti, deleted: true } }, kameti.version)
+      await queueOperation('updateKameti', id, `updateKameti:${id}:${kameti.status}`, editOf(kameti, { deleted: true }), kameti.version)
       await database.periods.where('kametiId').equals(id).delete()
       await database.kametis.delete(id)
     })
@@ -47,9 +51,16 @@ export const kametiRepository: KametiRepository = {
   },
   saveWithSync: async (kameti, operation, members) => {
     await database.transaction('rw', database.kametis, database.syncOperations, async () => {
+      let payload: unknown = { kametiId: kameti.id, kameti, members, memberOrder: kameti.memberOrder, firstTurnDate: kameti.firstTurnDate, memberCap: kameti.memberCap }
+      if (operation === 'updateKameti') {
+        const before = await database.kametis.get(kameti.id)
+        const old: KametiPatch = before ? settingsOf(before) : {}
+        const patch: KametiPatch = Object.fromEntries(Object.entries(settingsOf(kameti)).filter(([key, value]) => value !== old[key as keyof KametiPatch]))
+        payload = Object.keys(patch).length || Object.keys(members ?? {}).length ? { ...editOf(kameti, patch), members } : undefined
+      }
       await database.kametis.put(kameti)
       // Status is part of the key so an edit made after Start cannot replace (and jump behind) one made before it.
-      await queueOperation(operation, kameti.id, `${operation}:${kameti.id}:${kameti.status}`, { kametiId: kameti.id, kameti, members, memberOrder: kameti.memberOrder, firstTurnDate: kameti.firstTurnDate, memberCap: kameti.memberCap }, kameti.version)
+      if (payload) await queueOperation(operation, kameti.id, `${operation}:${kameti.id}:${kameti.status}`, payload, kameti.version)
     })
     requestSyncRun()
   },

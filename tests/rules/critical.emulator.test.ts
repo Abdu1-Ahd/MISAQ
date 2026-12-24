@@ -103,20 +103,20 @@ describe('LIF — whole life of a Kameti', () => {
   it.each([
     ['LIF-01 Manager is a member', [MANAGER, ALI, SARA], [MANAGER]],
     ['LIF-02 Manager is not a member', [ALI, SARA], [] as UserId[]],
-  ])('%s: create, invite, join, start, record, complete', async (_, order, initial) => {
+  ])('%s: create, invite, join, start, record, finish', async (_, order, initial) => {
     const token = await createAndInvite({ memberIds: initial, memberOrder: initial, memberCap: order.length })
     if (order.includes(ALI)) await join(token, ALI, 'Ali')
     await join(token, SARA, 'Sara')
 
     signIn(MANAGER)
-    // Started long ago, so every turn has ended: records are backfilled and the Kameti completes.
+    // Started long ago, so every turn has ended: records are backfilled; completion is never stored.
     const started = startNow(order, '2025-01-01T00:00:00.000Z')
     await kametiRepository.saveWithSync(started, 'startKameti')
     await periodRepository.ensurePeriods(started, new Date())
     await periodRepository.setPayment(ID, 'k1-0' as never, SARA, 'paid', 2)
     expect((await flush()).failed).toBe(0)
 
-    expect(await read(ID)).toMatchObject({ status: 'completed' })
+    expect(await read(ID)).toMatchObject({ status: 'active' })
     expect(await read(ID, 'periods', 'k1-0')).toMatchObject({ payments: { [SARA]: { status: 'paid', updatedBy: MANAGER } } })
   })
 })
@@ -251,6 +251,15 @@ describe('PUL — what the phone shows after reopening the app', () => {
 
   it('PUL-02 a Kameti deleted on another device while the app was closed is gone', async () => {
     expect(await reopen(MANAGER, server({ deleted: true }))).toBeUndefined()
+  })
+
+  it('PUL-04 a change of mine can be read back before the server has set its time', async () => {
+    const warn = vi.spyOn(console, 'warn')
+    const before = await reopen(MANAGER, server())
+    await kametiRepository.saveWithSync({ ...before!, name: 'Renamed' }, 'updateKameti')
+    expect((await flush()).failed).toBe(0)
+    expect(warn.mock.calls.filter(([text]) => String(text).startsWith('Skipping invalid document'))).toEqual([])
+    warn.mockRestore()
   })
 })
 
