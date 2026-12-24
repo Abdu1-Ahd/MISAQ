@@ -142,7 +142,7 @@ function WhoPaid({ data, period }: { data: KametiData; period: Period }) {
       </ul>
       <h2 className="pb-2 text-base font-semibold text-ink">History</h2>
       <div className="pb-4">
-        <HistoryList kameti={kameti} periods={periods} now={data.now} />
+        <HistoryList kameti={kameti} periods={periods} now={data.now} nameOf={data.nameOf} />
       </div>
     </details>
   )

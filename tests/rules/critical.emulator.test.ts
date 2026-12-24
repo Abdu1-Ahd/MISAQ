@@ -88,8 +88,8 @@ beforeAll(async () => {
 })
 beforeEach(async () => {
   await testEnv.clearFirestore()
-  await database.delete()
-  await database.open()
+  // Emptied, not deleted: a stopped listener may still be writing, and deleting would close the database under it.
+  await Promise.all(database.tables.map((table) => table.clear()))
 })
 afterEach(() => {
   for (const unsubscribe of stop) unsubscribe()

@@ -8,4 +8,12 @@ export interface PaymentRecord {
   updatedBy?: UserId
 }
 
+/** One entry of a turn's append-only change log. */
+export interface PaymentChange {
+  uid: UserId
+  status: PaymentStatus
+  at: IsoDate
+  by: UserId
+}
+
 export type PaymentMap = Record<string, PaymentRecord>

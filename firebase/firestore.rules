@@ -35,7 +35,8 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'phone', 'language', 'onboardingComplete', 'photoUrl', 'updatedAt'])
         && validProfile()
         && request.time == request.resource.data.updatedAt;
-      allow delete: if false;
+      // Delete my account.
+      allow delete: if signedIn() && request.auth.uid == userId;
     }
 
     // The token is the document id, so holding the link is what allows a get. Only its creator can list.
@@ -153,7 +154,8 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['token', 'createdAt'])
         && request.resource.data.token is string && request.resource.data.token.size() <= 128
         && liveInvite(kametiId, request.resource.data.token);
-      allow delete: if false;
+      // Removed with the person's account.
+      allow delete: if signedIn() && request.auth.uid == userId;
     }
 
     // Periods live in the kametis subcollection and carry denormalized managerId +

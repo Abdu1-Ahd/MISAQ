@@ -1,4 +1,4 @@
-import { connectAuthEmulator, getAuth, GoogleAuthProvider, onAuthStateChanged, signInWithCredential, signInWithPopup, signOut, type User } from 'firebase/auth'
+import { connectAuthEmulator, deleteUser, getAuth, GoogleAuthProvider, onAuthStateChanged, reauthenticateWithCredential, reauthenticateWithPopup, signInWithCredential, signInWithPopup, signOut, type User } from 'firebase/auth'
 import { firebaseApp } from './firebaseApp'
 import { toAppError } from '../errors/errorMapping'
 import { useEmulator } from '../config/env'
@@ -30,6 +30,27 @@ export async function signOutUser(): Promise<void> {
   if (!auth) return
   try {
     await signOut(auth)
+  } catch (error) {
+    throw toAppError(error)
+  }
+}
+
+/** Firebase only deletes a sign-in that is recent. Call straight from a tap, or the popup is blocked. */
+export async function reauthenticate(): Promise<void> {
+  if (!auth?.currentUser) throw new Error('Not signed in')
+  try {
+    // Emulator only, as for signing in above: the real popup needs Google's servers.
+    if (useEmulator) await reauthenticateWithCredential(auth.currentUser, GoogleAuthProvider.credential(JSON.stringify({ sub: auth.currentUser.providerData[0]?.uid, email: auth.currentUser.email, email_verified: true })))
+    else await reauthenticateWithPopup(auth.currentUser, googleProvider)
+  } catch (error) {
+    throw toAppError(error)
+  }
+}
+
+export async function deleteSignIn(): Promise<void> {
+  if (!auth?.currentUser) throw new Error('Not signed in')
+  try {
+    await deleteUser(auth.currentUser)
   } catch (error) {
     throw toAppError(error)
   }

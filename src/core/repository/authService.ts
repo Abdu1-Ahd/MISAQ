@@ -2,6 +2,8 @@
 // Lazy imports keep the Firebase SDK out of the first paint.
 import { isMockMode } from '../config/env'
 import { database } from '../db/database'
+import { isComplete } from '../engine/kametiEngine'
+import { exclusively } from '../sync/syncEngine'
 import { AppError } from '../errors/AppError'
 
 const OWNER_KEY = 'misaq-owner'
@@ -37,4 +39,41 @@ export async function claimDevice(uid: string): Promise<void> {
   const owner = localStorage.getItem(OWNER_KEY)
   if (owner && owner !== uid) await clearLocalData()
   localStorage.setItem(OWNER_KEY, uid)
+}
+
+/** What the server holds for this person, read fresh. */
+const serverKametis = async (uid: string) => (isMockMode ? [] : (await import('../firebase/account')).myKametis(uid))
+
+/** Why this account cannot be deleted right now, or null. */
+export async function accountBlocker(uid: string): Promise<string | null> {
+  if (!isMockMode && !navigator.onLine) return 'Connect to the internet to delete your account.'
+  // An unsent change could write the profile back afterwards.
+  if (await unsentCount()) return 'Some changes are not saved online yet. Wait until they are, then try again.'
+  // This phone and the server: either may know of a Kameti the other does not.
+  const local = (await database.kametis.toArray()).filter((kameti) => kameti.managerId === uid || kameti.memberIds.some((member) => member === uid))
+  const known = [...local.map((kameti) => ({ deleted: kameti.deleted, kameti })), ...(await serverKametis(uid))]
+  const now = new Date()
+  // One that cannot be read counts as unfinished.
+  return known.some(({ deleted, kameti }) => !deleted && !(kameti && isComplete(kameti, now)))
+    ? 'You manage or belong to a Kameti that has not finished. You can delete your account once it has, or once you are no longer in it.'
+    : null
+}
+
+/**
+ * Sign in again, then documents, then the sign-in itself, then this phone's copy. A failure part-way keeps the sign-in
+ * and the local data, so it can be tried again. Past Kameti records are not touched: they keep the name.
+ */
+export async function deleteAccount(uid: string): Promise<void> {
+  if (!isMockMode) await (await import('../firebase/auth')).reauthenticate()
+  // Holds the sync lock, so nothing is being sent while this runs.
+  await exclusively(async () => {
+    const blocker = await accountBlocker(uid)
+    if (blocker) throw new AppError('validation', blocker)
+    if (!isMockMode) {
+      const { removeMyDocuments } = await import('../firebase/account')
+      await removeMyDocuments(uid, (await serverKametis(uid)).map((entry) => entry.id))
+      await (await import('../firebase/auth')).deleteSignIn()
+    }
+    await clearLocalData()
+  })
 }

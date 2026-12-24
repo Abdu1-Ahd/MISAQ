@@ -11,6 +11,8 @@ export const paymentRecordSchema = z.object({
   updatedBy: z.string().optional(),
 })
 
+const paymentChangeSchema = z.object({ uid: z.string(), status: paymentStatusSchema, at: z.iso.datetime(), by: z.string() })
+
 export const kametiSchema = z.object({
   id: z.string().min(1),
   name: z.string().trim().min(2).max(80),
@@ -44,6 +46,12 @@ export const periodSchema = z.object({
   endDate: z.iso.datetime(),
   payments: z.record(z.string(), paymentRecordSchema),
   amount: z.number().positive().optional(),
+  // The log is extra: a damaged entry is dropped, never the turn with it.
+  history: z
+    .array(paymentChangeSchema.nullable().catch(null))
+    .transform((entries) => entries.filter((entry) => entry !== null))
+    .optional()
+    .catch(undefined),
   createdAt: z.iso.datetime(),
 })
 

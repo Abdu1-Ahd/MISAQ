@@ -1,5 +1,5 @@
 import type { IsoDate, KametiId, PeriodId, UserId } from './common'
-import type { PaymentMap } from './payment'
+import type { PaymentChange, PaymentMap } from './payment'
 
 export type KametiStatus = 'processing' | 'active' | 'completed'
 export type FrequencyUnit = 'days' | 'weeks' | 'months'
@@ -40,6 +40,8 @@ export interface Period {
   startDate: IsoDate
   endDate: IsoDate
   payments: PaymentMap
+  /** Who was marked what and when. Missing on records made before payments were logged. */
+  history?: PaymentChange[]
   /** What each member paid that turn, so a later change of amount does not re-price it. */
   amount?: number
   createdAt: IsoDate

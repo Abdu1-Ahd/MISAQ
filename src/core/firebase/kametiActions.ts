@@ -165,12 +165,12 @@ async function renameSelf(uid: UserId, displayName: string): Promise<void> {
 }
 
 /** Manager-only field-level payment update — never rewrites the whole period. */
-export async function markPayment(kametiId: KametiId, periodId: PeriodId, uid: UserId, status: PaymentStatus, by: UserId = uid): Promise<void> {
+export async function markPayment(kametiId: KametiId, periodId: PeriodId, uid: UserId, status: PaymentStatus, by: UserId = uid, at = new Date().toISOString()): Promise<void> {
   const activeFirestore = requireFirestore()
   try {
     await updateDoc(doc(activeFirestore, 'kametis', kametiId, 'periods', periodId), {
       [`payments.${uid}`]: { status, updatedAt: serverTimestamp(), updatedBy: by },
-      history: arrayUnion({ uid, status, at: new Date().toISOString(), by }), // append-only (SECURITY §3)
+      history: arrayUnion({ uid, status, at, by }), // append-only (SECURITY §3)
     })
   } catch (error) {
     throwAsAppError(error)
@@ -262,7 +262,7 @@ export async function processFirebaseOperation(operation: SyncOperation): Promis
       await savePeriodRemote(checked<Period>(firestorePeriodSchema, payload.period))
       return
     case 'markPayment':
-      await markPayment(payload.kametiId as KametiId, payload.periodId as PeriodId, payload.uid as UserId, payload.status as PaymentStatus, (payload.by ?? payload.uid) as UserId)
+      await markPayment(payload.kametiId as KametiId, payload.periodId as PeriodId, payload.uid as UserId, payload.status as PaymentStatus, (payload.by ?? payload.uid) as UserId, payload.at as string | undefined)
       return
     case 'saveProfile':
       await saveProfileRemote(payload.profile as UserProfile)

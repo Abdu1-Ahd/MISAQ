@@ -5,7 +5,7 @@ import { Badge, BarButton, Button, ConfirmDialog, InlineError, NumberCircle, Pro
 import { DeleteKametiButton, ManagerTabs } from './managerPane'
 import { kametiRepository } from '../../core/repository/kametiRepository'
 import { gate } from '../kameti-shared/gate'
-import { useKameti } from '../kameti-shared/useKameti'
+import { formatDayMonth, useKameti } from '../kameti-shared/useKameti'
 import { InviteSheet } from './InviteSheet'
 import type { UserId } from '../../types/common'
 
@@ -70,10 +70,14 @@ export default function MembersScreen() {
         <ul className="flex flex-col gap-2">
           {kameti.memberOrder.map((member, index) => {
             const status = data.period?.payments[member]?.status
+            const turn = data.timeline[index]
             return (
               <li key={member} className="flex min-h-16 items-center gap-3 rounded-2xl border border-border-subtle bg-card p-3">
                 <span className="tnum flex size-9 shrink-0 items-center justify-center rounded-full border-[1.5px] border-mint-border bg-mint-subtle text-sm font-bold text-primary">{index + 1}</span>
-                <span className="min-w-0 flex-1 text-base font-medium wrap-anywhere text-ink">{data.nameOf(member)}</span>
+                <span className="min-w-0 flex-1 text-base font-medium wrap-anywhere text-ink">
+                  {data.nameOf(member)}
+                  {turn && <span className="tnum block text-sm font-normal text-ink-muted">Turn {formatDayMonth(turn.startDate)}</span>}
+                </span>
                 {status && <Badge tone={status}>{status === 'paid' ? 'Paid' : 'Pending'}</Badge>}
                 {canRemove(member) && (
                   <BarButton label={`Remove ${data.nameOf(member)}`} onClick={() => setRemoving(member)}>

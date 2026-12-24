@@ -232,6 +232,7 @@ The design system adopts a **Rounded (Level 2)** philosophy, reflecting warmth, 
 ### 3. Member Turn Ledger Cards
 - **My Turn Card (Upcoming)**: Featured card highlighted by a gentle `#E8F5F2` border, displaying large bold text for the payout month/date, a prominent Rupee badge (`Rs. XX,XXX`), and an easy countdown tag (`In 14 days`).
 - **Standard Member Row**: Clean white card, `12px` padding, displaying member avatar circle (initials on mint/slate), turn number `#0X`, full name, and binary payment state badge.
+- **History Turn Card**: A native disclosure row (month, progress bar, paid count) that opens to paid names, pending names, the change log and, for the Manager, **Open payments**. After Start the member row also shows that person's turn date.
 - **Reordering Mode (Processing State)**: Grab handles (`#94A3B8`) with tactile drag boundaries and clear slot indicators.
 
 - **Join Pool (Processing State)**: Joined-count against cap (`7 / 10`), live member rows, primary **Start** when full and secondary **Force Start** otherwise, with a confirmation naming how many slots will be dropped.

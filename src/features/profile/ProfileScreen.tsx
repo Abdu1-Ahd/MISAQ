@@ -2,7 +2,8 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { User } from 'lucide-react'
 import { Button, ConfirmDialog, InlineError, Input, Screen, useToast } from '../../components'
-import { unsentCount } from '../../core/repository/authService'
+import { accountBlocker, unsentCount } from '../../core/repository/authService'
+import { AppError } from '../../core/errors/AppError'
 import { userRepository } from '../../core/repository/userRepository'
 import { useAuthStore } from '../auth/authStore'
 import { mobileError, toLocalMobile } from '../../utils/phone'
@@ -21,6 +22,9 @@ function useProfileForm(onSaved: () => void) {
   const [error, setError] = useState<string | null>(null)
   /** Set while asking whether to sign out and lose this many unsent changes. */
   const [unsent, setUnsent] = useState(0)
+  const deleteAccount = useAuthStore((state) => state.deleteAccount)
+  /** Delete account: checking or deleting, asking to confirm, or why not. */
+  const [deletion, setDeletion] = useState<{ busy?: boolean; asking?: boolean; blocked?: string }>({})
 
   useEffect(() => {
     if (!uid) return
@@ -70,6 +74,27 @@ function useProfileForm(onSaved: () => void) {
     else await signOut()
   }
 
+  async function askDelete() {
+    setDeletion({ busy: true })
+    try {
+      const blocked = await accountBlocker(uid!)
+      setDeletion(blocked ? { blocked } : { asking: true })
+    } catch {
+      setDeletion({ blocked: 'Could not check. Try again with internet.' })
+    }
+  }
+
+  async function confirmDelete() {
+    setDeletion({ busy: true })
+    try {
+      await deleteAccount()
+    } catch (failure) {
+      // Our own explanations, and a blocked popup, which the person can fix; anything else gets the plain line.
+      const explained = failure instanceof AppError && (failure.code === 'validation' || (failure.cause as { code?: string } | undefined)?.code === 'auth/popup-blocked')
+      setDeletion({ blocked: explained ? failure.message : 'Your account was not deleted. Try again.' })
+    }
+  }
+
   const actions = (formId: string) => (
     <>
       {error && <InlineError message={error} />}
@@ -79,6 +104,19 @@ function useProfileForm(onSaved: () => void) {
       <button type="button" className="touch-target w-full rounded-xl text-base font-semibold text-danger hover:bg-danger-light" onClick={() => void leave()}>
         Sign out
       </button>
+      {deletion.blocked && <InlineError message={deletion.blocked} />}
+      <button type="button" disabled={deletion.busy} className="touch-target w-full rounded-xl text-sm font-medium text-ink-muted underline hover:bg-danger-light disabled:opacity-50" onClick={() => void askDelete()}>
+        Delete account
+      </button>
+      <ConfirmDialog
+        open={!!deletion.asking}
+        title="Delete your account?"
+        message="This removes your name, mobile number, email and sign-in. Finished Kameti records keep your name. Google may ask you to sign in again. This cannot be undone."
+        confirmLabel="Delete"
+        danger
+        onConfirm={() => void confirmDelete()}
+        onCancel={() => setDeletion({})}
+      />
       <ConfirmDialog
         open={unsent > 0}
         title="Sign out?"

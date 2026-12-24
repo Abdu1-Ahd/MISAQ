@@ -138,7 +138,7 @@ test('H1–H4 months pass: next turn, finish, archive, renew', async ({ browser 
   await expect(manager.page.getByText('0/2'), 'H1 a new turn opens with nobody paid').toBeVisible()
   await synced(manager)
   await manager.page.goto(`/kameti/${id}/history`)
-  await expect(manager.page.getByRole('link', { name: /paid\. Open$/ })).toHaveCount(2)
+  await expect(manager.page.locator('details')).toHaveCount(2)
 
   await age(manager, id, 22)
   await manager.page.goto('/dashboard')

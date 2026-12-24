@@ -73,7 +73,8 @@ test.describe('MISAQ smoke — phone', () => {
 
   test('a late payment can be recorded from History', async ({ page }) => {
     await page.goto('/kameti/mock-gulshan-family/history')
-    await page.getByRole('link', { name: /paid\. Open$/ }).last().click()
+    await page.locator('summary').last().click()
+    await page.getByRole('link', { name: /paid\. Open$/ }).click()
     await expect(page).toHaveURL(/\/payments\?turn=0$/)
     await expect(page.getByText(/^Earlier turn:/)).toBeVisible()
     await page.getByRole('link', { name: 'Back' }).click()

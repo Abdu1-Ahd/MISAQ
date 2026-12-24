@@ -67,6 +67,7 @@ MISAQ is a **record-keeping tool only**. It does not move money, integrate with 
 | F-01 | Google Sign-In only — no email/password |
 | F-02 | First-time users complete a name and phone number setup step |
 | F-03 | Role (Manager/Contributor) is per-Kameti, not global |
+| F-43 | Delete my account, from Profile: removes the profile (name, phone, email), this device's data and the sign-in, after signing in with Google again. Not while the person manages or belongs to an unfinished Kameti. Past Kameti records keep the name |
 
 ### 4.2 Home Dashboard
 
@@ -82,7 +83,7 @@ MISAQ is a **record-keeping tool only**. It does not move money, integrate with 
 |---|-------------|
 | F-07 | Manager provides: name, contribution amount, interval/frequency, and number of members (member cap) |
 | F-08 | On creation the Kameti enters **Processing** status and has an invite link and QR code |
-| F-09 | During Processing the Manager sees joined members (the join pool) live and picks each one's position to set the turn order |
+| F-09 | During Processing the Manager sees joined members (the join pool) live; the turn order is set on the Start screen and saved at Start. After Start the Members screen shows each person's turn date |
 | F-10 | Manager can **Start** once the cap is filled, or **Force Start** at any time with the members joined so far; unfilled slots are dropped from the cycle |
 | F-33 | Starting requires the first turn date; the system then generates the full turn schedule |
 | F-34 | Manager reviews a schedule preview (Member → Turn Date) and can correct details before confirming Start |
@@ -103,9 +104,9 @@ MISAQ is a **record-keeping tool only**. It does not move money, integrate with 
 | F-14 | Manager sees current cycle with all members and their Paid / Pending status |
 | F-15 | Payment recording flow: Open Kameti → Current Period → Member → Mark Paid/Pending |
 | F-16 | Payment status uses both symbol and label (checkmark Paid / exclamation Pending), not colour alone |
-| F-17 | Full payment history is accessible and preserved |
+| F-17 | Full payment history is accessible and preserved; each turn opens to who paid, who is pending and the changes recorded, for the Manager and members |
 | F-18 | Manager can remove members: freely during Processing; after Start only a member who has not yet had their turn (later turns move up, past records stay). New members join only by invite during Processing |
-| F-19 | Manager can edit Kameti details (name, amount, frequency) while preserving history |
+| F-19 | Manager can edit Kameti name and amount while preserving history (a recorded turn keeps its amount); frequency locks at Start |
 
 ### 4.6 Contributor Kameti View (Read-Only)
 
@@ -297,7 +298,7 @@ Internet lost → App reads local cache → Changes saved locally & queued
 The following are explicitly excluded to maintain V1 focus:
 
 - Money transfers, mobile wallet integration (Easypaisa / JazzCash), bank APIs
-- Push notifications and payment reminders
+- Push notifications and automatic reminders (the app sends nothing itself; the Manager may share who is still due, names only, in a WhatsApp chat they pick)
 - PDF / Excel export
 - Boli / bidding Kameti variant
 - Random / ballot-based turn assignment

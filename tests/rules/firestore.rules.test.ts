@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest'
 import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing'
-import { arrayUnion, collection, doc, getDoc, getDocs, query, serverTimestamp, setDoc, updateDoc, where } from 'firebase/firestore'
+import { arrayUnion, collection, deleteDoc, doc, getDoc, getDocs, query, serverTimestamp, setDoc, updateDoc, where } from 'firebase/firestore'
 
 // Executable SECURITY.md: the role matrix (§1) and field-level validation (§3)
 // proven against the real Rules in the Firestore emulator. Run via npm run test:rules.
@@ -101,6 +101,31 @@ describe('users/{uid}', () => {
     await assertSucceeds(setDoc(doc(dbFor(MEMBER), 'users', MEMBER), { displayName: 'Member', email: 'm@x.pk', createdAt: serverTimestamp() }))
     await assertSucceeds(updateDoc(doc(dbFor(MEMBER), 'users', MEMBER), { displayName: 'Renamed', updatedAt: serverTimestamp() }))
     await assertFails(updateDoc(doc(dbFor(MEMBER), 'users', MEMBER), { email: 'evil@x.pk', updatedAt: serverTimestamp() }))
+  })
+
+  it('lets only the owner delete their profile', async () => {
+    await assertSucceeds(setDoc(doc(dbFor(MEMBER), 'users', MEMBER), { displayName: 'Member', email: 'm@x.pk', createdAt: serverTimestamp() }))
+    await assertFails(deleteDoc(doc(dbFor(OUTSIDER), 'users', MEMBER)))
+    await assertFails(deleteDoc(doc(testEnv.unauthenticatedContext().firestore(), 'users', MEMBER)))
+    await assertSucceeds(deleteDoc(doc(dbFor(MEMBER), 'users', MEMBER)))
+    // A retry after it has gone is fine too.
+    await assertSucceeds(deleteDoc(doc(dbFor(MEMBER), 'users', MEMBER)))
+  })
+
+  it('lets only the owner delete their join record, the Manager included', async () => {
+    await seedKameti()
+    await holdInvite(MEMBER)
+    await assertFails(deleteDoc(doc(dbFor(MANAGER), 'kametis', 'k1', 'joins', MEMBER)))
+    await assertFails(deleteDoc(doc(dbFor(OUTSIDER), 'kametis', 'k1', 'joins', MEMBER)))
+    await assertSucceeds(deleteDoc(doc(dbFor(MEMBER), 'kametis', 'k1', 'joins', MEMBER)))
+  })
+
+  it('lets a member read a turn and its change log', async () => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'kametis', 'k1', 'periods', 'k1-0'), { managerId: MANAGER, memberIds: [MEMBER], history: [{ uid: MEMBER, status: 'paid' }] })
+    })
+    await assertSucceeds(getDoc(doc(dbFor(MEMBER), 'kametis', 'k1', 'periods', 'k1-0')))
+    await assertFails(getDoc(doc(dbFor(OUTSIDER), 'kametis', 'k1', 'periods', 'k1-0')))
   })
 })
 
