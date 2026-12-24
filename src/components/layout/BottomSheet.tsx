@@ -23,6 +23,7 @@ export function BottomSheet({ open, onClose, title, children }: BottomSheetProps
   if (!open) return null
 
   return (
+    // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions
     <dialog
       ref={ref}
       aria-label={title}
@@ -30,7 +31,7 @@ export function BottomSheet({ open, onClose, title, children }: BottomSheetProps
         event.preventDefault()
         onClose()
       }}
-      // The dialog has no padding, so a click on the element itself is a click on the backdrop.
+      // The dialog has no padding, so a click on the element itself is a click on the backdrop. Esc does the same (onCancel).
       onClick={(event) => event.target === event.currentTarget && onClose()}
       className="mx-auto mt-auto mb-0 max-h-[85vh] w-full max-w-(--app-col) overflow-y-auto rounded-t-xl bg-card p-0 shadow-overlay backdrop:bg-ink/40"
     >

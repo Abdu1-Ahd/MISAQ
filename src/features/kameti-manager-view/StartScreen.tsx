@@ -6,14 +6,12 @@ import { kametiRepository } from '../../core/repository/kametiRepository'
 import { periodRepository } from '../../core/repository/periodRepository'
 import { calculatePeriods, canStart } from '../../core/engine/kametiEngine'
 import { formatCurrency } from '../../core/currency/formatCurrency'
-import { APP_TIMEZONE } from '../../core/config/constants'
+import { todayInPakistan } from '../../core/dates/dateUtils'
 import { gate } from '../kameti-shared/gate'
 import { formatDayMonth, frequencyLabel, useKameti } from '../kameti-shared/useKameti'
 import { cn } from '../../utils/cn'
 import type { UserId } from '../../types/common'
 
-/** Today's date in Karachi as yyyy-mm-dd (en-CA formats ISO-style). */
-const karachiToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: APP_TIMEZONE }).format(new Date())
 /** Karachi midnight of a yyyy-mm-dd day, as an ISO instant. */
 const karachiMidnight = (day: string) => new Date(`${day}T00:00:00+05:00`).toISOString()
 
@@ -34,7 +32,7 @@ export default function StartScreen() {
   const data = useKameti(id)
   const navigate = useNavigate()
   const dateRef = useRef<HTMLInputElement>(null)
-  const [day, setDay] = useState(karachiToday)
+  const [day, setDay] = useState(todayInPakistan)
   const [picked, setPicked] = useState(() => savedOrder(id))
   const [confirming, setConfirming] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -45,7 +43,7 @@ export default function StartScreen() {
   const { kameti } = data.detail!
   const firstTurnDate = karachiMidnight(day)
   // A typed date can ignore the field's `min`, and a Start cannot be undone.
-  const inPast = day < karachiToday()
+  const inPast = day < todayInPakistan()
   // The Manager's order, kept right if someone joins or leaves while this screen is open.
   const order = [...picked.filter((member) => kameti.memberOrder.includes(member)), ...kameti.memberOrder.filter((member) => !picked.includes(member))]
   const turns = calculatePeriods({ ...kameti, memberOrder: order, firstTurnDate })
@@ -100,7 +98,7 @@ export default function StartScreen() {
           <input
             ref={dateRef}
             type="date"
-            min={karachiToday()}
+            min={todayInPakistan()}
             value={day}
             onChange={(event) => event.target.value && setDay(event.target.value)}
             onClick={() => dateRef.current?.showPicker?.()}

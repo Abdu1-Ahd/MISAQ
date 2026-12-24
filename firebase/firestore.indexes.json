@@ -1,4 +1,15 @@
 {
   "indexes": [],
-  "fieldOverrides": []
+  "fieldOverrides": [
+    {
+      "collectionGroup": "errors",
+      "fieldPath": "stack",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "errors",
+      "fieldPath": "message",
+      "indexes": []
+    }
+  ]
 }

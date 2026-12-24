@@ -62,7 +62,6 @@ const admin = async <T>(work: (db: ReturnType<ReturnType<RulesTestEnvironment['u
 const read = (...path: string[]) => admin(async (db) => (await getDoc(doc(db, 'kametis', ...path))).data())
 const signIn = (uid: string) => (holder.db = testEnv.authenticatedContext(uid).firestore())
 const flush = () => processQueue(processFirebaseOperation, new Date(Date.now() + 60_000))
-const settle = () => new Promise((resolve) => setTimeout(resolve, 1500))
 
 async function createAndInvite(overrides: Partial<Kameti> = {}) {
   signIn(MANAGER)
@@ -225,8 +224,8 @@ describe('PRO — rename', () => {
 })
 
 describe('PUL — what the phone shows after reopening the app', () => {
-  /** The phone still holds k1 from last time; a second Kameti proves the pull has run. */
-  const reopen = async (uid: UserId, k1: Record<string, unknown> | undefined) => {
+  /** The phone still holds k1 from last time; a second Kameti proves the pull has run, and `done` that it has dealt with k1. */
+  const reopen = async (uid: UserId, k1: Record<string, unknown> | undefined, done: (kept: Kameti | undefined) => void = (kept) => expect(kept).toBeUndefined()) => {
     await database.kametis.put(local({ memberIds: [MANAGER, ALI], memberOrder: [MANAGER, ALI] }))
     await admin(async (db) => {
       if (k1) await setDoc(doc(db, 'kametis', ID), k1)
@@ -235,7 +234,7 @@ describe('PUL — what the phone shows after reopening the app', () => {
     signIn(uid)
     stop.push(startRemoteSync(uid))
     await vi.waitFor(async () => expect(await database.kametis.get('k2')).toBeDefined(), { timeout: 5000 })
-    await settle()
+    await vi.waitFor(async () => done(await database.kametis.get(ID)), { timeout: 5000 })
     return database.kametis.get(ID)
   }
 
@@ -255,7 +254,7 @@ describe('PUL — what the phone shows after reopening the app', () => {
 
   it('PUL-04 a change of mine can be read back before the server has set its time', async () => {
     const warn = vi.spyOn(console, 'warn')
-    const before = await reopen(MANAGER, server())
+    const before = await reopen(MANAGER, server({ name: 'From the server' }), (kept) => expect(kept?.name).toBe('From the server'))
     await kametiRepository.saveWithSync({ ...before!, name: 'Renamed' }, 'updateKameti')
     expect((await flush()).failed).toBe(0)
     expect(warn.mock.calls.filter(([text]) => String(text).startsWith('Skipping invalid document'))).toEqual([])

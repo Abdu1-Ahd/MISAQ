@@ -1,8 +1,13 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
+  "plugins": ["react", "typescript", "oxc", "jsx-a11y"],
   "rules": {
     "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
+    // Fast refresh only: these four live beside their components on purpose.
+    "react/only-export-components": ["warn", { "allowConstantExport": true, "allowExportNames": ["PaneContext", "usePane", "useDashboard", "gate", "amountError", "PRESET_AMOUNTS"] }],
+    // Playwright requires the first argument of a test to be a pattern, even an empty one.
+    "no-empty-pattern": ["warn", { "allowObjectPatternsAsParameters": true }],
+    // A style preference: the roles used are valid ARIA, and swapping the elements would restyle them.
+    "jsx-a11y/prefer-tag-over-role": "off"
   }
 }

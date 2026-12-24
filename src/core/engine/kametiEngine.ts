@@ -2,7 +2,6 @@ import { addDays, addMonths, addWeeks, differenceInCalendarDays, format, parseIS
 import { fromZonedTime, toZonedTime } from 'date-fns-tz'
 import { APP_TIMEZONE } from '../config/constants'
 import type { Kameti, Period } from '../../types/kameti'
-import type { PaymentMap } from '../../types/payment'
 import type { UserId } from '../../types/common'
 
 export type TurnState = 'upcoming' | 'current' | 'passed'
@@ -62,11 +61,6 @@ export function getCountdown(startDate: string, referenceDate: Date): Countdown 
   const karachiNow = toZonedTime(referenceDate, APP_TIMEZONE)
   const days = differenceInCalendarDays(karachiStart, karachiNow)
   return { totalDays: days, label: days > 0 ? 'before' : days === 0 ? 'today' : 'passed' }
-}
-
-export function countPayments(payments: PaymentMap): { paid: number; remaining: number } {
-  const paid = Object.values(payments).filter((payment) => payment.status === 'paid').length
-  return { paid, remaining: Object.keys(payments).length - paid }
 }
 
 /** Who a turn's record is about: today's members while it runs, everyone recorded once it has ended (removals keep the past). */

@@ -4,7 +4,7 @@ import { kametiRepository, type KametiDetail } from '../../core/repository/kamet
 import { periodRepository } from '../../core/repository/periodRepository'
 import { getOwnTurn, getTurnTimeline, isComplete, periodRoster } from '../../core/engine/kametiEngine'
 import { APP_TIMEZONE } from '../../core/config/constants'
-import { todayInPakistan } from '../../core/dates/dateUtils'
+import { dayOfMonth, shortMonth, todayInPakistan } from '../../core/dates/dateUtils'
 import { useAuthStore } from '../auth/authStore'
 import { useNow } from '../../hooks/useNow'
 import type { Kameti, Period } from '../../types/kameti'
@@ -22,18 +22,15 @@ export function useShell(): ShellContext {
 }
 
 const monthLong = new Intl.DateTimeFormat('en-GB', { month: 'long', timeZone: APP_TIMEZONE })
-// en-US short months are 3 letters ("Sep"); en-GB gives "Sept".
-const monthShort = new Intl.DateTimeFormat('en-US', { month: 'short', timeZone: APP_TIMEZONE })
-const day = new Intl.DateTimeFormat('en-US', { day: 'numeric', timeZone: APP_TIMEZONE })
 
 const year = new Intl.DateTimeFormat('en-US', { year: 'numeric', timeZone: APP_TIMEZONE })
 /** Adds the year unless it is this one: a long Kameti otherwise shows the same date twice. */
 const withYear = (text: string, date: Date) => (year.format(date) === year.format(new Date()) ? text : `${text} ${year.format(date)}`)
 
 export const formatMonth = (iso: string) => withYear(monthLong.format(new Date(iso)), new Date(iso))
-export const formatMonthShort = (iso: string) => withYear(monthShort.format(new Date(iso)), new Date(iso))
+export const formatMonthShort = (iso: string) => withYear(shortMonth.format(new Date(iso)), new Date(iso))
 /** "15 Nov", or "15 Nov 2027" outside this year. */
-export const formatDayMonth = (iso: string) => withYear(`${day.format(new Date(iso))} ${monthShort.format(new Date(iso))}`, new Date(iso))
+export const formatDayMonth = (iso: string) => withYear(`${dayOfMonth.format(new Date(iso))} ${shortMonth.format(new Date(iso))}`, new Date(iso))
 
 export const frequencyLabel = (kameti: Pick<Kameti, 'frequencyUnit' | 'frequencyValue'>) =>
   kameti.frequencyValue === 1 ? { days: 'Daily', weeks: 'Weekly', months: 'Monthly' }[kameti.frequencyUnit] : `Every ${kameti.frequencyValue} ${kameti.frequencyUnit}`

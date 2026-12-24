@@ -28,3 +28,7 @@ for (const { name, size, pad } of sizes) {
     .toFile(resolve(outDir, name))
   console.log(`icons: wrote ${name} (${size}x${size})`)
 }
+
+// The sign-in screen shows it 78px wide: 256 is enough for a 3x phone.
+await sharp(source).resize(256, 256).webp({ lossless: true, effort: 6 }).toFile(resolve(root, 'src/assets/app-icon.webp'))
+console.log('icons: wrote src/assets/app-icon.webp (256x256)')

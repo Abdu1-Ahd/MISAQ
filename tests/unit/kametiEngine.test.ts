@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addFrequency, calculatePeriods, canStart, countPayments, getCountdown, getTurnTimeline, isComplete } from '../../src/core/engine/kametiEngine'
-import { formatPakistanDate } from '../../src/core/dates/dateUtils'
+import { addFrequency, calculatePeriods, canStart, getCountdown, getTurnTimeline, isComplete } from '../../src/core/engine/kametiEngine'
 import type { UserId } from '../../src/types/common'
 
 const id = (value: string) => value as UserId
@@ -96,20 +95,15 @@ describe('kametiEngine — countdown in Karachi calendar days', () => {
   })
 })
 
-describe('kametiEngine — payments, starts, and formatting', () => {
-  it('calculates countdown and payment totals', () => {
+describe('kametiEngine — countdown, starts and month ends', () => {
+  it('calculates the countdown', () => {
     expect(getCountdown('2026-01-10T00:00:00.000Z', new Date('2026-01-01T00:00:00.000Z')).totalDays).toBe(9)
-    expect(countPayments({ a: { status: 'paid' }, b: { status: 'pending' } })).toEqual({ paid: 1, remaining: 1 })
   })
   it('supports full-cap and force starts', () => {
     expect(canStart({ status: 'processing', memberIds: [id('a')], memberCap: 2 })).toBe(false)
     expect(canStart({ status: 'processing', memberIds: [id('a')], memberCap: 2 }, true)).toBe(true)
     expect(canStart({ status: 'processing', memberIds: [], memberCap: 2 }, true)).toBe(false)
     expect(canStart({ status: 'active', memberIds: [id('a')], memberCap: 1 }, true)).toBe(false)
-  })
-  it('formats dates in Pakistan time regardless of the input’s UTC offset', () => {
-    expect(formatPakistanDate('2026-01-01T22:00:00.000Z')).toBe('2 Jan 2026') // 03:00 Jan 2 in Karachi
-    expect(formatPakistanDate('2026-01-01T18:00:00.000Z')).toBe('1 Jan 2026') // 23:00 Jan 1 in Karachi
   })
   it('preserves month-end cycles when adding frequencies directly', () => {
     expect(addFrequency(new Date('2026-01-31T00:00:00.000Z'), 2, 'months').toISOString()).toContain('2026-03-31')

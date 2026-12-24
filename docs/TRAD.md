@@ -56,6 +56,7 @@ Dependency direction is enforced by `.dependency-cruiser.cjs`.
 /kametis/{kametiId}/periods/{periodId}
 /kametis/{kametiId}/joins/{uid}
 /invites/{token}
+/errors/{reportId}
 ```
 
 Domain and local records use ISO 8601 UTC strings; Firestore `Timestamp` exists only in `core/firebase` converters.
@@ -67,6 +68,7 @@ Domain and local records use ISO 8601 UTC strings; Firestore `Timestamp` exists 
 | `periods` | `kametiId`, `periodIndex`, `turnHolderUid`, `amount`, `managerId`, `memberIds[]`, `startDate`, `endDate`, `payments{uid: {status, updatedAt, updatedBy}}`, `history[]` (`{uid, status, at, by}`), `createdAt` |
 | `joins` | `token`, `createdAt` |
 | `invites` | `kametiId`, `createdBy`, `status` (`active`/`revoked`), `createdAt`, `expiresAt` |
+| `errors` | `message`, `stack`, `path`, `version` (commit), `createdAt` |
 
 - `completed` is only on Kametis finished under older versions. Finished Kametis are shown to users as **Archived**.
 - If the Manager is also a member (F-38), their uid is in `memberIds` and `memberOrder`. They appear once on the dashboard, under "Kametis I Manage".
@@ -103,6 +105,10 @@ Turn math lives only in `core/engine`. Monthly turns keep the first turn's day, 
 - Connectivity errors and a used-up daily quota retry until they succeed, with capped backoff. Permission, validation and conflict errors surface in the UI.
 - UI states: Offline -> Saved Locally -> Syncing -> Synced.
 - A service-worker update must never delete local data or queued operations.
+
+Crash reports are not synced data: at most one per session goes straight to `errors`, is never read by the app, and is dropped if it cannot be sent (SECURITY §3, §7).
+
+The service worker precaches the app and the basic Latin font. Other Latin subsets load when a name needs them, so offline such letters use the system font.
 
 ## 7. Environments and delivery
 

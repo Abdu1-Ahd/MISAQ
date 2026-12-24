@@ -17,6 +17,15 @@ service cloud.firestore {
       return liveInvite(kametiId, get(/databases/$(database)/documents/kametis/$(kametiId)/joins/$(request.auth.uid)).data.token);
     }
 
+    // Crash reports: written once, read only in the console. No per-user limit, as Rules cannot count.
+    match /errors/{reportId} {
+      function text(field, max) { return request.resource.data[field] is string && request.resource.data[field].size() <= max; }
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['message', 'stack', 'path', 'version', 'createdAt'])
+        && text('message', 500) && text('stack', 2000) && text('path', 100) && text('version', 40)
+        && request.resource.data.createdAt == request.time;
+    }
+
     // User profiles: owner read/write only (SECURITY.md §1, §3).
     match /users/{userId} {
       // The app's own limits (boundarySchemas). Older documents may lack phone or email.

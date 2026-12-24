@@ -267,7 +267,9 @@ describe('pulling server data', () => {
     await patch('k1', { [`memberNames.${LATE}`]: 42 })
     await patch('k2', { name: 'Other, renamed' }) // arrives after the bad write
     await vi.waitFor(async () => expect(await localName('k2')).toBe('Other, renamed'), { timeout: 5000 })
-    await new Promise((resolve) => setTimeout(resolve, 300))
+    // A later snapshot being applied means the one with the bad document is done with.
+    await patch('k2', { name: 'Other, again' })
+    await vi.waitFor(async () => expect(await localName('k2')).toBe('Other, again'), { timeout: 5000 })
     expect(await localName('k1')).toBe('Family Committee')
   })
 

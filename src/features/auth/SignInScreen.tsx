@@ -3,7 +3,7 @@ import { Navigate, useLocation } from 'react-router-dom'
 import { Button, InlineError, StatusScreen, Wordmark } from '../../components'
 import { errorMessage } from '../../core/errors/AppError'
 import { isMockMode } from '../../core/config/env'
-import appIcon from '../../assets/app-icon.png'
+import appIcon from '../../assets/app-icon.webp'
 import { useAuthStore } from './authStore'
 
 /** S-01 Welcome / Google sign-in, and "State: Session expired". Google is the only sign-in method (PRD F-01). */

@@ -5,6 +5,8 @@ import { VitePWA } from 'vite-plugin-pwa'
 
 // https://vite.dev/config/
 export default defineConfig({
+  // Which build a crash report came from: the commit in CI.
+  define: { 'import.meta.env.VITE_APP_VERSION': JSON.stringify(process.env.GITHUB_SHA?.slice(0, 12) ?? 'local') },
   preview: { host: '127.0.0.1', port: 4173, strictPort: true },
   plugins: [
     react(),
@@ -12,6 +14,7 @@ export default defineConfig({
     VitePWA({
       registerType: 'prompt',
       includeAssets: ['favicon.png'],
+      includeManifestIcons: false,
       manifest: {
         id: '/',
         name: 'MISAQ e Amanat',
@@ -41,9 +44,10 @@ export default defineConfig({
         navigateFallback: '/index.html',
         // Firebase's own sign-in pages live under /__/ and must reach the network.
         navigateFallbackDenylist: [/^\/__\//],
-        globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
-        // The Urdu font lazy-loads only when needed — never precache it (plan D5/R3).
-        globIgnores: ['**/*nastaliq*'],
+        globPatterns: ['**/*.{js,css,html,svg,png,webp,woff2}'],
+        // Kept out of the precache: the installed-app icons (the phone fetches those itself), and fonts other than
+        // basic Latin, which the browser downloads when a name needs them.
+        globIgnores: ['icons/**', '**/*-latin-ext-*', '**/*-vietnamese-*', '**/*nastaliq*'],
       },
     }),
   ],
