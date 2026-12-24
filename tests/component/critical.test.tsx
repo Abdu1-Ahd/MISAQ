@@ -12,6 +12,7 @@ import { useAuthStore } from '../../src/features/auth/authStore'
 import TurnsScreen from '../../src/features/kameti-contributor-view/TurnsScreen'
 import { amountError } from '../../src/features/kameti-create/KametiFields'
 import JoinKametiScreen from '../../src/features/kameti-join/JoinKametiScreen'
+import EditKametiScreen from '../../src/features/kameti-manager-view/EditKametiScreen'
 import PaymentsScreen from '../../src/features/kameti-manager-view/PaymentsScreen'
 import StartScreen from '../../src/features/kameti-manager-view/StartScreen'
 import type { Kameti } from '../../src/types/kameti'
@@ -164,5 +165,20 @@ describe('AUTH — route guard', () => {
     useAuthStore.setState({ status: 'signed-out', uid: null })
     open('/dashboard', '/dashboard', <RouteGuard><p>Private</p></RouteGuard>)
     expect(screen.queryByText('Private')).not.toBeInTheDocument()
+  })
+})
+
+describe('EDT — editing while a newer value arrives', () => {
+  it('EDT-01 saving a new name does not send back the old amount', async () => {
+    await database.kametis.put(kameti())
+    open('/kameti/k1/edit', '/kameti/:id/edit', <EditKametiScreen />)
+    const name = await screen.findByLabelText('Name')
+    await database.kametis.put(kameti({ amount: 20000 }))
+    await new Promise((resolve) => setTimeout(resolve, 100)) // let the live query deliver it
+    await userEvent.clear(name)
+    await userEvent.type(name, 'Renamed')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await screen.findByText('Somewhere else')
+    expect(await database.kametis.get('k1')).toMatchObject({ name: 'Renamed', amount: 20000 })
   })
 })

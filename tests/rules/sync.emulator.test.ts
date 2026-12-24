@@ -127,6 +127,25 @@ describe('manager updates from a stale copy', () => {
   })
 })
 
+describe('manager edits from an out-of-date phone', () => {
+  it('keeps the newer amount another device set, and renames', async () => {
+    await database.kametis.put(stale())
+    await seed('k1', server({ amount: 20000 }))
+    signIn(MANAGER)
+    await kametiRepository.saveWithSync(stale({ name: 'Renamed' }), 'updateKameti')
+    expect(await flush()).toEqual({ synced: 1, failed: 0 })
+    expect(await serverKameti()).toMatchObject({ name: 'Renamed', amount: 20000 })
+  })
+
+  it('still sends a change queued by the previous app version, without its status', async () => {
+    await seed('k1', server({ status: 'active', memberOrder: [MANAGER, ALI, LATE] }))
+    signIn(MANAGER)
+    await queueOperation('updateKameti', 'k1', 'updateKameti:k1:completed', { kameti: stale({ name: 'Old build', status: 'completed' }) })
+    expect(await flush()).toEqual({ synced: 1, failed: 0 })
+    expect(await serverKameti()).toMatchObject({ name: 'Old build', status: 'active' })
+  })
+})
+
 describe('invite links', () => {
   it('lets the holder preview and join, and turns the link off when a member is removed', async () => {
     await seed('k1', server({ memberIds: [MANAGER], memberNames: { [MANAGER]: 'Manager' } }))

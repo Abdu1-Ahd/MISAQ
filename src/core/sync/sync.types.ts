@@ -1,3 +1,4 @@
+import type { Kameti } from '../../types/kameti'
 import type { KametiId, SyncOperationId } from '../../types/common'
 import type { SyncStatus } from '../../types/sync'
 
@@ -22,5 +23,17 @@ export interface SyncOperation {
 }
 /** Roster edits as changes, not a whole list: a name adds or renames a member, null removes them. */
 export type MemberChanges = Record<string, string | null>
+
+/**
+ * Settings edits as changes too: an edit from an out-of-date phone must not revert newer ones.
+ * `status` is deliberately absent; only Start moves it.
+ */
+export type KametiPatch = Partial<Pick<Kameti, 'name' | 'amount' | 'frequencyValue' | 'frequencyUnit' | 'memberCap' | 'deleted'>> & { managerName?: string }
+
+/** Every setting of a whole Kameti. Also reads changes queued by the previous app version, which held one. */
+export const settingsOf = ({ name, amount, frequencyValue, frequencyUnit, memberCap, deleted = false, memberNames, managerId }: Kameti): KametiPatch => {
+  const managerName = memberNames?.[managerId]
+  return { name, amount, frequencyValue, frequencyUnit, memberCap, deleted, ...(managerName ? { managerName } : {}) }
+}
 
 export type SyncProcessor = (operation: SyncOperation) => Promise<void>

@@ -89,6 +89,7 @@ service cloud.firestore {
       }
       // After Start: no delete (PRD F-40), no additions, schedule and order fixed apart from removals (F-41, F-18).
       function afterStart() {
+        // 'completed' is still accepted because older app versions send it.
         return (request.resource.data.status == resource.data.status || request.resource.data.status == 'completed')
           && request.resource.data.get('deleted', false) == resource.data.get('deleted', false)
           && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['startedAt', 'firstTurnDate', 'frequencyUnit', 'frequencyValue', 'schemaVersion'])
@@ -160,6 +161,9 @@ service cloud.firestore {
         && request.resource.data.kametiId == kametiId
         && request.resource.data.periodIndex >= 0
         && request.resource.data.turnHolderUid in request.resource.data.memberIds
+        // A phone dated ahead must not record turns early; a day of slack for clock drift.
+        && request.resource.data.startDate is timestamp
+        && request.resource.data.startDate <= request.time + duration.value(1, 'd')
         && request.resource.data.payments is map
         && request.time == request.resource.data.createdAt;
       // Afterwards the Manager records payments (history only grows) and can drop a removed member's access.

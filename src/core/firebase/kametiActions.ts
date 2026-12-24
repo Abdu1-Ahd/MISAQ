@@ -1,6 +1,6 @@
 import { Timestamp, arrayRemove, arrayUnion, collection, deleteField, doc, getDoc, getDocsFromServer, increment, query, runTransaction, serverTimestamp, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore'
 import { revokeInvites } from './invites'
-import { firestoreKametiSchema, firestorePeriodSchema, joinPayloadSchema } from '../validation/boundarySchemas'
+import { firestoreKametiSchema, firestorePeriodSchema, joinPayloadSchema, kametiPatchSchema } from '../validation/boundarySchemas'
 import { AppError } from '../errors/AppError'
 import { toAppError } from '../errors/errorMapping'
 import { database } from '../db/database'
@@ -8,7 +8,7 @@ import { periodConverter } from './converters'
 import { firestore } from './firestore'
 import type { Kameti, Period } from '../../types/kameti'
 import type { UserProfile } from '../../types/user'
-import type { MemberChanges, SyncOperation } from '../sync/sync.types'
+import { settingsOf, type KametiPatch, type MemberChanges, type SyncOperation } from '../sync/sync.types'
 import type { KametiId, PeriodId, UserId } from '../../types/common'
 import type { PaymentStatus } from '../../types/payment'
 
@@ -73,23 +73,17 @@ export async function startKameti(kametiId: KametiId, memberOrder: UserId[], fir
 }
 
 /**
- * Manager edits (name, amount, cap, roster, completion, soft delete). `version` always increments server-side.
- * The roster is never written from the phone's copy: people may have joined since it was last synced.
+ * Manager edits (name, amount, cap, roster, soft delete). `version` always increments server-side.
+ * Only what changed is written, never the phone's whole copy: it may be out of date, and people may have joined since.
  */
-export async function updateKameti(kameti: Kameti, members: MemberChanges = {}): Promise<void> {
+export async function updateKameti(kameti: Pick<Kameti, 'id' | 'managerId' | 'status'>, patch: KametiPatch, members: MemberChanges = {}): Promise<void> {
   const activeFirestore = requireFirestore()
   const reference = doc(activeFirestore, 'kametis', kameti.id)
-  const managerName = kameti.memberNames?.[kameti.managerId]
+  const { managerName, ...settings } = patch
   const fields = {
     // Members pay the Manager, so that name is kept up to date whether or not the Manager is a member.
     ...(managerName ? { [`memberNames.${kameti.managerId}`]: managerName.slice(0, 80) } : {}),
-    name: kameti.name,
-    amount: kameti.amount,
-    frequencyValue: kameti.frequencyValue,
-    frequencyUnit: kameti.frequencyUnit,
-    memberCap: kameti.memberCap,
-    status: kameti.status,
-    deleted: kameti.deleted ?? false,
+    ...settings,
     updatedAt: serverTimestamp(),
     version: increment(1),
   }
@@ -102,15 +96,16 @@ export async function updateKameti(kameti: Kameti, members: MemberChanges = {}):
     await runTransaction(activeFirestore, async (transaction) => {
       const data = (await transaction.get(reference)).data()
       const current = (data?.memberIds ?? []) as string[]
+      const processing = (data?.status ?? kameti.status) === 'processing'
       // Only the Manager is ever added here, and the Manager takes the first turn.
       const added = changes.filter(([uid, name]) => name !== null && !current.includes(uid)).map(([uid]) => uid)
       transaction.update(reference, {
         ...fields,
         memberIds: [...added, ...current.filter((uid) => members[uid] !== null)],
         // Once started, a removal also closes up the turn order (PRD F-18).
-        ...(kameti.status === 'processing' ? {} : { memberOrder: ((data?.memberOrder ?? []) as string[]).filter((uid) => members[uid] !== null) }),
+        ...(processing ? {} : { memberOrder: ((data?.memberOrder ?? []) as string[]).filter((uid) => members[uid] !== null) }),
         // After Start a removed member's name stays, so past records still say who it was.
-        ...Object.fromEntries(changes.filter(([uid, name]) => name !== null || (kameti.status === 'processing' && uid !== kameti.managerId)).map(([uid, name]) => [`memberNames.${uid}`, name?.slice(0, 80) ?? deleteField()])),
+        ...Object.fromEntries(changes.filter(([uid, name]) => name !== null || (processing && uid !== kameti.managerId)).map(([uid, name]) => [`memberNames.${uid}`, name?.slice(0, 80) ?? deleteField()])),
       })
     })
     const removed = changes.filter(([uid, name]) => name === null && uid !== kameti.managerId).map(([uid]) => uid)
@@ -121,7 +116,7 @@ export async function updateKameti(kameti: Kameti, members: MemberChanges = {}):
 }
 
 /** After a removal: turn off the link the person still holds, and their access to past records (which stay). */
-async function cutOff(kameti: Kameti, removed: string[]): Promise<void> {
+async function cutOff(kameti: Pick<Kameti, 'id' | 'managerId'>, removed: string[]): Promise<void> {
   const activeFirestore = requireFirestore()
   await revokeInvites(kameti.id, kameti.managerId)
   const periods = await getDocsFromServer(query(collection(activeFirestore, 'kametis', kameti.id, 'periods'), where('managerId', '==', kameti.managerId)))
@@ -254,9 +249,14 @@ export async function processFirebaseOperation(operation: SyncOperation): Promis
     case 'startKameti':
       await startKameti(payload.kametiId as KametiId, payload.memberOrder as UserId[], payload.firstTurnDate as string, payload.memberCap as number)
       return
-    case 'updateKameti':
-      await updateKameti(checked<Kameti>(firestoreKametiSchema, payload.kameti), payload.members as MemberChanges | undefined)
+    case 'updateKameti': {
+      // The previous app version queued the whole Kameti instead of a patch.
+      const old = payload.kameti ? checked<Kameti>(firestoreKametiSchema, payload.kameti) : undefined
+      const target = old ?? { id: payload.kametiId as KametiId, managerId: payload.managerId as UserId, status: payload.status as Kameti['status'] }
+      const patch = checked<KametiPatch>(kametiPatchSchema, payload.patch ?? (old && settingsOf(old)))
+      await updateKameti(target, patch, payload.members as MemberChanges | undefined)
       return
+    }
     case 'savePeriod':
       await savePeriodRemote(checked<Period>(firestorePeriodSchema, payload.period))
       return

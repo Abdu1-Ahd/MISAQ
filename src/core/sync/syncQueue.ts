@@ -1,8 +1,15 @@
 import { SYNC_RETRY_MAX_DELAY_MS } from '../config/constants'
 import { database } from '../db/database'
-import type { MemberChanges, SyncOperation } from './sync.types'
+import { settingsOf, type KametiPatch, type MemberChanges, type SyncOperation } from './sync.types'
+import type { Kameti } from '../../types/kameti'
 
-const membersOf = (operation: SyncOperation) => (operation.payload as { members?: MemberChanges } | undefined)?.members
+type Changes = { members?: MemberChanges; patch?: KametiPatch; kameti?: Kameti }
+const membersOf = (operation: SyncOperation) => (operation.payload as Changes | undefined)?.members
+const patchOf = (operation: SyncOperation) => {
+	if (operation.type !== 'updateKameti') return undefined
+	const { patch, kameti } = (operation.payload ?? {}) as Changes
+	return patch ?? (kameti && settingsOf(kameti))
+}
 
 export const enqueue = async (operation: SyncOperation): Promise<void> => {
 	const normalized: SyncOperation = { ...operation, status: operation.status === 'synced' ? 'queued' : operation.status }
@@ -12,9 +19,11 @@ export const enqueue = async (operation: SyncOperation): Promise<void> => {
 		const replaced = database.syncOperations.where('[type+aggregateId+dedupeKey+status]').anyOf([[...key, 'queued'], [...key, 'failed']])
 		const earlier = await replaced.sortBy('createdAt')
 		await replaced.delete()
-		// Member changes are not a whole value: keep the ones that were never sent.
+		// Member and setting changes are not whole values: keep the ones that were never sent.
 		const members: MemberChanges = Object.assign({}, ...earlier.map(membersOf), membersOf(normalized))
-		await database.syncOperations.put(Object.keys(members).length ? { ...normalized, payload: { ...(normalized.payload as object), members } } : normalized)
+		const patch: KametiPatch = Object.assign({}, ...earlier.map(patchOf), patchOf(normalized))
+		const merged = { ...(Object.keys(members).length ? { members } : {}), ...(Object.keys(patch).length ? { patch } : {}) }
+		await database.syncOperations.put(earlier.length ? { ...normalized, payload: { ...(normalized.payload as object), ...merged } } : normalized)
 	})
 }
 

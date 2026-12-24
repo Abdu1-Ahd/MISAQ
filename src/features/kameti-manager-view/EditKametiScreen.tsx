@@ -9,8 +9,18 @@ import { MAX_MEMBER_CAP, MIN_MEMBER_CAP } from '../../core/config/constants'
 import { gate } from '../kameti-shared/gate'
 import { useKameti } from '../kameti-shared/useKameti'
 import { AmountPicker, PRESET_AMOUNTS, amountError } from '../kameti-create/KametiFields'
-import type { FrequencyUnit } from '../../types/kameti'
+import type { FrequencyUnit, Kameti } from '../../types/kameti'
 import type { UserId } from '../../types/common'
+
+type Form = { name: string; amount: number; other: boolean; members: number; frequency: FrequencyUnit; isMember: boolean }
+const formOf = (kameti: Kameti): Form => ({
+  name: kameti.name,
+  amount: kameti.amount,
+  other: !PRESET_AMOUNTS.includes(kameti.amount),
+  members: kameti.memberCap,
+  frequency: kameti.frequencyUnit,
+  isMember: kameti.memberIds.includes(kameti.managerId),
+})
 
 /** S-16 Edit details. Members, schedule and own membership lock once the Kameti starts. */
 export default function EditKametiScreen() {
@@ -19,33 +29,28 @@ export default function EditKametiScreen() {
   const navigate = useNavigate()
   const showToast = useToast()
   const pane = usePane()
-  const [form, setForm] = useState<{ name: string; amount: number; other: boolean; members: number; frequency: FrequencyUnit; isMember: boolean }>()
+  const [form, setForm] = useState<Form>()
+  const [opened, setOpened] = useState<Form>()
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const kameti = data.detail?.kameti
   useEffect(() => {
     if (kameti && !form) {
-      setForm({
-        name: kameti.name,
-        amount: kameti.amount,
-        other: !PRESET_AMOUNTS.includes(kameti.amount),
-        members: kameti.memberCap,
-        frequency: kameti.frequencyUnit,
-        isMember: kameti.memberIds.includes(kameti.managerId),
-      })
+      setForm(formOf(kameti))
+      setOpened(formOf(kameti))
     }
   }, [kameti, form])
 
   const blocked = gate(data, true)
   if (blocked) return blocked
-  if (!kameti || !form) return null
+  if (!kameti || !form || !opened) return null
 
   const locked = kameti.status !== 'processing'
   const back = locked ? `/kameti/${kameti.id}/manager` : `/kameti/${kameti.id}/members`
   const nameError = form.name.trim().length < 2 ? 'Enter a name (at least 2 letters).' : undefined
   const manager = kameti.managerId as UserId
-  const withManager = (list: UserId[]) => (form.isMember ? (list.includes(manager) ? list : [manager, ...list]) : list.filter((member) => member !== manager))
+  const withManager = (list: UserId[], isMember = form.isMember) => (isMember ? (list.includes(manager) ? list : [manager, ...list]) : list.filter((member) => member !== manager))
   // Joining a full lobby as the Manager needs one more spot, or the Rules reject the save.
   const roster = locked ? kameti.memberOrder.length : withManager(kameti.memberOrder).length
   const members = locked ? form.members : Math.max(form.members, roster)
@@ -54,23 +59,27 @@ export default function EditKametiScreen() {
 
   async function save(event: FormEvent) {
     event.preventDefault()
-    if (!kameti || !form || !valid) return
+    if (!kameti || !form || !opened || !valid) return
     setSaving(true)
     setError(null)
+    // The Kameti may have changed since the form opened: send only the fields the user changed.
+    const latest = formOf(kameti)
+    const pick = <K extends keyof Form>(key: K) => (form[key] === opened[key] ? latest[key] : form[key])
+    const isMember = pick('isMember')
     const names = { ...kameti.memberNames, [manager]: data.detail?.users[manager]?.displayName ?? kameti.memberNames?.[manager] ?? 'Member' }
-    const membershipChanged = !locked && (form.isMember !== kameti.memberIds.includes(manager) || names[manager] !== kameti.memberNames?.[manager])
+    const membershipChanged = !locked && (isMember !== kameti.memberIds.includes(manager) || names[manager] !== kameti.memberNames?.[manager])
     try {
       // Record any turn that has started at the old amount before the new one is saved.
       await periodRepository.ensurePeriods(kameti, new Date())
       await kametiRepository.saveWithSync({
         ...kameti,
-        name: form.name.trim(),
-        amount: form.amount,
+        name: pick('name').trim(),
+        amount: pick('amount'),
         memberNames: names,
-        ...(locked ? {} : { memberCap: members, frequencyUnit: form.frequency, memberIds: withManager(kameti.memberIds), memberOrder: withManager(kameti.memberOrder) }),
+        ...(locked ? {} : { memberCap: Math.max(pick('members'), withManager(kameti.memberOrder, isMember).length), frequencyUnit: pick('frequency'), memberIds: withManager(kameti.memberIds, isMember), memberOrder: withManager(kameti.memberOrder, isMember) }),
         updatedAt: new Date().toISOString(),
         version: kameti.version + 1,
-      }, 'updateKameti', membershipChanged ? { [manager]: form.isMember ? names[manager]! : null } : undefined)
+      }, 'updateKameti', membershipChanged ? { [manager]: isMember ? names[manager]! : null } : undefined)
       showToast({ message: 'Saved', tone: 'success' })
       navigate(back)
     } catch {

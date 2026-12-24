@@ -30,7 +30,7 @@ export interface KametiRepository {
 export interface PeriodRepository {
   /** Manager payment toggle: local write-through + one coalesced sync intent. */
   setPayment(kametiId: KametiId, periodId: PeriodId, uid: UserId, status: PaymentStatus, baseVersion: number): Promise<void>
-  /** Creates any started-but-missing period records (all Pending) and marks a finished Kameti completed. */
+  /** Creates any started-but-missing period records (all Pending). Completion is never stored: a wrong phone date could not be undone. */
   ensurePeriods(kameti: Kameti, now: Date): Promise<void>
 }
 

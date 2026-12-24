@@ -4,7 +4,7 @@ import { MoreHorizontal } from 'lucide-react'
 import { BarButton, BottomSheet, Screen, SpeakButton, usePane, ButtonLink } from '../../components'
 import { formatCurrency } from '../../core/currency/formatCurrency'
 import { gate } from '../kameti-shared/gate'
-import { paymentSummary, turnAmount, useKameti } from '../kameti-shared/useKameti'
+import { isFinished, paymentSummary, turnAmount, useKameti } from '../kameti-shared/useKameti'
 import { TurnSummary } from './managerPane'
 
 /** S-09 Manager hub (+ S-09b menu): this turn's collection and who receives it. Desktop opens the Payments tab instead. */
@@ -49,7 +49,7 @@ export default function ManagerKametiScreen() {
       }
     >
       <TurnSummary data={data} />
-      {kameti.status === 'completed' && <p className="text-center text-base text-ink-muted">All turns are done. This Kameti is in the Archive.</p>}
+      {isFinished(kameti, data.now) && <p className="text-center text-base text-ink-muted">All turns are done. This Kameti is in the Archive.</p>}
 
       <BottomSheet open={menuOpen} onClose={() => setMenuOpen(false)} title="Options">
         <nav className="flex flex-col">

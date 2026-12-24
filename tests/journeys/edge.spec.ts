@@ -21,12 +21,21 @@ async function running(browser: Browser, names: [string, string], options: Param
 }
 
 /** The same account on another phone. */
-async function secondPhone(browser: Browser, first: User) {
-  const other = await phone(browser, first.name)
+async function secondPhone(browser: Browser, first: User, options: Parameters<Browser['newContext']>[0] = {}) {
+  const other = await phone(browser, first.name, options)
   other.email = first.email
   await other.page.goto('/dashboard')
   await signIn(other)
   return other
+}
+
+/** Signing out ends with a fresh page, so wait for that before going on. */
+async function signOut(user: User, confirm = false) {
+  const fresh = user.page.waitForEvent('load')
+  await user.page.getByRole('button', { name: 'Sign out' }).click()
+  if (confirm) await user.page.getByRole('dialog').getByRole('button', { name: 'Sign out' }).click()
+  await fresh
+  await expect(user.page).toHaveURL(/\/sign-in$/)
 }
 
 const paidCount = (user: User, id: string) => user.page.goto(`/kameti/${id}/payments?view=list`)
@@ -181,6 +190,34 @@ test.describe('J — two phones', () => {
     const loser = pair.find((user) => !user.page.url().endsWith('/contributor'))!
     await expect(loser.page.getByRole('alert')).toContainText('full')
   })
+
+  test('J5 an edit from a phone that is behind does not undo a newer one', async ({ browser }) => {
+    const { manager, id } = await running(browser, ['Zubair', 'Anum'])
+    const tablet = await secondPhone(browser, manager, { serviceWorkers: 'allow' })
+    await tablet.page.evaluate(() => navigator.serviceWorker.ready)
+    await tablet.page.reload()
+    await expect(tablet.page.getByRole('link', { name: /Zubair Circle/ })).toBeVisible()
+    await tapTo(tablet, `/kameti/${id}/edit`)
+    await expect(tablet.page.getByLabel('Name')).toHaveValue('Zubair Circle')
+    await tablet.context.setOffline(true)
+
+    await manager.page.goto(`/kameti/${id}/edit`)
+    await manager.page.getByRole('radio', { name: '20,000' }).click()
+    await manager.page.getByRole('button', { name: 'Save' }).click()
+    await synced(manager)
+
+    await tablet.page.getByLabel('Name').fill('New Name')
+    await tablet.page.getByRole('button', { name: 'Save' }).click()
+    await expect(tablet.page).not.toHaveURL(/\/edit$/)
+    await tablet.context.setOffline(false)
+    await synced(tablet)
+
+    for (const user of [manager, tablet]) {
+      await user.page.goto(`/kameti/${id}/edit`)
+      await expect(user.page.getByLabel('Name'), 'J5 the late rename arrives').toHaveValue('New Name')
+      await expect(user.page.getByRole('radio', { name: '20,000' }), 'J5 the newer amount stays').toBeChecked()
+    }
+  })
 })
 
 test.describe('K — misuse and loopholes', () => {
@@ -233,8 +270,7 @@ test.describe('K — misuse and loopholes', () => {
   test('K5 sign out, then someone else uses the same phone', async ({ browser }) => {
     const { manager } = await running(browser, ['Qasim', 'Rabia'])
     await manager.page.goto('/profile')
-    await manager.page.getByRole('button', { name: 'Sign out' }).click()
-    await expect(manager.page).toHaveURL(/\/sign-in$/)
+    await signOut(manager)
     await expect.soft(manager.page.getByRole('button', { name: 'Continue with Google' }), 'K5 a normal welcome, not "session expired"').toBeVisible()
     manager.email = `other-${Date.now()}@example.com`
     manager.name = 'Sibling'
@@ -315,5 +351,25 @@ test.describe('K — misuse and loopholes', () => {
     await synced(member)
     await paidCount(manager, id)
     await expect(payer(manager, 'Dua Fatima', 'pending')).toBeVisible()
+  })
+
+  test('K11 a change stuck in sending when I sign out does not block the next person', async ({ browser }) => {
+    const { manager, id } = await running(browser, ['Ehsan', 'Farah'])
+    await paidCount(manager, id)
+    await expect(payer(manager, 'Farah', 'pending')).toBeVisible()
+    // The phone thinks it is online, but the server cannot be reached: the change is sent and never answered.
+    const unreachable = /:8080\//
+    await manager.context.route(unreachable, (route) => route.abort())
+    await payer(manager, 'Farah', 'pending').click()
+    await expect(payer(manager, 'Farah', 'paid')).toBeVisible()
+    await tapTo(manager, '/profile')
+    await signOut(manager, true)
+    await manager.context.unroute(unreachable)
+
+    manager.email = `next-${Date.now()}@example.com`
+    manager.name = 'Next Person'
+    await signIn(manager)
+    await onboard(manager)
+    await synced(manager)
   })
 })

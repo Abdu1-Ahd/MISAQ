@@ -131,7 +131,7 @@ MISAQ is a **record-keeping tool only**. It does not move money, integrate with 
 | F-27 | All previously synced data is readable offline from a local database |
 | F-28 | Supported writes (payment recording, etc.) are queued locally when offline |
 | F-29 | Queued operations sync automatically when connectivity returns |
-| F-30 | Sync conflicts are resolved by timestamp/version |
+| F-30 | Changes to different details made on two phones are both kept; if both change the same detail, the last one sent wins |
 | F-31 | UI shows sync state: Offline → Saved Locally → Syncing → Synced |
 
 ### 4.9 Localisation
