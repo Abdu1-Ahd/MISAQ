@@ -108,7 +108,7 @@ Turn math lives only in `core/engine`. Monthly turns keep the first turn's day, 
 
 `misaq-dev`, `misaq-staging`, `misaq-prod`, all on Spark. Variables are listed in `.env.example`; Firebase client config is not secret. `VITE_MOCK_MODE=true` runs without Firebase and is rejected in production builds.
 
-CI runs on every PR. `staging` deploys automatically; `main` deploys to production after approval. See [README](../README.md).
+CI runs on every PR; `main` deploys to production. See [README](../README.md).
 
 ## 8. Performance targets
 

@@ -1,14 +1,20 @@
 import { z } from 'zod'
 
+// Zod's compiled parsers use Function(), which the Content-Security-Policy does not allow.
+z.config({ jitless: true })
+
+// Vite and CI pass an unset variable as '', which means the same as absent.
+const optional = z.string().trim().transform((value) => value || undefined).optional()
+
 const envSchema = z.object({
   VITE_ENV: z.enum(['development', 'staging', 'production']).default('development'),
-  VITE_FIREBASE_API_KEY: z.string().trim().min(1).optional(),
-  VITE_FIREBASE_AUTH_DOMAIN: z.string().trim().min(1).optional(),
-  VITE_FIREBASE_PROJECT_ID: z.string().trim().min(1).optional(),
-  VITE_FIREBASE_STORAGE_BUCKET: z.string().trim().min(1).optional(),
-  VITE_FIREBASE_MESSAGING_SENDER_ID: z.string().trim().min(1).optional(),
-  VITE_FIREBASE_APP_ID: z.string().trim().min(1).optional(),
-  VITE_APP_CHECK_SITE_KEY: z.string().trim().min(1).optional(),
+  VITE_FIREBASE_API_KEY: optional,
+  VITE_FIREBASE_AUTH_DOMAIN: optional,
+  VITE_FIREBASE_PROJECT_ID: optional,
+  VITE_FIREBASE_STORAGE_BUCKET: optional,
+  VITE_FIREBASE_MESSAGING_SENDER_ID: optional,
+  VITE_FIREBASE_APP_ID: optional,
+  VITE_APP_CHECK_SITE_KEY: optional,
   VITE_MOCK_MODE: z.enum(['true', 'false']).default('true'),
   VITE_USE_EMULATOR: z.enum(['true', 'false']).default('false'),
 }).superRefine((config, context) => {

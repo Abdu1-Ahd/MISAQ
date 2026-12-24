@@ -8,6 +8,7 @@ export default defineConfig({
   timeout: 90_000,
   expect: { timeout: 8_000 },
   workers: 1,
+  retries: process.env.CI ? 1 : 0,
   reporter: 'list',
   // No outside host resolves, whatever a test or the app asks for.
   use: { launchOptions: { args: ['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost'] } },

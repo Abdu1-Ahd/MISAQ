@@ -39,6 +39,8 @@ export default defineConfig({
       workbox: {
         // Must name a precached file: with '/' the service worker could not serve any page offline except the front one.
         navigateFallback: '/index.html',
+        // Firebase's own sign-in pages live under /__/ and must reach the network.
+        navigateFallbackDenylist: [/^\/__\//],
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         // The Urdu font lazy-loads only when needed — never precache it (plan D5/R3).
         globIgnores: ['**/*nastaliq*'],

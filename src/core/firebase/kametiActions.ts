@@ -88,11 +88,14 @@ export async function updateKameti(kameti: Pick<Kameti, 'id' | 'managerId' | 'st
     version: increment(1),
   }
   const changes = Object.entries(members)
+  const removed = changes.filter(([uid, name]) => name === null && uid !== kameti.managerId).map(([uid]) => uid)
   try {
     if (!changes.length) {
       await updateDoc(reference, fields)
       return
     }
+    // The link goes first: a failure part-way must not leave a removed person able to join again.
+    if (removed.length) await revokeInvites(kameti.id, kameti.managerId)
     await runTransaction(activeFirestore, async (transaction) => {
       const data = (await transaction.get(reference)).data()
       const current = (data?.memberIds ?? []) as string[]
@@ -108,17 +111,15 @@ export async function updateKameti(kameti: Pick<Kameti, 'id' | 'managerId' | 'st
         ...Object.fromEntries(changes.filter(([uid, name]) => name !== null || (processing && uid !== kameti.managerId)).map(([uid, name]) => [`memberNames.${uid}`, name?.slice(0, 80) ?? deleteField()])),
       })
     })
-    const removed = changes.filter(([uid, name]) => name === null && uid !== kameti.managerId).map(([uid]) => uid)
     if (removed.length) await cutOff(kameti, removed)
   } catch (error) {
     throwAsAppError(error)
   }
 }
 
-/** After a removal: turn off the link the person still holds, and their access to past records (which stay). */
+/** After a removal: end the person's access to past records (which stay). */
 async function cutOff(kameti: Pick<Kameti, 'id' | 'managerId'>, removed: string[]): Promise<void> {
   const activeFirestore = requireFirestore()
-  await revokeInvites(kameti.id, kameti.managerId)
   const periods = await getDocsFromServer(query(collection(activeFirestore, 'kametis', kameti.id, 'periods'), where('managerId', '==', kameti.managerId)))
   const batch = writeBatch(activeFirestore)
   for (const period of periods.docs) batch.update(period.ref, { memberIds: arrayRemove(...removed) })

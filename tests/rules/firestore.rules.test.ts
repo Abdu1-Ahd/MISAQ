@@ -339,6 +339,7 @@ describe('kametis/{id}/periods/{id} — denormalized authorization', () => {
     await assertSucceeds(
       updateDoc(doc(dbFor(MANAGER), 'kametis', 'k1', 'periods', 'k1-0'), {
         'payments.member-uid': { status: 'paid', updatedAt: serverTimestamp(), updatedBy: MANAGER },
+        history: arrayUnion({ uid: MEMBER, status: 'paid', at: new Date().toISOString(), by: MANAGER }),
       }),
     )
     await assertFails(
@@ -349,5 +350,83 @@ describe('kametis/{id}/periods/{id} — denormalized authorization', () => {
     await assertFails(
       updateDoc(doc(dbFor(MANAGER), 'kametis', 'k1', 'periods', 'k1-0'), { turnHolderUid: MEMBER }),
     )
+  })
+})
+
+describe('field shapes and sizes', () => {
+  const profile = (overrides: Record<string, unknown> = {}) => ({
+    displayName: 'Member', email: 'm@x.pk', phone: '+923001234567', onboardingComplete: true,
+    createdAt: serverTimestamp(), updatedAt: serverTimestamp(), ...overrides,
+  })
+  const user = () => doc(dbFor(MEMBER), 'users', MEMBER)
+  const long = (length: number) => 'x'.repeat(length)
+
+  it('accepts only whole-number schedule and cap, and a map of names, on create and Manager update', async () => {
+    const bad = [{ frequencyValue: 1.5 }, { frequencyValue: 366 }, { frequencyValue: '1' }, { memberCap: 2.5 }, { memberNames: 'Ali' }, { extra: true }]
+    for (const overrides of bad) await assertFails(createKameti(overrides))
+    await assertSucceeds(createKameti({ frequencyValue: 365, memberNames: { [MANAGER]: 'M' }, memberIds: [MANAGER] }))
+    const edit = (fields: Record<string, unknown>) => updateDoc(doc(dbFor(MANAGER), 'kametis', 'k1'), { ...fields, version: 2, updatedAt: serverTimestamp() })
+    for (const fields of [{ frequencyValue: 0 }, { frequencyValue: 1.5 }, { memberCap: 2.5 }, { memberNames: ['Ali'] }]) await assertFails(edit(fields))
+    await assertSucceeds(edit({ frequencyValue: 2, memberCap: 4 }))
+  })
+
+  it('limits the fields and sizes of a profile', async () => {
+    const bad = [{ role: 'admin' }, { displayName: long(81) }, { phone: long(16) }, { phone: 3001234567 }, { email: long(321) }]
+    for (const overrides of bad) await assertFails(setDoc(user(), profile(overrides)))
+    await assertSucceeds(setDoc(user(), profile({ displayName: long(80), phone: long(15), email: long(320) })))
+    for (const fields of [{ displayName: long(81) }, { displayName: '' }, { phone: long(16) }]) await assertFails(updateDoc(user(), { ...fields, updatedAt: serverTimestamp() }))
+    await assertSucceeds(updateDoc(user(), { displayName: 'Renamed', phone: '+923001234567', onboardingComplete: true, updatedAt: serverTimestamp() }))
+  })
+
+  it('still updates an old profile that has no phone or email', async () => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => void (await setDoc(doc(ctx.firestore(), 'users', MEMBER), { displayName: 'Member' })))
+    await assertSucceeds(updateDoc(user(), { displayName: 'Renamed', updatedAt: serverTimestamp() }))
+  })
+
+  it('refuses an oversized invite token in a join record', async () => {
+    await seedKameti()
+    const token = long(129)
+    await testEnv.withSecurityRulesDisabled(async (ctx) => void (await setDoc(doc(ctx.firestore(), 'invites', token), inviteFixture())))
+    await assertFails(setDoc(doc(dbFor(MEMBER), 'kametis', 'k1', 'joins', MEMBER), { token, createdAt: serverTimestamp() }))
+  })
+})
+
+describe('period records', () => {
+  const uids = (count: number) => [MANAGER, ...Array.from({ length: count - 1 }, (_, index) => `member-${index}`)]
+  const pending = (members: string[]) => Object.fromEntries(members.map((uid) => [uid, { status: 'pending' }]))
+  const period = () => doc(dbFor(MANAGER), 'kametis', 'k1', 'periods', 'k1-0')
+  const entry = (status: string) => ({ uid: MEMBER, status, at: new Date().toISOString(), by: MANAGER })
+  const pay = (status: string) => ({ [`payments.${MEMBER}`]: { status, updatedAt: serverTimestamp(), updatedBy: MANAGER } })
+  const started = (members: string[] = [MANAGER, MEMBER]) => seedKameti({ memberIds: members, memberOrder: members, memberCap: 100, status: 'active', version: 2 })
+
+  it('starts every payment as plain pending, for members only, with no history', async () => {
+    await started()
+    const bad = [
+      { payments: { [MEMBER]: { status: 'paid' } } },
+      { payments: { [MEMBER]: { status: 'pending', updatedBy: MANAGER } } },
+      { payments: { [MEMBER]: 'pending' } },
+      { payments: pending([OUTSIDER]) },
+      { history: [] },
+    ]
+    for (const overrides of bad) await assertFails(setDoc(period(), periodFixture(overrides)))
+    await assertSucceeds(setDoc(period(), periodFixture({ payments: pending([MANAGER, MEMBER]) })))
+  })
+
+  it('takes a payment with or without history, so older builds keep working, and never loses entries', async () => {
+    await started()
+    await assertSucceeds(setDoc(period(), periodFixture({ payments: pending([MANAGER, MEMBER]) })))
+    await assertSucceeds(updateDoc(period(), pay('paid'))) // what builds before 33a4869 send
+    const first = entry('paid')
+    await assertSucceeds(updateDoc(period(), { ...pay('paid'), history: arrayUnion(first) }))
+    await assertFails(updateDoc(period(), { ...pay('pending'), history: [entry('pending'), entry('paid')] }))
+    await assertSucceeds(updateDoc(period(), { memberIds: [MANAGER] })) // removing access touches no payments
+  })
+
+  it('stays within the Rules limits for 100 members', async () => {
+    const members = uids(100)
+    members[1] = MEMBER
+    await started(members)
+    await assertSucceeds(setDoc(period(), periodFixture({ memberIds: members, payments: pending(members), amount: 10000 })))
+    await assertSucceeds(updateDoc(period(), { ...pay('paid'), history: arrayUnion(entry('paid')) }))
   })
 })
