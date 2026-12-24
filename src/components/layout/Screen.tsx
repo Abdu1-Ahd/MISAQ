@@ -1,7 +1,7 @@
 import { createContext, useContext, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { ArrowLeft, Archive, Home, User, Volume2, X } from 'lucide-react'
-import wordmark from '../../assets/wordmark.png'
+import wordmark from '../../assets/wordmark.webp'
 import { cn } from '../../utils/cn'
 
 export interface ScreenProps {

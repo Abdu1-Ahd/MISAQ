@@ -47,6 +47,8 @@ Default deny.
 - Write: Manager only.
 - A period is created only under a started Kameti, with every payment `pending`, only for its members, and no `history`. Afterwards only `payments`, `history` and `memberIds` (shrinking) change; it cannot be deleted, and `history` can only grow. A payment can still change without a new entry, because older installed builds write none; Rules will require one once those builds are gone.
 
+**errors** (crash reports): a signed-in user may create one; nobody may read, list, change or delete them from the app. Exactly `message` (at most 500), `stack` (2000), `path` (100), `version` (40) and a server-timed `createdAt`. There is **no per-user rate limit in the Rules**: the app sends at most one per session, but a signed-in person using their own code could write many and use up the day's free quota or, over days, fill the free storage, after which writes fail until the reports are deleted in the console.
+
 Names and amounts are type- and length-checked; server timestamps are required on `createdAt` of users and kametis, and on `updatedAt` when they are written (except user create).
 
 ## 4. Tests
@@ -59,6 +61,7 @@ Names and amounts are type- and length-checked; server timestamps are required o
 - Join fails with no, wrong, expired or revoked invite, when full, or after Start.
 - Two users cannot both take the last slot.
 - Invite tokens cannot be listed by others.
+- Crash reports cannot be read back, changed, or carry extra or oversized fields.
 - Past periods and payment history cannot be erased.
 
 ## 5. App Check and abuse
@@ -75,6 +78,8 @@ Names and amounts are type- and length-checked; server timestamps are required o
 ## 7. Data and privacy
 
 Stored: name, email, phone, membership, payment records. No money moves and no financial credentials are stored. Members see each other's names only. Data is not sold or shared. TLS in transit and encryption at rest are provided by Firebase.
+
+**Crash reports** (`src/core/errors/crashReport.ts`): sent only when signed in and not in mock mode. They hold the error message, code positions, the screen's route with ids removed, the app version and the time; no uid. Before sending, quoted text, links, paths, query strings, email addresses, numbers of phone length, long ids and tokens, and non-Latin text are removed from the message, and the stack is rebuilt from file names and line numbers only. A name written unquoted in Latin letters cannot be recognised, so app code must not put one in an error message. Read them in the Firebase console and delete them there when done.
 
 **Delete my account** (Profile): the person signs in with Google again, then the app removes `users/{uid}`, their join records in Kametis they are in, the Firebase sign-in and this device's copy. Refused in the app while they run or belong to an unfinished Kameti; Rules cannot enforce this, as they cannot search. What stays: their name, uid and payment records in past Kametis; join records for links opened but never joined (token and time only); invites they created (uid and Kameti id). Another device still signed in could write the profile again for up to an hour, until its token expires.
 

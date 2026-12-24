@@ -1,7 +1,5 @@
 import type { IsoDate, UserId } from './common'
 
-export type UserRole = 'manager' | 'contributor'
-
 export interface UserProfile {
   id: UserId
   displayName: string

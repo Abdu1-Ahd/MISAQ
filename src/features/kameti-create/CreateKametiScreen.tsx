@@ -112,6 +112,8 @@ export default function CreateKametiScreen() {
   }
 
   const nameField = (
+    // The only field on the wizard's first step.
+    // oxlint-disable-next-line jsx-a11y/no-autofocus
     <Input label="Name" placeholder="Gulshan Family" autoFocus maxLength={60} value={name} onChange={(event) => setName(event.target.value)} error={name ? nameError : undefined} />
   )
   const amountField = (

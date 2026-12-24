@@ -22,6 +22,8 @@ export function AmountPicker({ amount, other, onChange, disabled }: { amount: nu
       {other ? (
         <CurrencyInput
           label="Amount"
+          // Appears only after tapping Other, to type into.
+          // oxlint-disable-next-line jsx-a11y/no-autofocus
           autoFocus
           disabled={disabled}
           value={amount || ''}

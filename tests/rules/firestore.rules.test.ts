@@ -455,3 +455,40 @@ describe('period records', () => {
     await assertSucceeds(updateDoc(period(), { ...pay('paid'), history: arrayUnion(entry('paid')) }))
   })
 })
+
+describe('crash reports', () => {
+  const report = (overrides: Record<string, unknown> = {}) => ({ message: 'TypeError: x', stack: 'at f (index.js:1:2)', path: '/dashboard', version: 'abc', createdAt: serverTimestamp(), ...overrides })
+  const create = (uid: string, data: Record<string, unknown>) => setDoc(doc(dbFor(uid), 'errors', 'e1'), data)
+
+  it('can be created by a signed-in user, and by nobody else', async () => {
+    await assertFails(setDoc(doc(testEnv.unauthenticatedContext().firestore(), 'errors', 'e0'), report()))
+    await assertSucceeds(create(MEMBER, report()))
+  })
+
+  it('cannot be read, listed, changed or deleted', async () => {
+    await assertSucceeds(create(MEMBER, report()))
+    const db = dbFor(MEMBER)
+    await assertFails(getDoc(doc(db, 'errors', 'e1')))
+    await assertFails(getDocs(collection(db, 'errors')))
+    await assertFails(updateDoc(doc(db, 'errors', 'e1'), { message: 'y' }))
+    await assertFails(deleteDoc(doc(db, 'errors', 'e1')))
+    await assertFails(create(OUTSIDER, report()))
+  })
+
+  it.each([
+    ['an extra field', { uid: MEMBER }],
+    ['a long message', { message: 'x'.repeat(501) }],
+    ['a long stack', { stack: 'x'.repeat(2001) }],
+    ['a long path', { path: 'x'.repeat(101) }],
+    ['a long version', { version: 'x'.repeat(41) }],
+    ['a message that is not text', { message: 1 }],
+    ['a phone-chosen time', { createdAt: new Date(0) }],
+  ])('is refused with %s', async (_name, change) => {
+    await assertFails(create(MEMBER, report(change)))
+  })
+
+  it('is refused with a field missing', async () => {
+    const { stack: _stack, ...partial } = report()
+    await assertFails(create(MEMBER, partial))
+  })
+})

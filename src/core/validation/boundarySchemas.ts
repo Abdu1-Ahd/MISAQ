@@ -1,4 +1,4 @@
-import { z } from 'zod'
+import { z } from './zod'
 import { kametiSchema, paymentRecordSchema, periodSchema, userProfileSchema } from './domainSchemas'
 
 /** Schemas validating data at external boundaries (Firestore reads, persisted local records, form payloads). */

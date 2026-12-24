@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { database } from '../../src/core/db/database'
 import { calculatePeriods, getTurnTimeline, periodRoster } from '../../src/core/engine/kametiEngine'
 import { formatCurrency } from '../../src/core/currency/formatCurrency'
-import { kametiInputSchema } from '../../src/core/validation/domainSchemas'
 import { toAppError, isRetryableAppError } from '../../src/core/errors/errorMapping'
 import { claimDevice, unsentCount } from '../../src/core/repository/authService'
 import { kametiRepository } from '../../src/core/repository/kametiRepository'
@@ -85,23 +84,7 @@ describe('ENG — turn schedule', () => {
   })
 })
 
-describe('VAL — input limits and money display', () => {
-  const valid = { name: 'Kameti', amount: 10000, frequencyValue: 1, frequencyUnit: 'months', memberCap: 10 }
-
-  it.each([
-    ['blank name', { name: '   ' }],
-    ['81-letter name', { name: 'a'.repeat(81) }],
-    ['zero amount', { amount: 0 }],
-    ['negative amount', { amount: -5 }],
-    ['NaN amount', { amount: Number.NaN }],
-    ['1 member', { memberCap: 1 }],
-    ['101 members', { memberCap: 101 }],
-    ['fractional members', { memberCap: 2.5 }],
-    ['unknown frequency', { frequencyUnit: 'years' }],
-  ])('VAL-01 rejects %s', (_, change) => {
-    expect(kametiInputSchema.safeParse({ ...valid, ...change }).success).toBe(false)
-  })
-
+describe('VAL — money display', () => {
   it('VAL-02 formats rupees with lakh grouping and no paisa', () => {
     expect(formatCurrency(100000)).toBe('Rs 1,00,000')
     expect(formatCurrency(10_000_000 * 100)).toBe('Rs 1,00,00,00,000')

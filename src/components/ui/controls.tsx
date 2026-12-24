@@ -48,7 +48,7 @@ export function SwitchRow({ label, checked, onChange, disabled }: { label: strin
   return (
     <label className="flex min-h-14 cursor-pointer items-center justify-between gap-3 rounded-2xl border border-border-subtle bg-card px-4">
       <span className="text-base font-medium text-ink">{label}</span>
-      <input type="checkbox" role="switch" className="peer sr-only" checked={checked} disabled={disabled} onChange={(event) => onChange(event.target.checked)} />
+      <input type="checkbox" role="switch" aria-checked={checked} className="peer sr-only" checked={checked} disabled={disabled} onChange={(event) => onChange(event.target.checked)} />
       <span
         aria-hidden
         className="relative h-7 w-12 rounded-full bg-border-cool transition-colors peer-checked:bg-primary peer-focus-visible:outline-3 peer-focus-visible:outline-focus-ring after:absolute after:top-1 after:left-1 after:size-5 after:rounded-full after:bg-white after:transition-transform peer-checked:after:translate-x-5"

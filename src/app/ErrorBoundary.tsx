@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type PropsWithChildren, type ReactNode } from 'react'
 import { Button } from '../components'
+import { reportCrash } from '../core/errors/crashReport'
 
 interface ErrorBoundaryState { hasError: boolean }
 
@@ -11,8 +12,8 @@ export class ErrorBoundary extends Component<PropsWithChildren, ErrorBoundarySta
   }
 
   componentDidCatch(error: Error, info: ErrorInfo): void {
-    // Never silent — remote telemetry is a deliberate later-phase addition.
     console.error('[MISAQ] Unhandled render error:', error, info.componentStack)
+    void reportCrash(error)
   }
 
   render(): ReactNode {

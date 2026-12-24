@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
+import { todayInPakistan } from '../core/dates/dateUtils'
 
 /**
  * One shared clock for all countdowns on a screen (PRD §4.12: no per-item timers).
- * Ticks every 30s, only while the document is visible.
+ * Checks every 30s, only while the document is visible, but the value changes only with the day in Pakistan:
+ * turns start and end at midnight there, so nothing a screen derives from it can change in between.
  */
 type TickListener = (now: Date) => void
 
@@ -44,10 +46,11 @@ function maybeStopClock() {
 export function useNow(): Date {
   const [now, setNow] = useState(() => new Date())
   useEffect(() => {
-    listeners.add(setNow)
+    const listener: TickListener = (next) => setNow((previous) => (todayInPakistan(previous) === todayInPakistan(next) ? previous : next))
+    listeners.add(listener)
     ensureClock()
     return () => {
-      listeners.delete(setNow)
+      listeners.delete(listener)
       maybeStopClock()
     }
   }, [])

@@ -19,7 +19,12 @@ async function look(user: User, label: string, path: string) {
     await user.page.setViewportSize(size)
     await user.page.goto(path)
     await expect(user.page.getByRole('heading').first()).toBeVisible()
-    await user.page.waitForTimeout(400)
+    // Data loaded, fonts in, entry animations over (a spinner's never ends).
+    await expect(user.page.locator('[aria-busy="true"], [aria-label="Loading"]')).toHaveCount(0)
+    await user.page.evaluate(async () => {
+      await document.fonts.ready
+      await Promise.all(document.getAnimations().filter((animation) => animation.effect?.getTiming().iterations !== Infinity).map((animation) => animation.finished))
+    })
     expect.soft(await overflowsSideways(user), `${label} scrolls sideways at ${size.width}px`).toBe(false)
     await user.page.screenshot({ path: `test-results/screens/${label}-${size.width}.png` })
   }

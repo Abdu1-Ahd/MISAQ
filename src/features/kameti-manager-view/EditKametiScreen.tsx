@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { X } from 'lucide-react'
 import { Button, ChoiceGroup, InlineError, Input, Screen, Stepper, SwitchRow, usePane, useToast } from '../../components'
@@ -35,12 +35,11 @@ export default function EditKametiScreen() {
   const [error, setError] = useState<string | null>(null)
 
   const kameti = data.detail?.kameti
-  useEffect(() => {
-    if (kameti && !form) {
-      setForm(formOf(kameti))
-      setOpened(formOf(kameti))
-    }
-  }, [kameti, form])
+  // Filled once, when the Kameti first arrives.
+  if (kameti && !form) {
+    setForm(formOf(kameti))
+    setOpened(formOf(kameti))
+  }
 
   const blocked = gate(data, true)
   if (blocked) return blocked

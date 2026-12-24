@@ -1,4 +1,8 @@
 import { APP_TIMEZONE } from '../config/constants'
 
-export const formatPakistanDate = (isoDate: string): string => new Intl.DateTimeFormat('en-PK', { timeZone: APP_TIMEZONE, day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(isoDate))
-export const todayInPakistan = (): string => new Intl.DateTimeFormat('en-CA', { timeZone: APP_TIMEZONE }).format(new Date())
+// en-US short months are 3 letters ("Sep"); en-GB gives "Sept".
+export const shortMonth = new Intl.DateTimeFormat('en-US', { month: 'short', timeZone: APP_TIMEZONE })
+export const dayOfMonth = new Intl.DateTimeFormat('en-US', { day: 'numeric', timeZone: APP_TIMEZONE })
+
+const isoDay = new Intl.DateTimeFormat('en-CA', { timeZone: APP_TIMEZONE })
+export const todayInPakistan = (date = new Date()): string => isoDay.format(date)

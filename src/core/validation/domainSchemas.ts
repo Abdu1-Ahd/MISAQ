@@ -1,4 +1,4 @@
-import { z } from 'zod'
+import { z } from './zod'
 import { MAX_MEMBER_CAP, MIN_MEMBER_CAP } from '../config/constants'
 
 export const frequencyUnitSchema = z.enum(['days', 'weeks', 'months'])
@@ -64,12 +64,4 @@ export const userProfileSchema = z.object({
   onboardingComplete: z.boolean(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
-})
-
-export const kametiInputSchema = z.object({
-  name: z.string().trim().min(2).max(80),
-  amount: z.number().positive(),
-  frequencyValue: z.number().int().positive(),
-  frequencyUnit: frequencyUnitSchema,
-  memberCap: z.number().int().min(MIN_MEMBER_CAP).max(MAX_MEMBER_CAP),
 })
