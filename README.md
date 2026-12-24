@@ -47,6 +47,7 @@ With `VITE_MOCK_MODE=true` the app runs entirely offline: Google sign-in is mock
 | `npm run test` | Unit (node) + component (jsdom) suites via Vitest |
 | `npm run test:rules` | Firestore Rules tests under the emulator — needs **JDK 21+** |
 | `npm run e2e` | Builds in mock mode and runs the Playwright smoke tests (leaves a mock build in `dist/`) |
+| `npm run test:journeys` | Multi-user journeys against the Auth + Firestore emulators — needs **JDK 21+** |
 | `npm run depcheck` | Enforce the dependency-ownership graph |
 | `npm run check-bundle` | Fail when `dist/` exceeds `perf-budgets.json` |
 | `npm run icons` | Regenerate PWA icons from `src/assets/app-icon.png` |
@@ -57,6 +58,7 @@ With `VITE_MOCK_MODE=true` the app runs entirely offline: Google sign-in is mock
 - **Component** (`tests/component`): every shared component's render, interaction, and a11y contract.
 - **Rules** (`tests/rules`): the SECURITY.md role matrix executed against real Rules in the Firestore emulator. Requires JDK 21+ locally; runs automatically in CI.
 - **E2E** (`tests/e2e`): production-preview smoke — shell load, navigation, offline banner, installable manifest.
+- **Journeys** (`tests/journeys`): several real users on a production build against the emulators; `npm run test:journeys`, also run in CI.
 
 ## Branching & CI/CD
 
@@ -64,17 +66,15 @@ With `VITE_MOCK_MODE=true` the app runs entirely offline: Google sign-in is mock
 feature branch → PR (CI must pass) → main branch → CI again → production
 ```
 
-- **CI** (`.github/workflows/ci.yml`): lint, typecheck, depcheck, unit + component tests, Rules tests (emulator), Playwright smoke, build + bundle budget, dependency review on PRs.
-- **Staging** (`deploy-staging.yml`): every push to `staging` builds with staging config and deploys Hosting + Rules + Indexes to `misaq-staging`.
+- **CI** (`.github/workflows/ci.yml`): lint, typecheck, depcheck, unit + component tests, Rules tests (emulator), Playwright smoke, user journeys (emulators), build + bundle budget, dependency review on PRs.
 - **Production** (`deploy-prod.yml`): every push to `main` runs the CI jobs and, only if they pass, deploys to `misaq-amanat` (https://misaq-amanat.web.app). It waits for approval only if the `production` environment has required reviewers.
 - Firestore Rules and indexes are deployed from this repo only — never edit them in the Firebase console.
 
 ### One-time setup (operator)
 
-1. Firebase projects: production is `misaq-amanat`; create `misaq-staging` only if you use the staging branch.
+1. Firebase projects: production is `misaq-amanat`.
 2. Production needs no key or GitHub settings: the workflow signs in as `github-deploy@misaq-amanat` through Workload Identity Federation (allowed for this repo's `main` branch only) and reads the web config at build time.
-3. Staging only: add the secret `FIREBASE_SERVICE_ACCOUNT_STAGING` and the `STAGING_*` variables for the six `VITE_FIREBASE_*` values.
-4. Optional approval gate: GitHub → Environments → `production` → required reviewers.
+3. Optional approval gate: GitHub → Environments → `production` → required reviewers.
 
 ## Architecture in one paragraph
 

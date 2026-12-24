@@ -26,16 +26,16 @@ The Manager role cannot be transferred in V1. Losing the Google account means lo
 
 Default deny.
 
-**users:** owner only. No delete.
+**users:** owner only. No delete. Only the app's fields; `displayName` 1–80, `phone` at most 15, `email` at most 320 characters.
 
 **kametis**
 - Read: Manager or member.
-- Create: `managerId` is the caller; `processing`; cap 2–100; `memberIds` empty or just the caller. With `renewedFrom`, the caller managed the old Kameti and every member was in it.
-- Manager update: `managerId` immutable; `memberCap` 2–100 and never below the member count; `version` +1; members can be removed, never added (except the Manager adding or removing themselves while `processing`); `memberOrder` locked once `active`, apart from removing a member.
+- Create: only the app's fields; `managerId` is the caller; `processing`; cap a whole number 2–100; `frequencyValue` a whole number 1–365; `memberNames` a map; `memberIds` empty or just the caller. With `renewedFrom`, the caller managed the old Kameti and every member was in it.
+- Manager update: `managerId` immutable; `memberCap` 2–100 and never below the member count; the same type checks as create; `version` +1; members can be removed, never added (except the Manager adding or removing themselves while `processing`); `memberOrder` locked once `active`, apart from removing a member.
 - Join: `processing`; adds exactly the caller; within cap; changes only `memberIds`, `memberNames` (own entry) and `updatedAt`; and the caller's join record, written when they opened the link, names an invite that is for this Kameti, `active` and unexpired.
 - Delete: documents are never removed. The Manager sets `deleted`, while `processing` only.
 
-**joins:** created by the caller for their own uid; readable by that user and the Manager. This keeps the token hidden from other members.
+**joins:** created by the caller for their own uid; readable by that user and the Manager. This keeps the token hidden from other members. The token is at most 128 characters.
 
 **invites**
 - Get by token: any signed-in user. List: creator only.
@@ -45,9 +45,9 @@ Default deny.
 **periods**
 - Read: `managerId` or a uid in `memberIds` on the period (no extra lookups).
 - Write: Manager only.
-- A period is created only under a started Kameti. Afterwards only `payments`, `history` and `memberIds` (shrinking) change; it cannot be deleted and `history` can only grow.
+- A period is created only under a started Kameti, with every payment `pending`, only for its members, and no `history`. Afterwards only `payments`, `history` and `memberIds` (shrinking) change; it cannot be deleted, and `history` can only grow. A payment can still change without a new entry, because older installed builds write none; Rules will require one once those builds are gone.
 
-Names and amounts are type- and length-checked; server timestamps are required on `createdAt` and `updatedAt` of users and kametis.
+Names and amounts are type- and length-checked; server timestamps are required on `createdAt` of users and kametis, and on `updatedAt` when they are written (except user create).
 
 ## 4. Tests
 

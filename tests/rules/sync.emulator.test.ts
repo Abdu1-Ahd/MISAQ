@@ -7,7 +7,7 @@ import { doc, getDoc, setDoc, updateDoc, serverTimestamp } from 'firebase/firest
 import { database } from '../../src/core/db/database'
 import { kametiRepository } from '../../src/core/repository/kametiRepository'
 import { discardFailed, processQueue, watchSyncCounts } from '../../src/core/sync/syncEngine'
-import { joinKameti, markPayment, processFirebaseOperation, savePeriodRemote } from '../../src/core/firebase/kametiActions'
+import { createKameti, joinKameti, markPayment, processFirebaseOperation, saveProfileRemote, savePeriodRemote, startKameti, updateKameti } from '../../src/core/firebase/kametiActions'
 import { currentInvite, openInvite } from '../../src/core/firebase/invites'
 import { queueOperation } from '../../src/core/sync/intents'
 import { startRemoteSync } from '../../src/core/firebase/remoteSync'
@@ -164,6 +164,48 @@ describe('invite links', () => {
     expect(await openInvite(token, ALI)).toBeUndefined()
     signIn(MANAGER)
     expect(await currentInvite('k1', MANAGER)).not.toBe(token)
+  })
+
+  it('turns the link off even when the removal itself then fails, and a retry finishes it', async () => {
+    await seed('k1', server({ memberCap: 200 })) // refused by the Rules on any Manager update
+    signIn(MANAGER)
+    const token = await currentInvite('k1', MANAGER)
+    await expect(updateKameti(stale(), {}, { [ALI]: null })).rejects.toThrow()
+    await testEnv.withSecurityRulesDisabled(async (ctx) => expect((await getDoc(doc(ctx.firestore(), 'invites', token))).data()?.status).toBe('revoked'))
+    await patch('k1', { memberCap: 5 })
+    await updateKameti(stale(), {}, { [ALI]: null })
+    expect((await serverKameti()).memberIds).toEqual([MANAGER, LATE])
+  })
+})
+
+describe('every write the app makes', () => {
+  it('is accepted by the Rules', async () => {
+    const profile = (id: UserId) => ({ id, displayName: 'Someone', email: 'a@x.pk', phone: '+923001234567', onboardingComplete: true, createdAt: NOW, updatedAt: NOW })
+    const id = 'k1' as Kameti['id']
+    signIn(MANAGER)
+    await saveProfileRemote(profile(MANAGER))
+    await saveProfileRemote({ ...profile(MANAGER), displayName: 'Manager' })
+    await createKameti(stale({ memberIds: [], memberNames: undefined, memberCap: 2 }))
+    await updateKameti(stale(), { name: 'Renamed', amount: 500, frequencyValue: 1, frequencyUnit: 'weeks', memberCap: 3, managerName: 'Boss' }, { [MANAGER]: 'Boss' })
+    const token = await currentInvite(id, MANAGER)
+    signIn(ALI)
+    await saveProfileRemote(profile(ALI))
+    await openInvite(token, ALI)
+    await joinKameti(id, ALI, 'Ali')
+    await saveProfileRemote({ ...profile(ALI), displayName: 'Ali Khan' })
+    signIn(MANAGER)
+    await startKameti(id, [MANAGER, ALI], NOW, 2)
+    const turn: Period = {
+      id: 'k1-0' as Period['id'], kametiId: id, periodIndex: 0, turnHolderUid: MANAGER, managerId: MANAGER, memberIds: [MANAGER, ALI],
+      startDate: NOW, endDate: NOW, createdAt: NOW, payments: { [MANAGER]: { status: 'pending' }, [ALI]: { status: 'pending' } },
+    }
+    await savePeriodRemote(turn) // older builds send no amount
+    await savePeriodRemote({ ...turn, id: 'k1-1' as Period['id'], periodIndex: 1, amount: 500 })
+    await markPayment(id, turn.id, ALI, 'paid', MANAGER)
+    await markPayment(id, turn.id, ALI, 'pending', MANAGER)
+    await updateKameti(stale({ status: 'active' }), { deleted: false }, { [ALI]: null })
+    await createKameti(stale({ id: 'k2' as Kameti['id'], renewedFrom: id, memberIds: [MANAGER], memberCap: 2 }))
+    expect((await serverKameti()).memberIds).toEqual([MANAGER])
   })
 })
 

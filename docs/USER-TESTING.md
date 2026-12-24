@@ -52,7 +52,7 @@ Run again with `npm run test:journeys` (needs JDK 21). Tests are in `tests/journ
 - At 320px, Home cuts a Kameti name to "Gulshan-e…", and the payments grid shows about 7 letters of each name, so similar names look alike.
 - With 100 members, moving the last person to first takes 99 taps.
 - A phone sometimes rejects its own just-saved record because the server time is not set yet, and logs "Skipping invalid document". No visible effect was seen.
-- Still open from [TEST-REPORT.md](TEST-REPORT.md): a first turn on 30 April moves later turns to the 31st, and hosting sends no Content-Security-Policy header.
+- Both items left open in [TEST-REPORT.md](TEST-REPORT.md) are since addressed: later turns keep the first turn's day, and hosting sends a report-only Content-Security-Policy header.
 
 ## Journeys
 
