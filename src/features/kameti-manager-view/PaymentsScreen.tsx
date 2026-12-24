@@ -53,7 +53,7 @@ export default function PaymentsScreen() {
       showToast({
         message: next === 'paid' ? `✓ ${name} paid` : `${name} marked Pending`,
         tone: next === 'paid' ? 'success' : 'info',
-        action: { label: 'Undo', onClick: () => void setStatus(member, previous) },
+        action: { label: 'Undo', onClick: () => void setStatus(member, previous).catch(() => showToast({ message: 'Not undone. Try again.', tone: 'error' })) },
       })
     } catch {
       showToast({ message: 'Not saved. Try again.', tone: 'error' })

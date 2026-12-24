@@ -150,6 +150,8 @@ describe('queue order', () => {
     })
     await vi.waitFor(() => expect(attempts).toBe(2), { timeout: 4000, interval: 100 })
     stop()
+    // Queued behind the loop's last run: nothing may still be reading when the next test deletes the database.
+    await processQueue(async () => undefined)
     vi.unstubAllGlobals()
   })
 })
@@ -178,11 +180,18 @@ describe('two tabs', () => {
     vi.stubGlobal('navigator', { onLine: true, locks })
     return locks
   }
+  const tabs: (typeof import('../../src/core/sync/syncEngine'))[] = []
   const openTab = async () => {
     vi.resetModules()
-    return import('../../src/core/sync/syncEngine')
+    const tab = await import('../../src/core/sync/syncEngine')
+    tabs.push(tab)
+    return tab
   }
-  afterEach(() => vi.unstubAllGlobals())
+  afterEach(async () => {
+    // Let every tab's last run finish before the next test deletes the database.
+    for (const tab of tabs.splice(0)) await tab.processQueue(async () => undefined)
+    vi.unstubAllGlobals()
+  })
 
   it('a second tab does not send what the first is still sending', async () => {
     const locks = stubBrowser()

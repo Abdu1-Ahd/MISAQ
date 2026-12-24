@@ -238,7 +238,7 @@ test.describe('K — misuse and loopholes', () => {
     await manager.page.goBack()
     await expect.soft(manager.page.getByRole('button', { name: 'Start', exact: true }), 'K2 no second Start on offer').toHaveCount(0)
     await manager.page.goto(`/kameti/${id}/start`)
-    await expect.soft(manager.page.getByRole('button', { name: 'Move Luqman earlier' }), 'K2 a started Kameti cannot show the turn-order editor').toHaveCount(0)
+    await expect.soft(manager.page.getByRole('combobox', { name: 'Position of Luqman' }), 'K2 a started Kameti cannot show the turn-order editor').toHaveCount(0)
   })
 
   test('K3 a member typing Manager addresses gets nowhere', async ({ browser }) => {

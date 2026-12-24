@@ -64,7 +64,7 @@ export function TurnSummary({ data }: { data: KametiData }) {
         <section className="flex items-center gap-3 rounded-2xl border-[1.5px] border-mint-border bg-mint-subtle p-3" aria-label="This turn">
           <CalendarTile date={data.currentTurn.startDate} />
           <div className="min-w-0">
-            <p className="truncate text-lg font-bold text-ink">{holder}</p>
+            <p className="line-clamp-2 wrap-anywhere text-lg font-bold text-ink">{holder}</p>
             <p className="text-base text-ink-muted">Gets {formatCurrency(amount * total)}</p>
           </div>
         </section>

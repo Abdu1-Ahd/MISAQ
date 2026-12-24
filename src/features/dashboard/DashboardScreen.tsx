@@ -59,6 +59,7 @@ export default function DashboardScreen() {
 
   return (
     <Screen header={<HomeHeader showTabs={home.hasFinished} />} className="pb-36">
+      <h1 className="sr-only">Home</h1>
       {home.empty ? (
         <EmptyHome className="flex-1 justify-center" />
       ) : (
@@ -161,7 +162,7 @@ function KametiCard({ to, tile, name, subtitle, badge, chevron }: { to: string; 
     >
       {tile}
       <div className="min-w-0 flex-1">
-        <p className="truncate text-base font-semibold text-ink">{name}</p>
+        <p className="line-clamp-2 wrap-anywhere text-base font-semibold text-ink">{name}</p>
         <p className="text-sm text-ink-muted">{subtitle}</p>
       </div>
       {badge}

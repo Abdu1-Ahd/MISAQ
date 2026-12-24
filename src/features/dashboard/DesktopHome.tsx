@@ -19,6 +19,7 @@ export default function DesktopHome({ context }: { context: ShellContext }) {
   return (
     <div className="flex min-h-dvh flex-col">
       <DesktopTopBar />
+      {nothingOpen && <h1 className="sr-only">{archive ? 'Archive' : 'Home'}</h1>}
       {home.empty && pathname === '/dashboard' ? (
         <main className="flex flex-1 items-center justify-center px-10 pb-18">
           <EmptyHome className="w-full max-w-[440px] rounded-2xl border border-dashed border-border-cool bg-card p-6" />

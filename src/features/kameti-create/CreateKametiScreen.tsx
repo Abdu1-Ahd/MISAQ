@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { Button, ChoiceGroup, InlineError, Input, Screen, Stepper, SwitchRow, ButtonLink } from '../../components'
 import { DesktopTopBar } from '../profile/DesktopTopBar'
 import { useIsDesktop } from '../../hooks/useIsDesktop'
@@ -20,7 +20,8 @@ export default function CreateKametiScreen() {
   const navigate = useNavigate()
   const desktop = useIsDesktop()
   const [params] = useSearchParams()
-  const [step, setStep] = useState(0)
+  const location = useLocation()
+  const [createdId, setCreatedId] = useState<KametiId>()
   const [name, setName] = useState('')
   const [amount, setAmount] = useState(10000)
   const [otherAmount, setOtherAmount] = useState(false)
@@ -53,7 +54,20 @@ export default function CreateKametiScreen() {
   const cap = Math.max(members, roster.length)
 
   const nameError = name.trim().length < 2 ? 'Enter a name (at least 2 letters).' : name.trim().length > 60 ? 'Keep the name under 60 letters.' : undefined
-  const stepValid = [!nameError, !amountError(amount), true][step]
+  // Each step is a history entry, so the phone's Back button goes back one step.
+  // The browser keeps those entries across a reload, which empties the fields: only this form's own entries count.
+  const [wizard] = useState(() => crypto.randomUUID())
+  const entry = location.state as { step?: number; wizard?: string } | null
+  const step = nameError || entry?.wizard !== wizard ? 0 : (entry.step ?? 0)
+  // The last step checks the amount too: browser Forward reaches it without passing Next.
+  const stepValid = [!nameError, !amountError(amount), !amountError(amount)][step]
+
+  // Unwind the step entries first, so Back from the new Kameti does not return into the form.
+  useEffect(() => {
+    if (!createdId) return
+    if (step > 0) navigate(-step)
+    else navigate(`/kameti/${createdId}/members`, { replace: true })
+  }, [createdId, step, navigate])
 
   async function create() {
     if (!uid) return
@@ -83,7 +97,7 @@ export default function CreateKametiScreen() {
     }
     try {
       await kametiRepository.saveWithSync(kameti, 'createKameti')
-      navigate(`/kameti/${kameti.id}/members`, { replace: true })
+      setCreatedId(kameti.id)
     } catch {
       setError('Not saved. Try again.')
       setSaving(false)
@@ -93,7 +107,7 @@ export default function CreateKametiScreen() {
   function next(event?: FormEvent) {
     event?.preventDefault()
     if (!stepValid) return
-    if (step < 2) setStep(step + 1)
+    if (step < 2) navigate({ search: location.search }, { state: { step: step + 1, wizard } })
     else void create()
   }
 
@@ -168,7 +182,7 @@ export default function CreateKametiScreen() {
 
   return (
     <Screen
-      onBack={() => (step === 0 ? navigate('/dashboard') : setStep(step - 1))}
+      onBack={() => (step === 0 ? navigate('/dashboard') : navigate(-1))}
       title={<StepDots step={step} />}
       footer={
         <>
@@ -180,7 +194,7 @@ export default function CreateKametiScreen() {
       }
     >
       <form id="create-form" onSubmit={next} noValidate className="flex flex-col gap-5 pt-4">
-        <h2 className="text-2xl font-bold text-ink">{TITLES[step]}</h2>
+        <h1 className="text-2xl font-bold text-ink">{TITLES[step]}</h1>
         {step === 0 && nameField}
         {step === 1 && amountField}
         {step === 2 && (

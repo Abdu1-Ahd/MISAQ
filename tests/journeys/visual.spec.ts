@@ -55,15 +55,15 @@ test('V1 awkward names and the largest amount', async ({ browser }) => {
   await expect(manager.page.getByText('All spots filled')).toBeVisible()
   await look(manager, 'start', `/kameti/${id}/start`)
   const longest = 'Abdurrehmanmuhammadsiddiquichaudhrysahibzada'
-  const reachable = async (path: string, button: string) => {
+  const reachable = async (path: string, button: string, role: 'button' | 'combobox' = 'button') => {
     await manager.page.setViewportSize(SIZES[0]!)
     await manager.page.goto(path)
-    const target = manager.page.getByRole('button', { name: button })
+    const target = manager.page.getByRole(role, { name: button })
     await expect(target).toBeAttached()
     const box = (await target.boundingBox())!
     expect.soft(box.x + box.width, `V1 right edge of "${button.slice(0, 12)}…" on a 320px screen`).toBeLessThanOrEqual(320)
   }
-  await reachable(`/kameti/${id}/start`, `Move ${longest} earlier`)
+  await reachable(`/kameti/${id}/start`, `Position of ${longest}`, 'combobox')
   await start(manager, id)
   await synced(manager)
   await reachable(`/kameti/${id}/members`, `Remove ${longest}`)

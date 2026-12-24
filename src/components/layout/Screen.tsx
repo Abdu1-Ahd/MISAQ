@@ -35,12 +35,14 @@ export function Screen({ title, back, onBack, backIcon, actions, header, footer,
   const showBack = !pane
   // The desktop layout already has its own <main>.
   const Body = pane ? 'div' : 'main'
+  // Only real text makes a heading; step dots or an empty bar do not.
+  const Title = typeof title === 'string' && title ? 'h1' : 'div'
   // In the desktop pane, "back" to Home or the Kameti hub means closing the pane; deeper steps keep a back arrow.
   const paneExit = pane && back ? (/\/(dashboard|manager|contributor)$/.test(back) ? 'close' : 'back') : undefined
   return (
     <div className={cn('flex w-full flex-col', pane ? 'rounded-2xl border border-border-subtle bg-card' : 'mx-auto min-h-dvh max-w-(--app-col)')}>
       {header ?? (
-        <header className={cn('flex items-center gap-2', pane ? 'h-16 px-4' : 'sticky top-0 z-30 h-14 bg-canvas px-2')}>
+        <header className={cn('flex items-center gap-2', pane ? 'h-16 px-4' : 'sticky top-(--banner-h,0px) z-30 h-14 bg-canvas px-2')}>
           {paneExit === 'back' && (
             <Link to={back!} aria-label="Back" className="touch-target inline-flex items-center justify-center rounded-full text-ink hover:bg-mint-subtle">
               <ArrowLeft className="size-6" />
@@ -56,7 +58,7 @@ export function Screen({ title, back, onBack, backIcon, actions, header, footer,
               {backIcon ?? <ArrowLeft />}
             </BarButton>
           )}
-          <h1 className={cn('min-w-0 flex-1 truncate font-bold text-ink', pane ? 'text-2xl font-extrabold' : 'text-lg', !pane && !back && !onBack && 'pl-2')}>{title}</h1>
+          <Title className={cn('min-w-0 flex-1 font-bold text-ink', typeof title === 'string' && 'line-clamp-2 leading-tight wrap-anywhere', pane ? 'text-2xl font-extrabold' : 'text-lg', !pane && !back && !onBack && 'pl-2')}>{title}</Title>
           {(actions || paneExit === 'close') && (
             <div className="flex items-center">
               {actions}
