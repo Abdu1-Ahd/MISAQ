@@ -13,9 +13,10 @@ export const periodRepository: PeriodRepository = {
       if (!period) throw new AppError('validation', 'This period does not exist yet.')
       await database.periods.update(periodId, {
         payments: { ...period.payments, [uid]: { status, updatedAt: nowIso, updatedBy: period.managerId } },
+        history: [...(period.history ?? []), { uid, status, at: nowIso, by: period.managerId }],
       })
       // Same dedupe key collapses rapid toggles to the latest queued value (plan §15.7).
-      await queueOperation('markPayment', kametiId, `markPayment:${periodId}:${uid}`, { kametiId, periodId, uid, status, by: period.managerId }, baseVersion)
+      await queueOperation('markPayment', kametiId, `markPayment:${periodId}:${uid}`, { kametiId, periodId, uid, status, by: period.managerId, at: nowIso }, baseVersion)
     })
     requestSyncRun()
   },

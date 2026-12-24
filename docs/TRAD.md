@@ -98,7 +98,7 @@ Turn math lives only in `core/engine`. Monthly turns keep the first turn's day, 
 ## 6. Sync and conflicts
 
 - Single writer: only the Manager changes a Kameti's records.
-- Repeated unsynced changes to the same record coalesce, so `history` records the value that was sent, not every tap made offline.
+- Repeated unsynced changes to the same record coalesce, so `history` records the value that was sent, not every tap made offline. A turn's `history` is read for History; a damaged entry is skipped, and records without it load.
 - `version` increases on each Manager write to the Kameti. An edit sends only the changed fields; for the same field, the last write wins.
 - Connectivity errors and a used-up daily quota retry until they succeed, with capped backoff. Permission, validation and conflict errors surface in the UI.
 - UI states: Offline -> Saved Locally -> Syncing -> Synced.
@@ -118,4 +118,5 @@ Cached dashboard usable in about 2 seconds (NFR-01). Mobile first, 360–430px. 
 
 - App Check is in the code but needs a reCAPTCHA site key and enforcement in the Firebase console.
 - The weekly backup script (SECURITY §8).
-- Invite links and join records are never deleted; they expire or are revoked.
+- Invite links are never deleted; they expire or are revoked. Join records are deleted only with the account.
+- Account deletion is done by the client (no Cloud Functions): re-authenticate, delete the documents, then the Auth user, then local data, holding the sync lock and only with an empty queue. If the last step on the server fails, the sign-in and local data stay and the person can try again.

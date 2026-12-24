@@ -1,7 +1,8 @@
 import { Navigate, useParams, useSearchParams } from 'react-router-dom'
-import { Check, CloudOff, LayoutGrid, List } from 'lucide-react'
+import { Check, CloudOff, LayoutGrid, List, Share2 } from 'lucide-react'
 import { Badge, BarButton, NumberCircle, ProgressBar, Screen, SpeakButton, usePane, useToast } from '../../components'
 import { ManagerTabs, TurnSummary } from './managerPane'
+import { reminderText } from './reminder'
 import { periodRepository } from '../../core/repository/periodRepository'
 import { gate } from '../kameti-shared/gate'
 import { paymentSummary, turnLabel, useKameti, useShell } from '../kameti-shared/useKameti'
@@ -39,6 +40,10 @@ export default function PaymentsScreen() {
   const statusOf = (member: UserId): PaymentStatus => period?.payments[member]?.status ?? 'pending'
   const due = roster.filter((member) => statusOf(member) === 'pending').map(data.nameOf)
 
+  // Others read this message, so the Manager is named, not "You".
+  const nameForOthers = (member: string) => kameti.memberNames?.[member] ?? data.detail!.users[member]?.displayName ?? 'Member'
+  const reminder = period && due.length ? reminderText(turnLabel(kameti, period.startDate), paid, total, roster.filter((member) => statusOf(member) === 'pending').map(nameForOthers)) : undefined
+
   async function setStatus(member: UserId, status: PaymentStatus) {
     if (!period) return
     await periodRepository.setPayment(kameti.id, period.id, member, status, kameti.version)
@@ -73,7 +78,16 @@ export default function PaymentsScreen() {
           <SpeakButton text={`${paid} of ${total} paid.${due.length ? ` Still due: ${due.join(', ')}.` : ''}`} />
         </>
       }
-      footer={<SyncLine online={shell.online} pending={shell.pendingCount} failed={shell.failedCount} />}
+      footer={
+        <>
+          {reminder && (
+            <a href={`https://wa.me/?text=${encodeURIComponent(reminder)}`} target="_blank" rel="noreferrer" className="touch-target flex w-full items-center justify-center gap-2 rounded-xl text-base font-semibold text-primary hover:bg-mint-subtle">
+              <Share2 className="size-5" /> Remind on WhatsApp
+            </a>
+          )}
+          <SyncLine online={shell.online} pending={shell.pendingCount} failed={shell.failedCount} />
+        </>
+      }
     >
       {pane && !past && <TurnSummary data={data} />}
       {past && (

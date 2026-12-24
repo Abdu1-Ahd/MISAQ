@@ -5,7 +5,7 @@ import { HistoryList } from '../kameti-shared/HistoryList'
 import { gate } from '../kameti-shared/gate'
 import { useKameti } from '../kameti-shared/useKameti'
 
-/** S-15 Payment history: paid count for every turn so far, newest first; tap a turn to record a late payment. */
+/** S-15 Payment history: every turn so far, newest first; open one to see who paid, or go on to record a late payment. */
 export default function HistoryScreen() {
   const { id } = useParams()
   const data = useKameti(id)
@@ -20,7 +20,7 @@ export default function HistoryScreen() {
       back={`/kameti/${kameti.id}/manager`}
       tabs={<ManagerTabs kameti={kameti} />}
     >
-      <HistoryList kameti={kameti} periods={periods} now={data.now} href={(period) => `/kameti/${kameti.id}/payments?turn=${period.periodIndex}`} />
+      <HistoryList kameti={kameti} periods={periods} now={data.now} nameOf={data.nameOf} href={(period) => `/kameti/${kameti.id}/payments?turn=${period.periodIndex}`} />
     </Screen>
   )
 }

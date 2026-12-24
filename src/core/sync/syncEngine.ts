@@ -17,7 +17,7 @@ export const isSending = () => sending
  * One at a time: `lastRun` keeps this tab's order, the Web Lock (where there is one) keeps other tabs out. Not re-entrant.
  * A send made offline does not settle until back online, so other tabs wait that long; they could not send either.
  */
-function exclusively<T>(work: () => Promise<T>): Promise<T> {
+export function exclusively<T>(work: () => Promise<T>): Promise<T> {
   const run: Promise<T> = lastRun.then(() => (globalThis.navigator?.locks ? navigator.locks.request('misaq-sync', work) : work()))
   lastRun = run.catch(() => undefined)
   return run

@@ -125,7 +125,7 @@ export default function CreateKametiScreen() {
     />
   )
   const membersField = <Stepper label="Members" value={cap} min={Math.max(MIN_MEMBER_CAP, roster.length)} max={MAX_MEMBER_CAP} onChange={setMembers} />
-  const carried = previous && <p className="text-sm text-ink-muted">Members from last time come with you. You can remove people before you start.</p>
+  const carried = previous && <p className="text-sm text-ink-muted">Members from last time come with you. You can remove people before you start, including anyone who has deleted their account.</p>
   const frequencyField = (
     <ChoiceGroup
       label="How often"

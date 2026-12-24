@@ -26,7 +26,7 @@ The Manager role cannot be transferred in V1. Losing the Google account means lo
 
 Default deny.
 
-**users:** owner only. No delete. Only the app's fields; `displayName` 1–80, `phone` at most 15, `email` at most 320 characters.
+**users:** owner only, including delete. Only the app's fields; `displayName` 1–80, `phone` at most 15, `email` at most 320 characters.
 
 **kametis**
 - Read: Manager or member.
@@ -35,7 +35,7 @@ Default deny.
 - Join: `processing`; adds exactly the caller; within cap; changes only `memberIds`, `memberNames` (own entry) and `updatedAt`; and the caller's join record, written when they opened the link, names an invite that is for this Kameti, `active` and unexpired.
 - Delete: documents are never removed. The Manager sets `deleted`, while `processing` only.
 
-**joins:** created by the caller for their own uid; readable by that user and the Manager. This keeps the token hidden from other members. The token is at most 128 characters.
+**joins:** created and deleted by the caller for their own uid; readable by that user and the Manager. This keeps the token hidden from other members. The token is at most 128 characters.
 
 **invites**
 - Get by token: any signed-in user. List: creator only.
@@ -75,6 +75,8 @@ Names and amounts are type- and length-checked; server timestamps are required o
 ## 7. Data and privacy
 
 Stored: name, email, phone, membership, payment records. No money moves and no financial credentials are stored. Members see each other's names only. Data is not sold or shared. TLS in transit and encryption at rest are provided by Firebase.
+
+**Delete my account** (Profile): the person signs in with Google again, then the app removes `users/{uid}`, their join records in Kametis they are in, the Firebase sign-in and this device's copy. Refused in the app while they run or belong to an unfinished Kameti; Rules cannot enforce this, as they cannot search. What stays: their name, uid and payment records in past Kametis; join records for links opened but never joined (token and time only); invites they created (uid and Kameti id). Another device still signed in could write the profile again for up to an hour, until its token expires.
 
 ## 8. Backup and recovery
 

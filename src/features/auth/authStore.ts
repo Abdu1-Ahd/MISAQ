@@ -21,6 +21,7 @@ interface AuthState {
   setOnboardingComplete: (value: boolean | null) => void
   setStatus: (status: AuthStatus, uid?: string | null) => void
   signOut: () => Promise<void>
+  deleteAccount: () => Promise<void>
 }
 
 export const useAuthStore = create<AuthState>((set, get) => ({
@@ -50,6 +51,18 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       // A fresh page: a send of this person's that never got its answer would hold up the next person's changes.
       window.location.replace('/sign-in')
     }
+    get().setStatus('signed-out')
+  },
+  deleteAccount: async () => {
+    // Set first: the session ends part-way through, and that is not an expired one.
+    set({ signingOut: true })
+    try {
+      await (await import('../../core/repository/authService')).deleteAccount(get().uid!)
+    } catch (error) {
+      set({ signingOut: false })
+      throw error
+    }
+    if (!isMockMode) window.location.replace('/sign-in')
     get().setStatus('signed-out')
   },
 }))
