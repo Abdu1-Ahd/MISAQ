@@ -131,7 +131,7 @@ test.describe('J — two phones', () => {
     await other.context.addInitScript(() => {
       new MutationObserver(() => {
         const text = document.body?.innerText ?? ''
-        for (const phrase of ['No access', 'No Kameti yet', 'Your details']) if (text.includes(phrase)) sessionStorage.setItem(`saw ${phrase}`, '1')
+        for (const phrase of ['You don’t have a seat here', 'No Kameti yet', 'Your details']) if (text.includes(phrase)) sessionStorage.setItem(`saw ${phrase}`, '1')
       }).observe(document, { subtree: true, childList: true, characterData: true })
     })
     await other.page.goto(`/kameti/${id}/manager`)
@@ -169,7 +169,7 @@ test.describe('J — two phones', () => {
     await manager.page.getByRole('button', { name: 'Delete Kameti' }).click()
     await manager.page.getByRole('button', { name: 'Delete', exact: true }).click()
     await synced(manager)
-    await expect.soft(member.page.getByText('No access'), 'J3 the member screen closes').toBeVisible()
+    await expect.soft(member.page.getByText('You don’t have a seat here'), 'J3 the member screen closes').toBeVisible()
     await looking.page.getByRole('button', { name: 'Join', exact: true }).click()
     await expect.soft(looking.page.getByRole('alert'), 'J3 joining a deleted Kameti is refused with a reason').toBeVisible()
     await expect.soft(looking.page).not.toHaveURL(/\/contributor$/)
@@ -245,7 +245,7 @@ test.describe('K — misuse and loopholes', () => {
     const { member, id } = await running(browser, ['Maha', 'Noman'])
     for (const path of ['manager', 'payments', 'history', 'edit', 'start']) {
       await member.page.goto(`/kameti/${id}/${path}`)
-      await expect.soft(member.page.getByText('No access'), `K3 /${path}`).toBeVisible()
+      await expect.soft(member.page.getByText('You don’t have a seat here'), `K3 /${path}`).toBeVisible()
     }
     await member.page.goto(`/kameti/${id}/members`)
     await expect(member.page.getByRole('listitem')).toHaveCount(2)

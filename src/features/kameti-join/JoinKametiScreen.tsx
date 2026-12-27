@@ -1,12 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
-import { Button, InlineError, ProgressBar, Screen, StatusScreen, Wordmark, usePane, ButtonLink } from '../../components'
+import { Button, InlineError, LoadingState, ProgressBar, Screen, StatusScreen, Wordmark, usePane, ButtonLink } from '../../components'
 import { fetchInvite, joinInvite, type OpenedInvite } from '../../core/repository/inviteService'
 import { userRepository } from '../../core/repository/userRepository'
 import { formatCurrency } from '../../core/currency/formatCurrency'
 import { toAppError } from '../../core/errors/errorMapping'
 import type { AppErrorCode } from '../../core/errors/AppError'
-import { LoadingScreen } from '../kameti-shared/gate'
 import { frequencyLabel } from '../kameti-shared/useKameti'
 import { useAuthStore } from '../auth/authStore'
 import type { UserId } from '../../types/common'
@@ -41,7 +40,7 @@ export default function JoinKametiScreen() {
   const back = (
     <ButtonLink to="/dashboard" className="w-full">Back</ButtonLink>
   )
-  if (state.token !== id) return <LoadingScreen />
+  if (state.token !== id) return <LoadingState />
   if (state.offline) return <StatusScreen title="Can't open the invite" message="Check your internet connection and try again." action={back} />
   const started = <StatusScreen title="Already started" message="This Kameti has already started. Ask the Manager." action={back} />
   const kameti = state.result

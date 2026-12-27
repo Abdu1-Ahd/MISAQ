@@ -1,0 +1,62 @@
+import type { ReactNode } from 'react'
+import { Link } from 'react-router-dom'
+import { ArrowLeft } from 'lucide-react'
+import { cn } from '../../utils/cn'
+
+/**
+ * Every screen: the circle, and the sheet with the words and buttons. On a phone the sheet is
+ * at the bottom; on a computer it is on the right. `socket` is the person on the sheet's edge.
+ */
+export function CircleScreen({ title, subtitle, back, actions, circle, socket, children }: {
+  title?: string
+  subtitle?: string
+  back?: string
+  /** Top-right buttons (edit, more). */
+  actions?: ReactNode
+  circle: ReactNode
+  socket?: ReactNode
+  children: ReactNode
+}) {
+  return (
+    <main className="min-h-dvh bg-primary text-on-primary lg:flex lg:h-dvh">
+      <div className="mx-auto flex min-h-dvh w-full max-w-(--app-col) flex-col lg:contents">
+        <div className="relative flex min-h-72 flex-1 flex-col lg:min-w-0">
+          {(back || actions) && (
+            <div className="relative z-10 flex justify-between px-2 pt-[calc(env(safe-area-inset-top)+0.5rem)]">
+              {back ? (
+                <Link to={back} aria-label="Back" className="touch-target flex items-center justify-center rounded-full">
+                  <ArrowLeft className="size-6" />
+                </Link>
+              ) : (
+                <span />
+              )}
+              <div className="flex">{actions}</div>
+            </div>
+          )}
+          {title && (
+            <div className="relative z-10 px-4">
+              <h1 className="text-2xl font-extrabold">{title}</h1>
+              {subtitle && <p className="text-base text-on-primary-soft">{subtitle}</p>}
+            </div>
+          )}
+          {circle}
+        </div>
+        <section className="relative flex flex-col rounded-t-sheet bg-card text-ink lg:w-[min(35rem,45%)] lg:rounded-l-sheet lg:rounded-tr-none">
+          {socket && (
+            <div className="absolute top-0 left-1/2 flex size-21 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-card lg:top-[55%] lg:left-0 lg:size-28">
+              {socket}
+            </div>
+          )}
+          <div
+            className={cn(
+              'flex min-h-0 flex-col gap-2 px-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] lg:mx-auto lg:my-auto lg:w-full lg:max-w-md lg:overflow-y-auto lg:px-16 lg:py-6',
+              socket ? 'pt-13' : 'pt-6',
+            )}
+          >
+            {children}
+          </div>
+        </section>
+      </div>
+    </main>
+  )
+}

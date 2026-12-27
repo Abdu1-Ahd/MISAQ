@@ -36,17 +36,19 @@ export function ConfirmDialog({ open, title, message, confirmLabel, cancelLabel 
         event.preventDefault()
         onCancel()
       }}
-      className="m-auto w-[calc(100%-3rem)] max-w-sm rounded-2xl bg-card p-5 shadow-overlay backdrop:bg-ink/80"
+      // A sheet from the bottom on phones (Figma "Remove", "Delete"), a centred card on computers.
+      className="mx-auto mt-auto mb-0 w-full max-w-(--app-col) rounded-t-sheet bg-card p-6 text-center shadow-overlay backdrop:bg-ink/60 lg:m-auto lg:max-w-sm lg:rounded-sheet"
     >
       {open && (
         <>
-          <h2 id="confirm-title" className="text-lg font-bold text-ink">{title}</h2>
+          <h2 id="confirm-title" className="text-xl font-bold text-ink">{title}</h2>
           <p id={messageId} className="mt-1 text-base text-ink-muted">{message}</p>
-          <div className="mt-5 flex gap-3">
-            <Button variant="secondary-outline" onClick={onCancel} disabled={loading} className="flex-1">
+          {/* Cancel is first in the page, so a stray Enter does not confirm; drawn below the main button. */}
+          <div className="mt-5 flex flex-col-reverse gap-2">
+            <Button variant="ghost" onClick={onCancel} disabled={loading} className="w-full">
               {cancelLabel}
             </Button>
-            <Button variant={danger ? 'danger' : 'primary'} loading={loading} onClick={onConfirm} className="flex-1">
+            <Button variant={danger ? 'danger' : 'primary'} loading={loading} onClick={onConfirm} className="w-full">
               {confirmLabel}
             </Button>
           </div>

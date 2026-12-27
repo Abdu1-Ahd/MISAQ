@@ -9,13 +9,13 @@
   /* Phase 4 Figma tokens (docs/PHASE4-COLOURS.md, contrast-checked) */
   --color-primary: #114b47;
   --color-on-primary: #ffffff;
-  --color-primary-tint: #dbedeb;
+  --color-primary-tint: #e6f4f1;
   --color-mint-subtle: #f2f9f7;
   --color-mint-border: #c4e5df;
   --color-canvas: #f9f9ff;
   --color-card: #ffffff;
-  --color-ink: #111c2d;
-  --color-ink-muted: #64748b;
+  --color-ink: #0f172a;
+  --color-ink-muted: #475569;
   --color-passed: #475569;
   --color-border-subtle: #e2e8f0;
   --color-border-cool: #c7d6db;
@@ -27,10 +27,19 @@
   --color-amber-accent: #d97706;
   --color-danger: #dc2626;
   --color-danger-light: #fee2e2;
-  --color-danger-dark: #991b1b;
+  --color-danger-dark: #b91c1c;
   --color-secondary-container: #fe932c;
   --color-on-secondary-container: #663500;
   --color-disabled: #e2e8f0;
+
+  /* The circle (Figma "Design System") */
+  --color-on-primary-soft: #d7f2ec;
+  --color-turn: #fbbf24;
+  --color-on-turn: #451a03;
+  --color-whatsapp: #0f766e;
+  --radius-field: 0.875rem;
+  --radius-button: 1rem;
+  --radius-sheet: 2rem;
 
   /* Aliases kept so older component classes still resolve */
   --color-surface: var(--color-card);

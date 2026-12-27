@@ -9,7 +9,7 @@ export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
 }
 
 const inputClasses =
-  'touch-target w-full rounded-xl border border-outline-variant bg-surface px-3 text-base text-on-surface focus:ring-2 focus:ring-primary focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 transition-shadow'
+  'touch-target w-full rounded-field border border-outline-variant bg-surface px-3 text-base text-on-surface focus:ring-2 focus:ring-primary focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 transition-shadow'
 
 export function Input({ label, hint, error, className, id, ...rest }: InputProps) {
   const autoId = useId()
@@ -17,7 +17,7 @@ export function Input({ label, hint, error, className, id, ...rest }: InputProps
   const describedBy = error ? `${inputId}-error` : hint ? `${inputId}-hint` : undefined
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={inputId} className="text-sm font-semibold text-on-surface">
+      <label htmlFor={inputId} className="text-base font-semibold text-on-surface">
         {label}
       </label>
       <input
@@ -52,12 +52,12 @@ export function CurrencyInput({ label, hint, error, currencyLabel = 'Rs.', class
   const describedBy = error ? `${inputId}-error` : hint ? `${inputId}-hint` : undefined
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={inputId} className="text-sm font-semibold text-on-surface">
+      <label htmlFor={inputId} className="text-base font-semibold text-on-surface">
         {label}
       </label>
       <div
         className={cn(
-          'flex touch-target items-center gap-2 rounded-xl border border-outline-variant bg-surface px-3 focus-within:ring-2 focus-within:ring-primary transition-shadow',
+          'flex touch-target items-center gap-2 rounded-field border border-outline-variant bg-surface px-3 focus-within:ring-2 focus-within:ring-primary transition-shadow',
           error && 'border-red-600 focus-within:ring-red-600',
         )}
       >

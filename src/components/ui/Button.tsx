@@ -15,12 +15,12 @@ const variantClasses: Record<ButtonVariant, string> = {
   primary: 'bg-primary text-on-primary hover:opacity-90 active:scale-[0.98]',
   secondary: 'bg-secondary-container text-on-secondary-container hover:opacity-90 active:scale-[0.98]',
   'secondary-outline': 'border-[1.5px] border-border-cool bg-card text-primary hover:bg-mint-subtle active:scale-[0.98]',
-  tonal: 'border border-mint-border bg-mint-subtle text-primary hover:bg-primary-tint active:scale-[0.98]',
+  tonal: 'border border-mint-border bg-primary-tint text-primary hover:bg-mint-subtle active:scale-[0.98]',
   danger: 'bg-danger text-white hover:bg-danger-dark active:scale-[0.98]',
   ghost: 'bg-transparent text-primary hover:bg-mint-subtle active:scale-[0.98]',
 }
 
-const baseClasses = 'touch-target inline-flex items-center justify-center gap-2 rounded-xl px-5 text-base font-semibold transition-all'
+const baseClasses = 'touch-target inline-flex items-center justify-center gap-2 rounded-button px-5 text-base font-semibold transition-all'
 
 /** A navigation that looks like a button. Never nest a Button inside a Link. */
 export function ButtonLink({ to, variant = 'primary', className, children }: { to: string; variant?: ButtonVariant; className?: string; children: ReactNode }) {

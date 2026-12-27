@@ -51,7 +51,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           <div
             key={toast.id}
             role={toast.tone === 'error' ? 'alert' : 'status'}
-            className={cn('pointer-events-auto max-w-[480px] rounded-md px-4 py-3 text-sm font-semibold shadow-overlay', toneClasses[toast.tone])}
+            className={cn('pointer-events-auto max-w-[480px] rounded-field px-4 py-3 text-base font-semibold shadow-overlay', toneClasses[toast.tone])}
           >
             <div className="flex items-center justify-between gap-3">
               <span className="min-w-0">{toast.message}</span>

@@ -133,7 +133,7 @@ describe('PAY — payments and amounts', () => {
     await seedTurn(10000)
     signInAs(ALI)
     open('/kameti/k1/payments', '/kameti/:id/payments', <PaymentsScreen />)
-    expect(await screen.findByText('No access')).toBeInTheDocument()
+    expect(await screen.findByText('You don’t have a seat here')).toBeInTheDocument()
   })
 })
 

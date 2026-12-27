@@ -1,10 +1,24 @@
+import { CircleScreen } from '../circle/CircleScreen'
+import { Seat } from '../circle/Seat'
+import { EmptyCircle } from '../circle/states'
+import { usePane } from '../layout/Screen'
 import { Spinner } from '../ui/Spinner'
 
-export function LoadingState({ label }: { label?: string }) {
+/** Figma X1. Inside a desktop pane there is no room for a circle. */
+export function LoadingState() {
+  const pane = usePane()
+  if (pane) {
+    return (
+      <div role="status" aria-label="Loading" className="flex justify-center px-6 py-12 text-ink-muted">
+        <Spinner />
+      </div>
+    )
+  }
   return (
-    <div className="flex flex-col items-center gap-3 px-6 py-12 text-ink-muted">
-      <Spinner />
-      <p className="text-sm font-medium">{label ?? 'Loading...'}</p>
-    </div>
+    <CircleScreen circle={<EmptyCircle state="blank" />} socket={<Seat state="blank" size={60} />}>
+      <p role="status" className="pb-24 text-center text-xl font-bold text-ink">
+        Opening your Kametis
+      </p>
+    </CircleScreen>
   )
 }

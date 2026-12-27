@@ -91,7 +91,7 @@ function NotFound() {
       title="Page not found"
       message="This page doesn't exist or has moved."
       action={
-        <ButtonLink to="/dashboard" className="w-full">Home</ButtonLink>
+        <ButtonLink to="/dashboard" className="w-full">Go home</ButtonLink>
       }
     />
   )
