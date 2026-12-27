@@ -174,7 +174,7 @@ export function contributorRow(detail: KametiDetail, uid: string, now: Date): Ro
   const base = { id: kameti.id, name: kameti.name, to: `/kameti/${kameti.id}/contributor` }
   if (kameti.status === 'processing') {
     const { length } = kameti.memberIds
-    return { ...base, subtitle: 'Starts soon', ring: { text: `${length}/${kameti.memberCap}`, share: length / kameti.memberCap }, badge: { tone: 'neutral', text: 'Waiting' } }
+    return { ...base, subtitle: kameti.firstTurnDate ? 'Already running' : 'Starts soon', ring: { text: `${length}/${kameti.memberCap}`, share: length / kameti.memberCap }, badge: { tone: 'neutral', text: 'Waiting' } }
   }
   const timeline = getTurnTimeline(kameti, now)
   const turn = getOwnTurn(timeline, uid as UserId)

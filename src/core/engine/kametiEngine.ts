@@ -76,6 +76,8 @@ export function getOwnTurn(timeline: TurnSummary[], userId: UserId): TurnSummary
 
 export function isComplete(kameti: Pick<Kameti, 'status' | 'memberOrder' | 'firstTurnDate' | 'frequencyValue' | 'frequencyUnit'>, referenceDate: Date): boolean {
   if (kameti.status === 'completed') return true
+  // Still collecting people: a date in the past only says it was already running on paper.
+  if (kameti.status === 'processing') return false
   const timeline = getTurnTimeline(kameti, referenceDate)
   return timeline.length > 0 && timeline.every((turn) => turn.state === 'passed')
 }

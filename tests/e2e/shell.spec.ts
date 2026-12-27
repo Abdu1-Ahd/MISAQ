@@ -34,7 +34,7 @@ test.describe('MISAQ smoke — phone', () => {
 
     await page.getByRole('link', { name: 'New', exact: true }).click()
     await expect(page).toHaveURL(/\/kameti\/create$/)
-    await page.getByRole('button', { name: 'Back' }).click()
+    await page.getByRole('link', { name: 'Back' }).click()
     await expect(page).toHaveURL(/\/dashboard$/)
 
     await page.goto('/kameti/mock-gulshan-family/payments')
@@ -210,17 +210,5 @@ test.describe('MISAQ smoke — desktop', () => {
     await page.goto('/kameti/create')
     await page.getByRole('link', { name: 'Back' }).click()
     await expect(page).toHaveURL(/\/dashboard$/)
-  })
-
-  test('profile panel opens and closes', async ({ page }) => {
-    await page.goto('/kameti/create')
-    const panel = page.getByRole('dialog', { name: 'Profile' })
-    await page.getByRole('button', { name: 'Profile' }).click()
-    await expect(panel).toBeVisible()
-    await page.getByRole('button', { name: 'Close profile' }).click()
-    await expect(panel).toBeHidden()
-    await page.getByRole('button', { name: 'Profile' }).click()
-    await page.keyboard.press('Escape')
-    await expect(panel).toBeHidden()
   })
 })

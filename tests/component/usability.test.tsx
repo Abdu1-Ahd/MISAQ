@@ -129,14 +129,14 @@ it('Invite tries again when the phone is back online', async () => {
 it.each([
   ['Home', '/dashboard', '/dashboard', <HomeScreen key="HomeScreen" />],
   ['Office Kameti', '/kameti/mock-office-kameti/turns', '/kameti/:id/turns', <TurnsScreen key="TurnsScreen" />],
-  ['Name your Kameti', '/kameti/create', '/kameti/create', <CreateKametiScreen key="CreateKametiScreen" />],
+  ['Add a Kameti', '/kameti/create', '/kameti/create', <CreateKametiScreen key="CreateKametiScreen" />],
   ['Members', '/kameti/mock-gulshan-family/members', '/kameti/:id/members', <MembersScreen key="MembersScreen" />],
 ])('the %s screen has an h1, takes the title and starts at the top', async (name, path, route, element) => {
   show(path, route, element)
   const heading = await screen.findByRole('heading', { level: 1, name })
   await waitFor(() => expect(document.title).toBe(`${name} · MISAQ`))
   // The name field keeps its autofocus; elsewhere the heading is read out.
-  if (name !== 'Name your Kameti') expect(heading).toHaveFocus()
+  if (name !== 'Add a Kameti') expect(heading).toHaveFocus()
   expect(window.scrollTo).toHaveBeenCalledWith(0, 0)
 })
 

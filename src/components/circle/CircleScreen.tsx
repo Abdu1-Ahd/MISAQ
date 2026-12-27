@@ -7,10 +7,12 @@ import { cn } from '../../utils/cn'
  * Every screen: the circle, and the sheet with the words and buttons. On a phone the sheet is
  * at the bottom; on a computer it is on the right. `socket` is the person on the sheet's edge.
  */
-export function CircleScreen({ title, subtitle, back, actions, circle, socket, circleClassName, footer, top, children }: {
+export function CircleScreen({ title, subtitle, back, onBack, actions, circle, socket, circleClassName, footer, top, children }: {
   title?: string
   subtitle?: string
   back?: string
+  /** For a back that is a step, not an address. */
+  onBack?: () => void
   /** Top-right buttons (edit, more). */
   actions?: ReactNode
   circle: ReactNode
@@ -27,12 +29,16 @@ export function CircleScreen({ title, subtitle, back, actions, circle, socket, c
     <main className="min-h-dvh overflow-x-clip bg-primary text-on-primary lg:flex lg:h-dvh lg:overflow-clip">
       <div className="mx-auto flex min-h-dvh w-full max-w-(--app-col) flex-col lg:contents">
         <div className={cn('relative flex flex-1 flex-col lg:min-w-0', circleClassName ?? 'min-h-72')}>
-          {(back || actions) && (
+          {(back || onBack || actions) && (
             <div className="relative z-10 flex justify-between px-2 pt-[calc(env(safe-area-inset-top)+0.5rem)]">
               {back ? (
                 <Link to={back} aria-label="Back" className="touch-target flex items-center justify-center rounded-full">
                   <ArrowLeft className="size-6" />
                 </Link>
+              ) : onBack ? (
+                <button type="button" onClick={onBack} aria-label="Back" className="touch-target flex items-center justify-center rounded-full">
+                  <ArrowLeft className="size-6" />
+                </button>
               ) : (
                 <span />
               )}

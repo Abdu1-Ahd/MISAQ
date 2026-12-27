@@ -1,23 +1,20 @@
 import { useRef, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
-import { ChevronDown, ChevronUp, Dices, Pencil, Play } from 'lucide-react'
+import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Check, ChevronDown, ChevronUp, Dices, Pencil, Play } from 'lucide-react'
 import { Button, ConfirmDialog, InlineError } from '../../components'
-import { kametiRepository } from '../../core/repository/kametiRepository'
 import { periodRepository } from '../../core/repository/periodRepository'
 import { calculatePeriods, canStart } from '../../core/engine/kametiEngine'
 import { formatCurrency } from '../../core/currency/formatCurrency'
 import { todayInPakistan } from '../../core/dates/dateUtils'
 import { gate } from '../kameti-shared/gate'
-import { formatDayMonth, useKameti } from '../kameti-shared/useKameti'
+import { formatDayMonth, turnLabel, useKameti } from '../kameti-shared/useKameti'
+import { karachiMidnight, runningDates } from '../kameti-create/runningModel'
+import { longDay } from '../dashboard/homeModel'
+import { MonthPeople, PastMonths } from './PastTurns'
 import { KametiFrame, SyncNote } from './KametiFrame'
 import { draw } from './managerModel'
-import { APP_TIMEZONE } from '../../core/config/constants'
 import type { UserId } from '../../types/common'
 
-/** Karachi midnight of a yyyy-mm-dd day, as an ISO instant. */
-const karachiMidnight = (day: string) => new Date(`${day}T00:00:00+05:00`).toISOString()
-
-const longDay = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', timeZone: APP_TIMEZONE })
 const every = { days: 'day', weeks: 'week', months: 'month' }
 
 /** The unsaved turn order stays on this phone, so Back or a reload does not lose it. */
@@ -31,13 +28,28 @@ function savedOrder(id: string | undefined): UserId[] {
   }
 }
 
-/** S-06 Start: pick the first turn date, set the turn order, start the Kameti. */
+/** A Running Kameti's date and ticks, kept on this phone like the order. A tick is a change from the usual: past turns paid, this one not. */
+const marksKey = (id: string | undefined) => `misaq:running:${id}`
+function savedMarks(id: string | undefined): { day?: string; changed: Record<number, UserId[]> } {
+  try {
+    const saved = JSON.parse(localStorage.getItem(marksKey(id)) ?? 'null') as { day?: string; changed?: Record<number, UserId[]> } | null
+    return { day: saved?.day, changed: saved?.changed ?? {} }
+  } catch {
+    return { changed: {} }
+  }
+}
+
+/**
+ * Start: pick the first turn date, set the turn order, start the Kameti. One already running on
+ * paper (Figma A5 to A7) also records who had paid: `?step=past`, then `?step=now`.
+ */
 export default function StartScreen() {
   const { id } = useParams()
   const data = useKameti(id)
   const navigate = useNavigate()
   const dateRef = useRef<HTMLInputElement>(null)
-  const [day, setDay] = useState(todayInPakistan)
+  const [marks, setMarks] = useState(() => savedMarks(id))
+  const [params, setParams] = useSearchParams()
   const [picked, setPicked] = useState(() => savedOrder(id))
   const [confirming, setConfirming] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -45,10 +57,18 @@ export default function StartScreen() {
 
   const blocked = gate(data, true)
   if (blocked) return blocked
-  const { kameti } = data.detail!
+  const detail = data.detail!
+  const { kameti } = detail
+  const uid = data.uid!
+  if (kameti.status !== 'processing' && !saving) return <Navigate to={`/kameti/${kameti.id}/manager`} replace />
+  const running = Boolean(kameti.firstTurnDate)
+  const day = marks.day ?? (kameti.firstTurnDate ? todayInPakistan(new Date(kameti.firstTurnDate)) : todayInPakistan())
   const firstTurnDate = karachiMidnight(day)
-  // A typed date can ignore the field's `min`, and a Start cannot be undone.
-  const inPast = day < todayInPakistan()
+  // A typed date can ignore the field's limits, and a Start cannot be undone.
+  const dateError = running
+    ? runningDates(day, kameti.memberOrder.length, kameti.frequencyUnit === 'weeks' ? 'weeks' : 'months').error
+    : day < todayInPakistan() ? 'The first turn cannot be in the past. Pick today or later.' : undefined
+  const full = kameti.memberIds.length >= kameti.memberCap
   // The Manager's order, kept right if someone joins or leaves while this screen is open.
   const order = [...picked.filter((member) => kameti.memberOrder.includes(member)), ...kameti.memberOrder.filter((member) => !picked.includes(member))]
   const turns = calculatePeriods({ ...kameti, memberOrder: order, firstTurnDate })
@@ -64,15 +84,33 @@ export default function StartScreen() {
     localStorage.setItem(orderKey(id), JSON.stringify(next))
   }
 
+  const past = turns.filter((turn) => Date.parse(turn.endDate) <= data.now.getTime())
+  const current = turns[past.length]
+  const isPaid = (turn: number, member: UserId) => (turn < past.length) !== Boolean(marks.changed[turn]?.includes(member))
+  const paidCount = (turn: number) => kameti.memberIds.filter((member) => isPaid(turn, member)).length
+
+  function keepMarks(next: typeof marks) {
+    setMarks(next)
+    localStorage.setItem(marksKey(id), JSON.stringify(next))
+  }
+
+  function toggle(turn: number, member: UserId) {
+    const list = marks.changed[turn] ?? []
+    keepMarks({ ...marks, changed: { ...marks.changed, [turn]: list.includes(member) ? list.filter((other) => other !== member) : [...list, member] } })
+  }
+
   async function start() {
     setSaving(true)
     setError(null)
     const nowIso = new Date().toISOString()
     const started = { ...kameti, status: 'active' as const, memberOrder: order, firstTurnDate, startedAt: nowIso, memberCap: order.length, updatedAt: nowIso, version: kameti.version + 1 }
+    const paid = running
+      ? Object.fromEntries(turns.slice(0, past.length + 1).map((turn) => [turn.periodIndex, kameti.memberIds.filter((member) => isPaid(turn.periodIndex, member))]))
+      : undefined
     try {
-      await kametiRepository.saveWithSync(started, 'startKameti')
-      await periodRepository.ensurePeriods(started, new Date())
+      await periodRepository.start(started, paid)
       localStorage.removeItem(orderKey(id))
+      localStorage.removeItem(marksKey(id))
       navigate(`/kameti/${kameti.id}/manager`, { replace: true })
     } catch {
       setError('Not saved. Try again.')
@@ -85,22 +123,97 @@ export default function StartScreen() {
   const sum = (people: number) => formatCurrency(kameti.amount * people)
   const arrow = 'touch-target flex items-center justify-center rounded-full text-primary disabled:opacity-30'
 
+  const base = `/kameti/${kameti.id}`
+  const confirm = (
+    <ConfirmDialog
+      open={confirming}
+      title={running ? 'Add this Kameti?' : early ? `${order.length} × ${kameti.amount.toLocaleString('en-IN')} = ${sum(order.length)}` : 'Start the Kameti?'}
+      message={running ? `${order.length} members. The order and members are locked.` : early ? `With ${kameti.memberCap} people it is ${sum(kameti.memberCap)}. The order and members are locked.` : `Start with ${order.length} members? The order and members are locked.`}
+      confirmLabel={running ? 'Add Kameti' : early ? `Start with ${order.length}` : 'Start'}
+      cancelLabel={early ? 'Wait' : 'Cancel'}
+      loading={saving}
+      onConfirm={() => {
+        setConfirming(false)
+        void start()
+      }}
+      onCancel={() => setConfirming(false)}
+    />
+  )
+  const problem = dateError ? <InlineError message={dateError} /> : error && <InlineError message={error} />
+
+  // The later steps need a full Kameti and a date that works; otherwise the order step says why.
+  const step = running && full && !dateError && current ? params.get('step') : null
+  const month = Number(params.get('month') ?? NaN)
+  const open = step === 'past' ? past[month] : undefined
+
+  if (open) {
+    return (
+      <KametiFrame data={data} title={turnLabel(kameti, open.startDate)} subtitle={`${paidCount(open.periodIndex)} of ${kameti.memberIds.length} paid`} back={`${base}/start?step=past`} footer={<Button className="w-full" onClick={() => setParams({ step: 'past' })}>Done</Button>}>
+        <MonthPeople detail={detail} uid={uid} now={data.now} isPaid={(member) => isPaid(open.periodIndex, member)} onToggle={(member) => toggle(open.periodIndex, member)} />
+      </KametiFrame>
+    )
+  }
+
+  if (step === 'past' && past.length) {
+    return (
+      <KametiFrame data={data} title="Past turns" subtitle="Step 6 of 6" back={`${base}/start`} footer={<Button className="w-full" onClick={() => setParams({ step: 'now' })}>All correct</Button>}>
+        <div>
+          <h2 className="text-xl font-extrabold">{past.every((turn) => paidCount(turn.periodIndex) === kameti.memberIds.length) ? 'Everyone marked paid' : 'Past turns'}</h2>
+          <p className="text-base text-ink-muted">Tap a turn to change it</p>
+        </div>
+        <PastMonths detail={detail} turns={past} paidCount={(turn) => paidCount(turn.periodIndex)} nameOf={data.nameOf} onOpen={(turn) => setParams({ step: 'past', month: String(turn.periodIndex) })} />
+      </KametiFrame>
+    )
+  }
+
+  if (step === 'now') {
+    return (
+      <KametiFrame
+        data={data}
+        title={turnLabel(kameti, current!.startDate)}
+        subtitle={`${paidCount(current!.periodIndex)} of ${kameti.memberIds.length} paid`}
+        back={past.length ? `${base}/start?step=past` : `${base}/start`}
+        footer={
+          <>
+            {problem}
+            <SyncNote />
+            <Button className="w-full" loading={saving} onClick={() => setConfirming(true)}>Add Kameti</Button>
+          </>
+        }
+      >
+        <MonthPeople detail={detail} uid={uid} now={data.now} isPaid={(member) => isPaid(current!.periodIndex, member)} onToggle={(member) => toggle(current!.periodIndex, member)} />
+        {confirm}
+      </KametiFrame>
+    )
+  }
+
   return (
     <KametiFrame
       data={data}
-      title="Who goes first?"
-      subtitle="Set the turns"
-      back={`/kameti/${kameti.id}/members`}
+      title={running ? 'Turn order' : 'Who goes first?'}
+      subtitle={running ? 'Step 5 of 6' : 'Set the turns'}
+      back={`${base}/members`}
       footer={
         <>
-          {inPast ? <InlineError message="The first turn cannot be in the past. Pick today or later." /> : error && <InlineError message={error} />}
+          {problem}
           <SyncNote />
-          <Button variant="secondary-outline" className="w-full bg-primary-tint" icon={<Dices className="size-5" />} onClick={() => keep(draw(order))}>
-            Draw
-          </Button>
-          <Button className="w-full" icon={<Play className="size-5" />} loading={saving} disabled={inPast || !canStart(kameti, true) || kameti.memberOrder.length < 2} onClick={() => setConfirming(true)}>
-            Start
-          </Button>
+          {running ? (
+            <>
+              {!full && <p className="text-center text-base text-ink-muted">Everyone must join first.</p>}
+              <Button className="w-full" disabled={!full || Boolean(dateError)} onClick={() => setParams({ step: past.length ? 'past' : 'now' })}>
+                Next
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button variant="secondary-outline" className="w-full bg-primary-tint" icon={<Dices className="size-5" />} onClick={() => keep(draw(order))}>
+                Draw
+              </Button>
+              <Button className="w-full" icon={<Play className="size-5" />} loading={saving} disabled={Boolean(dateError) || !canStart(kameti, true) || kameti.memberOrder.length < 2} onClick={() => setConfirming(true)}>
+                Start
+              </Button>
+            </>
+          )}
         </>
       }
     >
@@ -117,9 +230,11 @@ export default function StartScreen() {
           <input
             ref={dateRef}
             type="date"
-            min={todayInPakistan()}
+            min={running ? undefined : todayInPakistan()}
+            max={running ? todayInPakistan() : undefined}
             value={day}
-            onChange={(event) => event.target.value && setDay(event.target.value)}
+            // Other months, so what was ticked no longer means the same.
+            onChange={(event) => event.target.value && keepMarks({ day: event.target.value, changed: {} })}
             onClick={() => dateRef.current?.showPicker?.()}
             className="absolute inset-0 cursor-pointer opacity-0"
           />
@@ -144,7 +259,13 @@ export default function StartScreen() {
             {/* The date drops under the name when the row is too narrow for both. */}
             <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 py-1">
               <span className="min-w-0 flex-1 basis-20 text-base font-bold wrap-anywhere">{data.nameOf(turn.userId)}</span>
-              <span className="tnum text-base text-ink-muted">{formatDayMonth(turn.startDate)}</span>
+              {running && turn.periodIndex < past.length ? (
+                <span className="flex items-center gap-1 text-base font-bold text-success-dark">
+                  <Check aria-hidden className="size-4" /> Got it
+                </span>
+              ) : (
+                <span className="tnum text-base text-ink-muted">{formatDayMonth(turn.startDate)}</span>
+              )}
             </span>
             <span className="flex shrink-0">
               <button type="button" aria-label={`Move ${data.nameOf(turn.userId)} up`} disabled={index === 0} onClick={() => move(index, index - 1)} className={arrow}>
@@ -157,19 +278,7 @@ export default function StartScreen() {
           </li>
         ))}
       </ol>
-      <ConfirmDialog
-        open={confirming}
-        title={early ? `${order.length} × ${kameti.amount.toLocaleString('en-IN')} = ${sum(order.length)}` : 'Start the Kameti?'}
-        message={early ? `With ${kameti.memberCap} people it is ${sum(kameti.memberCap)}. The order and members are locked.` : `Start with ${order.length} members? The order and members are locked.`}
-        confirmLabel={early ? `Start with ${order.length}` : 'Start'}
-        cancelLabel={early ? 'Wait' : 'Cancel'}
-        loading={saving}
-        onConfirm={() => {
-          setConfirming(false)
-          void start()
-        }}
-        onCancel={() => setConfirming(false)}
-      />
+      {confirm}
     </KametiFrame>
   )
 }

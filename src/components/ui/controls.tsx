@@ -30,8 +30,8 @@ export function ChoiceGroup<T extends string | number>({
             disabled={disabled}
             onClick={() => onChange(option.value)}
             className={cn(
-              'touch-target rounded-field border-[1.5px] font-semibold transition-colors disabled:opacity-50',
-              size === 'lg' ? 'flex-1 px-4 text-base' : 'px-4 text-base',
+              'touch-target rounded-field border-[1.5px] font-semibold whitespace-nowrap transition-colors disabled:opacity-50',
+              size === 'lg' ? 'flex-1 px-4 text-base' : 'flex-1 px-2 text-base',
               selected ? 'border-primary bg-primary text-on-primary' : 'border-border-subtle bg-card text-ink',
             )}
           >

@@ -34,7 +34,7 @@ export function memberWords(detail: KametiDetail, uid: string, now: Date, justJo
     const manager = nameIn(detail, kameti.managerId, uid)
     return {
       title: justJoined ? 'You’re in' : kameti.name,
-      subtitle: justJoined ? kameti.name : 'Waiting to start',
+      subtitle: justJoined ? kameti.name : kameti.firstTurnDate ? 'Already running' : 'Waiting to start',
       big: `${joined}/${kameti.memberCap}`,
       small: 'joined',
       heading: justJoined ? 'You have your seat' : open === 0 ? 'Every seat is taken' : `${open} ${open === 1 ? 'seat is' : 'seats are'} still open`,

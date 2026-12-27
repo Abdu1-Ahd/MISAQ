@@ -32,6 +32,8 @@ export interface PeriodRepository {
   setPayment(kametiId: KametiId, periodId: PeriodId, uid: UserId, status: PaymentStatus, baseVersion: number): Promise<void>
   /** Creates any started-but-missing period records (all Pending). Completion is never stored: a wrong phone date could not be undone. */
   ensurePeriods(kameti: Kameti, now: Date): Promise<void>
+  /** Start, the turns already begun and who had paid them, saved together. `paid` is by turn number. */
+  start(kameti: Kameti, paid?: Record<number, UserId[]>): Promise<void>
 }
 
 export interface UserRepository {

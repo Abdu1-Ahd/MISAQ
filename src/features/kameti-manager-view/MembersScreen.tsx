@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Pencil, Play, Plus, Trash2, UserPlus } from 'lucide-react'
 import { Badge, BarButton, ButtonLink, ConfirmDialog, useToast } from '../../components'
 import { kametiRepository } from '../../core/repository/kametiRepository'
@@ -24,6 +24,8 @@ export default function MembersScreen() {
   const [params, setParams] = useSearchParams()
   // "+N" lists everyone, since the circle cannot hold a large group.
   const [everyone, setEveryone] = useState(false)
+  // Straight after Create (Figma C4).
+  const ready = Boolean((useLocation().state as { ready?: boolean } | null)?.ready)
 
   const blocked = gate(data)
   if (blocked) return blocked
@@ -68,11 +70,15 @@ export default function MembersScreen() {
 
   const openSeats = Math.max(0, kameti.memberCap - joined)
   const front = openSeats ? OPEN_FRONT : frontOf(detail, data.uid!, data.period)
+  // Already running on paper: everyone must join before the turns are set, or the dates and pot would change.
+  const running = Boolean(kameti.firstTurnDate)
+  const justMade = ready && openSeats > 0
+  const canSetUp = running ? !openSeats && joined >= 2 : joined >= 2
   return (
     <KametiFrame
       data={data}
-      title={kameti.name}
-      subtitle={turnWords(detail, undefined, data.uid!, data.now).month}
+      title={justMade ? `${kameti.name} is ready` : kameti.name}
+      subtitle={justMade ? (kameti.memberIds.includes(data.uid! as never) ? 'You have the first seat.' : 'Invite your members.') : turnWords(detail, undefined, data.uid!, data.now).month}
       back="/dashboard"
       actions={
         data.isManager && (
@@ -103,9 +109,14 @@ export default function MembersScreen() {
                 <UserPlus className="size-5" /> Invite {openSeats}
               </ButtonLink>
             )}
-            {joined >= 2 && (
+            {justMade && (
+              <ButtonLink to="/dashboard" variant="ghost" className="w-full">
+                Later
+              </ButtonLink>
+            )}
+            {canSetUp && !justMade && (
               <ButtonLink to={`${base}/start`} variant={openSeats ? 'secondary-outline' : 'primary'} className={openSeats ? 'w-full bg-primary-tint' : 'w-full'}>
-                <Play className="size-5" /> {openSeats ? `Start with ${joined}` : 'Start'}
+                <Play className="size-5" /> {running ? 'Set the turns' : openSeats ? `Start with ${joined}` : 'Start'}
               </ButtonLink>
             )}
           </>

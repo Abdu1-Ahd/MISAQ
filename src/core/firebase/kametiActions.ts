@@ -82,12 +82,14 @@ export async function startKameti(kametiId: KametiId, memberOrder: UserId[], fir
 export async function updateKameti(kameti: Pick<Kameti, 'id' | 'managerId' | 'status'>, patch: KametiPatch, members: MemberChanges = {}): Promise<void> {
   const activeFirestore = requireFirestore()
   const reference = doc(activeFirestore, 'kametis', kameti.id)
-  const { managerName, managerPicture, ...settings } = patch
+  const { managerName, managerPicture, firstTurnDate, ...settings } = patch
   const fields = {
     // Members pay the Manager, so that name is kept up to date whether or not the Manager is a member.
     ...(managerName ? { [`memberNames.${kameti.managerId}`]: managerName.slice(0, 80) } : {}),
     ...(managerPicture ? { [`memberPictures.${kameti.managerId}`]: managerPicture } : {}),
     ...settings,
+    // Only before Start: a Kameti already running on paper says when it began. The Rules fix it from then on.
+    ...(firstTurnDate && kameti.status === 'processing' ? { firstTurnDate: Timestamp.fromDate(new Date(firstTurnDate)) } : {}),
     updatedAt: serverTimestamp(),
     version: increment(1),
   }
@@ -185,12 +187,14 @@ async function shareSelf({ id: uid, displayName, picture, phone, phoneShared }: 
 }
 
 /** Manager-only field-level payment update — never rewrites the whole period. */
-export async function markPayment(kametiId: KametiId, periodId: PeriodId, uid: UserId, status: PaymentStatus, by: UserId = uid, at = new Date().toISOString()): Promise<void> {
+export async function markPayment(kametiId: KametiId, periodId: PeriodId, who: UserId | UserId[], status: PaymentStatus, by?: UserId, at = new Date().toISOString()): Promise<void> {
+  // Several people go in one write: a Kameti added part-way has whole past turns to record.
+  const paid = [who].flat().map((uid) => ({ uid, status, at, by: by ?? uid }))
   const activeFirestore = requireFirestore()
   try {
     await updateDoc(doc(activeFirestore, 'kametis', kametiId, 'periods', periodId), {
-      [`payments.${uid}`]: { status, updatedAt: serverTimestamp(), updatedBy: by },
-      history: arrayUnion({ uid, status, at, by }), // append-only (SECURITY §3)
+      ...Object.fromEntries(paid.map((entry) => [`payments.${entry.uid}`, { status, updatedAt: serverTimestamp(), updatedBy: entry.by }])),
+      history: arrayUnion(...paid), // append-only (SECURITY §3)
     })
   } catch (error) {
     throwAsAppError(error)
@@ -282,7 +286,7 @@ export async function processFirebaseOperation(operation: SyncOperation): Promis
       await savePeriodRemote(checked<Period>(firestorePeriodSchema, payload.period))
       return
     case 'markPayment':
-      await markPayment(payload.kametiId as KametiId, payload.periodId as PeriodId, payload.uid as UserId, payload.status as PaymentStatus, (payload.by ?? payload.uid) as UserId, payload.at as string | undefined)
+      await markPayment(payload.kametiId as KametiId, payload.periodId as PeriodId, (payload.uids ?? payload.uid) as UserId | UserId[], payload.status as PaymentStatus, payload.by as UserId | undefined, payload.at as string | undefined)
       return
     case 'saveProfile':
       await saveProfileRemote(payload.profile as UserProfile)

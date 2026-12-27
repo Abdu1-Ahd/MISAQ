@@ -11,7 +11,7 @@ import { toAppError } from '../../core/errors/errorMapping'
 import type { AppErrorCode } from '../../core/errors/AppError'
 import { useIsDesktop } from '../../hooks/useIsDesktop'
 import { useNow } from '../../hooks/useNow'
-import { circleOf, nameIn } from '../dashboard/homeModel'
+import { circleOf, nameIn, longDay } from '../dashboard/homeModel'
 import { eachText } from '../kameti-contributor-view/memberModel'
 import { useAuthStore } from '../auth/authStore'
 import { parseInviteCode } from './inviteCode'
@@ -133,6 +133,7 @@ export default function JoinKametiScreen() {
       <div className="flex flex-col gap-1 pb-2 text-center">
         <h2 className="text-xl font-extrabold">This seat is yours</h2>
         <p className="text-base text-ink-muted">{`${each}${length.startsWith(',') ? '' : ' '}${length}`}</p>
+        {kameti.firstTurnDate && <p className="text-base text-ink-muted">Started on {longDay.format(new Date(kameti.firstTurnDate))}</p>}
         <p className="text-base font-bold text-primary">
           With all {kameti.memberCap} people, you get {formatCurrency(kameti.amount * kameti.memberCap)} on your turn.
         </p>

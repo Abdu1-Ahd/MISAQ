@@ -21,7 +21,7 @@ const april = '2026-04-15T00:00:00.000Z'
 
 describe('a member’s words', () => {
   it('before Start: how many seats are open', () => {
-    const waiting = kameti({ status: 'processing', memberCap: 4 })
+    const waiting = kameti({ status: 'processing', memberCap: 4, firstTurnDate: undefined })
     const words = memberWords(detail(waiting), 'me', new Date(march))
     expect(words).toMatchObject({ big: '3/4', heading: '1 seat is still open', subtitle: 'Waiting to start', line: 'You’ll see your turn date once Tariq starts.' })
     expect(memberWords(detail(waiting), 'me', new Date(march), true)).toMatchObject({ title: 'You’re in', heading: 'You have your seat' })

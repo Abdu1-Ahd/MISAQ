@@ -258,6 +258,24 @@ describe('after Start', () => {
     })
   })
 
+  it('takes a Kameti already running: a past date, then past turns paid in one write', async () => {
+    const past = '2025-11-01T00:00:00.000Z'
+    await seed('k1', server({ memberCap: 3 }))
+    signIn(MANAGER)
+    await updateKameti(stale(), { firstTurnDate: past })
+    await startKameti('k1' as Kameti['id'], order, past, 3)
+    await savePeriodRemote({ ...local, startDate: past, endDate: '2025-12-01T00:00:00.000Z', createdAt: past })
+    await markPayment('k1' as Kameti['id'], local.id, order, 'paid', MANAGER)
+    await period((data) => {
+      expect(data.payments).toMatchObject({ [ALI]: { status: 'paid' }, [LATE]: { status: 'paid' } })
+      expect(data.history).toHaveLength(3)
+    })
+    const kameti = doc(holder.db as never, 'kametis', 'k1')
+    await assertFails(updateDoc(kameti, { firstTurnDate: Timestamp.fromDate(new Date()), version: 4, updatedAt: serverTimestamp() }))
+    signIn(ALI)
+    await assertFails(markPayment('k1' as Kameti['id'], local.id, order, 'pending', ALI))
+  })
+
   it('starts in the order the Manager chose, and a renewal brings the same people', async () => {
     await seed('k1', server())
     signIn(MANAGER)

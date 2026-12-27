@@ -79,6 +79,24 @@ export async function createKameti(user: User, { name = 'Family Kameti', members
   return page.url().split('/').at(-2)!
 }
 
+/** Add a Kameti that is already running: three people, weekly. Returns its id. */
+export async function createRunning(user: User, name: string, firstTurn: string) {
+  const { page } = user
+  await page.goto('/kameti/create')
+  await page.getByRole('radio', { name: /Running/ }).click()
+  await page.getByLabel('Name').fill(name)
+  await page.getByRole('button', { name: 'Next' }).click()
+  const spots = page.getByRole('group', { name: 'Members' }).getByRole('status')
+  for (let value = Number(await spots.innerText()); value > 3; value -= 1) await page.getByRole('button', { name: 'Fewer members' }).click()
+  await page.getByLabel('Total pot').fill('30000')
+  await page.getByRole('radio', { name: 'Weekly' }).click()
+  await page.getByRole('button', { name: 'Next' }).click()
+  await page.getByLabel('First turn date').fill(firstTurn)
+  await page.getByRole('button', { name: 'Create' }).click()
+  await expect(page).toHaveURL(/\/members$/)
+  return page.url().split('/').at(-2)!
+}
+
 /** Opens a person from the Members screen and removes them, answering the question. */
 export async function removeMember(user: User, name: string) {
   await user.page.getByRole('button', { name: new RegExp(`^${name}`) }).click()

@@ -1,4 +1,4 @@
-import { ChoiceGroup, CurrencyInput, RupeeAmount } from '../../components'
+import { ChoiceGroup, CurrencyInput } from '../../components'
 
 export const PRESET_AMOUNTS = [5000, 10000, 20000]
 const OTHER = -1
@@ -37,15 +37,3 @@ export function AmountPicker({ amount, other, onChange, disabled }: { amount: nu
   )
 }
 
-/** "Each turn, the winner gets Rs X" summary card (S-04c). */
-export function PayoutSummary({ members, amount }: { members: number; amount: number }) {
-  return (
-    <div className="rounded-2xl bg-mint-subtle p-4" aria-live="polite">
-      <p className="text-sm text-ink-muted">Each turn, the winner gets</p>
-      <RupeeAmount amount={members * amount} size="lg" className="text-primary" />
-      <p className="text-sm text-ink-muted">
-        {members} members × <span className="tnum">Rs {amount.toLocaleString('en-IN')}</span>
-      </p>
-    </div>
-  )
-}
