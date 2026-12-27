@@ -8,6 +8,7 @@ import { toAppError } from '../../core/errors/errorMapping'
 import type { AppErrorCode } from '../../core/errors/AppError'
 import { frequencyLabel } from '../kameti-shared/useKameti'
 import { useAuthStore } from '../auth/authStore'
+import { parseInviteCode } from './inviteCode'
 import type { UserId } from '../../types/common'
 
 // Our own validation messages are written for people; Firebase's are not.
@@ -20,7 +21,9 @@ function joinFailure(code: AppErrorCode, message: string): string {
 
 /** S-08 Join from an invite link (/join/:id): see the terms, then Join or Decline (task T1). */
 export default function JoinKametiScreen() {
-  const { id } = useParams()
+  const params = useParams()
+  // A code typed into the address bar may be in small letters or have a dash.
+  const id = params.id && (parseInviteCode(params.id) ?? params.id)
   const uid = useAuthStore((state) => state.uid) as UserId | null
   const navigate = useNavigate()
   const pane = usePane()

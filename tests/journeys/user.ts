@@ -79,12 +79,19 @@ export async function createKameti(user: User, { name = 'Family Kameti', members
   return page.url().split('/').at(-2)!
 }
 
-/** Opens the Invite sheet and reads the link a friend would receive (as a path on this server). */
+/** Opens a person from the Members screen and removes them, answering the question. */
+export async function removeMember(user: User, name: string) {
+  await user.page.getByRole('button', { name: new RegExp(`^${name}`) }).click()
+  await user.page.getByRole('button', { name: `Remove ${name}` }).click()
+  await user.page.getByRole('dialog').getByRole('button', { name: 'Remove', exact: true }).click()
+}
+
+/** Opens the Invite screen and reads the link a friend would receive (as a path on this server). */
 export async function inviteLink(user: User) {
-  await user.page.getByRole('button', { name: 'Invite', exact: true }).click()
+  await user.page.getByRole('link', { name: /^Invite \d+$/ }).click()
   const qr = user.page.getByRole('img', { name: /^QR code for/ })
   const link = (await qr.getAttribute('alt'))!.replace('QR code for ', '')
-  await user.page.getByRole('button', { name: 'Close' }).click()
+  await user.page.getByRole('link', { name: 'Back' }).click()
   return new URL(link).pathname
 }
 
@@ -97,7 +104,7 @@ export async function join(user: User, link: string) {
 export async function start(manager: User, id: string) {
   await manager.page.goto(`/kameti/${id}/start`)
   await manager.page.getByRole('button', { name: 'Start', exact: true }).click()
-  await manager.page.getByRole('dialog').getByRole('button', { name: 'Start' }).click()
+  await manager.page.getByRole('dialog').getByRole('button', { name: /^Start/ }).click()
   await expect(manager.page).toHaveURL(/\/(manager|payments)$/)
 }
 

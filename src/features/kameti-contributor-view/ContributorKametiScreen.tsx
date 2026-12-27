@@ -118,7 +118,7 @@ function MyPayment({ data, period }: { data: KametiData; period: Period }) {
 
 /** PRD F-22: everyone's status this turn, and the earlier turns. Read-only. */
 function WhoPaid({ data, period }: { data: KametiData; period: Period }) {
-  const { kameti, periods } = data.detail!
+  const { kameti } = data.detail!
   const { paid, total, roster } = paymentSummary(kameti, period, data.now)
 
   return (
@@ -142,7 +142,7 @@ function WhoPaid({ data, period }: { data: KametiData; period: Period }) {
       </ul>
       <h2 className="pb-2 text-base font-semibold text-ink">History</h2>
       <div className="pb-4">
-        <HistoryList kameti={kameti} periods={periods} now={data.now} nameOf={data.nameOf} />
+        <HistoryList detail={data.detail!} now={data.now} nameOf={data.nameOf} />
       </div>
     </details>
   )

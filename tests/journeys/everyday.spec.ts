@@ -1,6 +1,6 @@
 // What a Manager and members do in an ordinary month, each on their own phone.
 import { expect, test } from '@playwright/test'
-import { createKameti, inviteLink, join, newAccount, onboard, overflowsSideways, payer, phone, signIn, start, synced, type User } from './user'
+import { createKameti, inviteLink, join, newAccount, onboard, overflowsSideways, payer, removeMember, phone, signIn, start, synced, type User } from './user'
 
 test('A1 first visit: when Google cannot be reached, the message is in plain words', async ({ browser }) => {
   const user = await phone(browser, 'Ayesha')
@@ -34,7 +34,7 @@ test('B1–F3 a Kameti from creation to the first payments', async ({ browser })
 
   const bilal = await newAccount(browser, 'Bilal')
   await join(bilal, link)
-  await expect(manager.page.getByText('All spots filled')).toBeVisible()
+  await expect(manager.page.getByText(/^All \d+ joined$/)).toBeVisible()
 
   const late = await newAccount(browser, 'Late')
   await late.page.goto(link)
@@ -79,7 +79,7 @@ test('G1–G4 changes in the middle of a cycle', async ({ browser }) => {
   await join(omar, link)
   const hina = await newAccount(browser, 'Hina')
   await join(hina, link)
-  await expect(manager.page.getByText('All spots filled')).toBeVisible()
+  await expect(manager.page.getByText(/^All \d+ joined$/)).toBeVisible()
   await start(manager, id)
   await synced(manager)
 
@@ -101,8 +101,7 @@ test('G1–G4 changes in the middle of a cycle', async ({ browser }) => {
   await hina.page.goto(`/kameti/${id}/contributor`)
   await expect(hina.page.getByText(/Turn 3 of 3/)).toBeVisible()
   await manager.page.goto(`/kameti/${id}/members`)
-  await manager.page.getByRole('button', { name: 'Remove Hina' }).click()
-  await manager.page.getByRole('button', { name: 'Remove', exact: true }).click()
+  await removeMember(manager, 'Hina')
   await synced(manager)
   await expect.soft(hina.page.getByText('You don’t have a seat here'), 'G3 the removed person loses the open screen').toBeVisible()
   await hina.page.goto('/dashboard')
@@ -130,14 +129,14 @@ test('H1–H4 months pass: next turn, finish, archive, renew', async ({ browser 
   const link = await inviteLink(manager)
   const zain = await newAccount(browser, 'Zain')
   await join(zain, link)
-  await expect(manager.page.getByText('All spots filled')).toBeVisible()
+  await expect(manager.page.getByText(/^All \d+ joined$/)).toBeVisible()
   await start(manager, id)
   await synced(manager)
 
   await age(manager, id, 8)
   await manager.page.goto(`/kameti/${id}/payments`)
   await expect(manager.page.getByRole('heading', { level: 1 })).toBeVisible()
-  await expect(manager.page.getByText('0/2'), 'H1 a new turn opens with nobody paid').toBeVisible()
+  await expect(manager.page.getByText('0 of 2 paid'), 'H1 a new turn opens with nobody paid').toBeVisible()
   await synced(manager)
   await manager.page.goto(`/kameti/${id}/history`)
   await expect(manager.page.locator('details')).toHaveCount(2)
@@ -157,9 +156,26 @@ test('H1–H4 months pass: next turn, finish, archive, renew', async ({ browser 
   await manager.page.getByRole('button', { name: 'Next' }).click()
   await manager.page.getByRole('button', { name: 'Next' }).click()
   await manager.page.getByRole('button', { name: 'Create' }).click()
-  await expect(manager.page.getByText('All spots filled')).toBeVisible()
+  await expect(manager.page.getByText(/^All \d+ joined$/)).toBeVisible()
   await synced(manager)
   await zain.page.goto('/dashboard')
   await expect(zain.page.getByRole('link', { name: /Weekly Circle/ }), 'H4 Zain is in the new one without a link').toContainText('Starts soon')
   for (const user of [manager, zain]) expect.soft(user.problems, `${user.name} console`).toEqual([])
+})
+
+test('a person joins by typing the short code read out to them', async ({ browser }) => {
+  const manager = await newAccount(browser, 'Nadia')
+  await createKameti(manager, { name: 'Code Circle', members: 3 })
+  await synced(manager)
+  await manager.page.getByRole('link', { name: /^Invite \d+$/ }).click()
+  const code = await manager.page.getByTestId('invite-code').innerText()
+  expect(code).toMatch(/^\w{4}-\w{4}$/)
+
+  const member = await newAccount(browser, 'Waqar')
+  await member.page.goto('/join')
+  // Typed in small letters with a space, as someone hearing it over the phone might.
+  await member.page.getByLabel('Invite link or code').fill(code.toLowerCase().replace('-', ' '))
+  await member.page.getByRole('button', { name: 'Continue' }).click()
+  await member.page.getByRole('button', { name: 'Join', exact: true }).click()
+  await expect(member.page).toHaveURL(/\/contributor$/)
 })

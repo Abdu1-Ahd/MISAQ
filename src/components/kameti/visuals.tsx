@@ -1,5 +1,3 @@
-import type { ReactNode } from 'react'
-import { Check, Clock, Plus, Star } from 'lucide-react'
 import { dayOfMonth, shortMonth } from '../../core/dates/dateUtils'
 import { cn } from '../../utils/cn'
 
@@ -34,66 +32,6 @@ export function ProgressBar({ value, max, className }: { value: number; max: num
       className={cn('h-2 w-full overflow-hidden rounded-full bg-mint-border', className)}
     >
       <div className="h-full rounded-full bg-primary transition-[width]" style={{ width: `${max ? (value / max) * 100 : 0}%` }} />
-    </div>
-  )
-}
-
-export type CircleTone = 'member' | 'paid' | 'pending' | 'open' | 'self'
-
-const circleTones: Record<CircleTone, string> = {
-  member: 'border-border-cool bg-mint-subtle text-ink',
-  self: 'border-primary bg-mint-subtle text-ink',
-  paid: 'border-success bg-success-light text-ink',
-  pending: 'border-amber-accent bg-amber-light text-ink',
-  open: 'border-dashed border-border-cool bg-transparent text-ink-muted',
-}
-
-const circleMarks: Partial<Record<CircleTone, ReactNode>> = {
-  paid: <Check className="size-3" strokeWidth={3} />,
-  pending: <Clock className="size-3" strokeWidth={3} />,
-  self: <Star className="size-3" strokeWidth={3} />,
-}
-
-const markTones: Partial<Record<CircleTone, string>> = { paid: 'bg-success', pending: 'bg-amber-accent', self: 'bg-primary' }
-
-/** Numbered member circle used by the lobby (S-05) and payment grid (S-10). */
-export function NumberCircle({
-  number,
-  name,
-  tone,
-  caption,
-  onClick,
-  label,
-}: {
-  number?: number
-  name: string
-  tone: CircleTone
-  caption?: ReactNode
-  onClick?: () => void
-  label?: string
-}) {
-  const body = (
-    <>
-      <span className={cn('relative flex size-16 items-center justify-center rounded-full border-[2.5px] text-2xl font-bold tnum', circleTones[tone])}>
-        {tone === 'open' ? <Plus className="size-6" /> : number}
-        {circleMarks[tone] && (
-          <span aria-hidden className={cn('absolute -right-0.5 -bottom-0.5 flex size-5 items-center justify-center rounded-full text-white ring-2 ring-canvas', markTones[tone])}>
-            {circleMarks[tone]}
-          </span>
-        )}
-      </span>
-      <span className={cn('line-clamp-2 wrap-anywhere max-w-full text-center text-base font-semibold', tone === 'open' ? 'text-ink-muted' : 'text-ink')}>{name}</span>
-      {caption && <span className="text-sm font-bold text-amber-dark">{caption}</span>}
-    </>
-  )
-  const classes = 'flex min-w-0 flex-col items-center gap-1 rounded-xl p-1'
-  return onClick ? (
-    <button type="button" onClick={onClick} aria-label={label} className={cn(classes, 'active:scale-95 transition-transform')}>
-      {body}
-    </button>
-  ) : (
-    <div className={classes} aria-label={label}>
-      {body}
     </div>
   )
 }

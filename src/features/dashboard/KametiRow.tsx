@@ -22,7 +22,7 @@ export function KametiRow({ row, chevron, action }: { row: Omit<Row, 'id'>; chev
   )
 }
 
-function Ring({ text, share }: { text: string; share: number }) {
+export function Ring({ text, share }: { text: string; share: number }) {
   return (
     <span aria-hidden className="relative flex size-13 shrink-0 items-center justify-center text-sm font-bold text-primary">
       <svg viewBox="0 0 36 36" className="absolute inset-0 -rotate-90">

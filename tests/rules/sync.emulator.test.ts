@@ -2,8 +2,8 @@
 import 'fake-indexeddb/auto'
 import { readFileSync } from 'node:fs'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing'
-import { doc, getDoc, setDoc, updateDoc, serverTimestamp } from 'firebase/firestore'
+import { initializeTestEnvironment, type RulesTestEnvironment, assertFails } from '@firebase/rules-unit-testing'
+import { doc, getDoc, setDoc, updateDoc, serverTimestamp, Timestamp } from 'firebase/firestore'
 import { database } from '../../src/core/db/database'
 import { kametiRepository } from '../../src/core/repository/kametiRepository'
 import { discardFailed, processQueue, watchSyncCounts } from '../../src/core/sync/syncEngine'
@@ -164,6 +164,29 @@ describe('invite links', () => {
     expect(await openInvite(token, ALI)).toBeUndefined()
     signIn(MANAGER)
     expect(await currentInvite('k1', MANAGER)).not.toBe(token)
+  })
+
+  it('makes an 8-letter code, which another organiser cannot write over', async () => {
+    await seed('k1', server({ memberIds: [MANAGER], memberNames: { [MANAGER]: 'Manager' } }))
+    await seed('k2', server({ managerId: ALI }))
+    signIn(MANAGER)
+    const token = await currentInvite('k1', MANAGER)
+    expect(token).toMatch(/^[A-HJ-NP-Z2-9]{8}$/)
+
+    signIn(ALI)
+    const stolen = { kametiId: 'k2', createdBy: ALI, status: 'active', createdAt: serverTimestamp(), expiresAt: Timestamp.fromMillis(Date.now() + 86_400_000) }
+    await assertFails(setDoc(doc(testEnv.authenticatedContext(ALI).firestore(), 'invites', token), stolen))
+    expect(await openInvite(token, ALI)).toMatchObject({ name: 'Family Committee' })
+  })
+
+  it('still opens an older long link, and makes a short code beside it', async () => {
+    const old = 'b3BlbmVkLWxvbmctYWdv_x1'
+    await seed('k1', server({ memberIds: [MANAGER], memberNames: { [MANAGER]: 'Manager' } }))
+    await testEnv.withSecurityRulesDisabled(async (ctx) => void (await setDoc(doc(ctx.firestore(), 'invites', old), { kametiId: 'k1', createdBy: MANAGER, status: 'active', createdAt: serverTimestamp(), expiresAt: Timestamp.fromMillis(Date.now() + 86_400_000) })))
+    signIn(MANAGER)
+    expect(await currentInvite('k1', MANAGER)).toHaveLength(8)
+    signIn(ALI)
+    expect(await openInvite(old, ALI)).toMatchObject({ name: 'Family Committee' })
   })
 
   it('turns the link off even when the removal itself then fails, and a retry finishes it', async () => {

@@ -7,7 +7,7 @@ import { cn } from '../../utils/cn'
  * Every screen: the circle, and the sheet with the words and buttons. On a phone the sheet is
  * at the bottom; on a computer it is on the right. `socket` is the person on the sheet's edge.
  */
-export function CircleScreen({ title, subtitle, back, actions, circle, socket, circleClassName, footer, children }: {
+export function CircleScreen({ title, subtitle, back, actions, circle, socket, circleClassName, footer, top, children }: {
   title?: string
   subtitle?: string
   back?: string
@@ -19,6 +19,8 @@ export function CircleScreen({ title, subtitle, back, actions, circle, socket, c
   circleClassName?: string
   /** Buttons that stay in sight: the bottom on a phone, the top of the sheet on a computer. */
   footer?: ReactNode
+  /** A computer sheet that starts at the top, for lists and tabs that must not jump. */
+  top?: boolean
   children: ReactNode
 }) {
   return (
@@ -39,7 +41,7 @@ export function CircleScreen({ title, subtitle, back, actions, circle, socket, c
           )}
           {title && (
             <div className="relative z-10 px-4">
-              <h1 className="text-2xl font-extrabold">{title}</h1>
+              <h1 className="text-2xl font-extrabold wrap-anywhere">{title}</h1>
               {subtitle && <p className="text-base text-on-primary-soft">{subtitle}</p>}
             </div>
           )}
@@ -53,8 +55,9 @@ export function CircleScreen({ title, subtitle, back, actions, circle, socket, c
           )}
           <div
             className={cn(
-              'flex min-h-0 flex-col gap-2 px-4 lg:mx-auto lg:my-auto lg:w-full lg:max-w-md lg:overflow-y-auto lg:px-16 lg:py-6',
+              'flex min-h-0 flex-col gap-2 px-4 lg:mx-auto lg:w-full lg:max-w-md lg:overflow-y-auto lg:px-16 lg:py-6',
               socket ? 'pt-13' : 'pt-6',
+              top ? 'lg:flex-1 lg:pt-6' : 'lg:my-auto',
               !footer && 'pb-[calc(env(safe-area-inset-bottom)+1rem)]',
             )}
           >

@@ -21,6 +21,7 @@ const StartScreen = lazy(() => import('../features/kameti-manager-view/StartScre
 const PaymentsScreen = lazy(() => import('../features/kameti-manager-view/PaymentsScreen'))
 const HistoryScreen = lazy(() => import('../features/kameti-manager-view/HistoryScreen'))
 const EditKametiScreen = lazy(() => import('../features/kameti-manager-view/EditKametiScreen'))
+const InviteScreen = lazy(() => import('../features/kameti-manager-view/InviteScreen'))
 const ContributorKametiScreen = lazy(() => import('../features/kameti-contributor-view/ContributorKametiScreen'))
 const TurnsScreen = lazy(() => import('../features/kameti-contributor-view/TurnsScreen'))
 
@@ -38,6 +39,13 @@ const routes: RouteList = [
   // Circle screens lay out phone and computer themselves.
   ['/dashboard', HomeScreen],
   ['/kameti/:id/turns', TurnsScreen],
+  ['/kameti/:id/manager', ManagerKametiScreen],
+  ['/kameti/:id/members', MembersScreen],
+  ['/kameti/:id/invite', InviteScreen],
+  ['/kameti/:id/start', StartScreen],
+  ['/kameti/:id/payments', PaymentsScreen],
+  ['/kameti/:id/history', HistoryScreen],
+  ['/kameti/:id/edit', EditKametiScreen],
 ]
 
 /** Desktop: code entry beside the invite preview (JoinLayout); phones: one screen at a time. */
@@ -46,16 +54,8 @@ const joinRoutes: RouteList = [
   ['/join/:id', JoinKametiScreen],
 ]
 
-/** The older Kameti screens: under a top bar on desktop (DesktopLayout); full screen on phones. */
-const kametiRoutes: RouteList = [
-  ['/kameti/:id/manager', ManagerKametiScreen],
-  ['/kameti/:id/members', MembersScreen],
-  ['/kameti/:id/start', StartScreen],
-  ['/kameti/:id/payments', PaymentsScreen],
-  ['/kameti/:id/history', HistoryScreen],
-  ['/kameti/:id/edit', EditKametiScreen],
-  ['/kameti/:id/contributor', ContributorKametiScreen],
-]
+/** The member's screen, still the older design: under a top bar on desktop (DesktopLayout). */
+const olderRoutes: RouteList = [['/kameti/:id/contributor', ContributorKametiScreen]]
 
 export function AppRouter() {
   useScreenChange()
@@ -75,7 +75,7 @@ export function AppRouter() {
           ))}
         </Route>
         <Route element={<DesktopLayout />}>
-          {kametiRoutes.map(([path, Screen]) => (
+          {olderRoutes.map(([path, Screen]) => (
             <Route key={path} path={path} element={page(Screen)} />
           ))}
         </Route>

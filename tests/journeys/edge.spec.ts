@@ -1,6 +1,6 @@
 // Things real people do that nobody designs for: no signal, two phones, double taps, old links, the Back button.
 import { expect, test, type Browser } from '@playwright/test'
-import { createKameti, inviteLink, join, newAccount, onboard, payer, phone, phones, signIn, start, synced, watch, type User } from './user'
+import { createKameti, inviteLink, join, newAccount, onboard, payer, phone, phones, removeMember, signIn, start, synced, watch, type User } from './user'
 
 test.afterEach(({}, info) => {
   for (const user of phones.splice(0)) for (const problem of new Set(user.problems)) console.log(`[${info.title.split(' ')[0]} ${user.name}] ${problem}`)
@@ -14,7 +14,7 @@ async function running(browser: Browser, names: [string, string], options: Param
   const link = await inviteLink(manager)
   const member = await newAccount(browser, names[1])
   await join(member, link)
-  await expect(manager.page.getByText('All spots filled')).toBeVisible()
+  await expect(manager.page.getByText(/^All \d+ joined$/)).toBeVisible()
   await start(manager, id)
   await synced(manager)
   return { manager, member, id, link }
@@ -96,12 +96,12 @@ test.describe('I — no signal', () => {
     await manager.page.getByRole('button', { name: 'Next' }).click()
     await manager.page.getByRole('button', { name: 'Create' }).click()
     await expect(manager.page, 'I2 create works with no signal').toHaveURL(/\/members$/)
-    await manager.page.getByRole('button', { name: 'Invite', exact: true }).click()
+    await manager.page.getByRole('link', { name: /^Invite \d+$/ }).click()
     await expect.soft(manager.page.getByText('Could not get the link'), 'I2 invite explains it needs a connection').toBeVisible()
-    await manager.page.getByRole('button', { name: 'Close' }).click()
+    await manager.page.getByRole('link', { name: 'Back' }).click()
     await manager.context.setOffline(false)
     await synced(manager)
-    await manager.page.getByRole('button', { name: 'Invite', exact: true }).click()
+    await manager.page.getByRole('link', { name: /^Invite \d+$/ }).click()
     await expect(manager.page.getByRole('img', { name: /^QR code for/ }), 'I2 invite works afterwards').toBeVisible()
   })
 
@@ -136,7 +136,7 @@ test.describe('J — two phones', () => {
     })
     await other.page.goto(`/kameti/${id}/manager`)
     await signIn(other)
-    await expect(other.page.getByRole('link', { name: /^Payments/ })).toBeVisible()
+    await expect(other.page.getByRole('link', { name: /^(All \d+|Payments)$/ })).toBeVisible()
     const saw = await other.page.evaluate(() => Object.keys(sessionStorage).filter((key) => key.startsWith('saw ')))
     expect(saw, 'J1 messages that flashed while loading').toEqual([])
   })
@@ -257,8 +257,8 @@ test.describe('K — misuse and loopholes', () => {
     await createKameti(manager, { members: 3 })
     await synced(manager)
     const old = await inviteLink(manager)
-    await manager.page.getByRole('button', { name: 'Invite', exact: true }).click()
-    await manager.page.getByRole('button', { name: 'Make a new link' }).click()
+    await manager.page.getByRole('link', { name: /^Invite \d+$/ }).click()
+    await manager.page.getByRole('button', { name: 'New link' }).click()
     await expect(manager.page.getByText('New link made')).toBeVisible()
     const fresh = new URL((await manager.page.getByRole('img', { name: /^QR code for/ }).getAttribute('alt'))!.replace('QR code for ', '')).pathname
     const member = await newAccount(browser, 'Parveen')
@@ -303,8 +303,7 @@ test.describe('K — misuse and loopholes', () => {
     const link = await inviteLink(manager)
     const member = await newAccount(browser, 'Vania')
     await join(member, link)
-    await manager.page.getByRole('button', { name: 'Remove Vania' }).click()
-    await manager.page.getByRole('button', { name: 'Remove', exact: true }).click()
+    await removeMember(manager, 'Vania')
     await synced(manager)
     await manager.page.goto(`/kameti/${id}/members`)
     const again = await inviteLink(manager)
@@ -337,7 +336,7 @@ test.describe('K — misuse and loopholes', () => {
     await join(first, link)
     const second = await newAccount(browser, 'Bushra')
     await join(second, link)
-    await expect(manager.page.getByText('All spots filled')).toBeVisible()
+    await expect(manager.page.getByText(/^All \d+ joined$/)).toBeVisible()
     await start(manager, id)
     await synced(manager)
     await expect.soft(first.page.getByRole('region', { name: 'Your payment this turn' }), 'K9 member is told whom to pay').toContainText('to Zara')

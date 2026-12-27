@@ -1,6 +1,6 @@
 // Who can see a phone number: only people in the same Kameti, for as long as they are in it.
 import { expect, test } from '@playwright/test'
-import { createKameti, inviteLink, join, newAccount, onboard, phone, signIn, synced, type User } from './user'
+import { createKameti, inviteLink, join, newAccount, onboard, phone, signIn, synced, type User, removeMember } from './user'
 
 /** What the server holds, read as the owner of the emulator. */
 async function numbers(user: User, id: string): Promise<string[]> {
@@ -42,8 +42,7 @@ test('a number is seen inside the Kameti, follows a change, and goes with the pe
   await expect(zara.page.getByText('0322 2222222')).toBeVisible()
 
   await manager.page.goto(`/kameti/${id}/members`)
-  await manager.page.getByRole('button', { name: 'Remove Omar' }).click()
-  await manager.page.getByRole('button', { name: 'Remove', exact: true }).click()
+  await removeMember(manager, 'Omar')
   await synced(manager)
   await expect.poll(() => numbers(manager, id)).toEqual(['+923001234567', '+923001234567'])
   await omar.page.goto('/dashboard')

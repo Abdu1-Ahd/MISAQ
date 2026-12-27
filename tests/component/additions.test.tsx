@@ -51,7 +51,7 @@ const payments = () => show(`/kameti/${GULSHAN}/payments`, '/kameti/:id/payments
 
 it('Payments: a WhatsApp reminder names who is still due, and no phone number', async () => {
   payments()
-  const link = await screen.findByRole('link', { name: 'Remind on WhatsApp' })
+  const link = await screen.findByRole('link', { name: 'Remind' })
   expect(link.getAttribute('href')).toMatch(/^https:\/\/wa\.me\/\?text=/)
   const text = decodeURIComponent(link.getAttribute('href')!.split('text=')[1]!)
   expect(text).toMatch(/^\w+: 8 of 10 paid\. Still due: Hamza, Iqra\.$/)
@@ -62,8 +62,8 @@ it('Payments: no reminder when everyone has paid', async () => {
     for (const record of Object.values(period.payments)) record.status = 'paid'
   })
   payments()
-  await screen.findByText('10/10')
-  expect(screen.queryByRole('link', { name: 'Remind on WhatsApp' })).toBeNull()
+  await screen.findByText('10 of 10 paid')
+  expect(screen.queryByRole('link', { name: 'Remind' })).toBeNull()
 })
 
 it('Members: after Start each person shows the date of their turn', async () => {
@@ -81,13 +81,14 @@ it('History: a turn opens to who paid, who is pending and the changes, and still
   const turns = await screen.findAllByRole('group')
   const oldest = turns.at(-1)!
   await userEvent.click(oldest.querySelector('summary')!)
-  expect(within(oldest).getByText(/Paid \(10\)/)).toBeTruthy()
+  expect(within(oldest).getByText('10 of 10 paid')).toBeTruthy()
+  expect(within(oldest).queryByRole('heading', { name: 'Still due' })).toBeNull()
   expect(oldest.textContent).toMatch(/Ali marked Paid/)
   expect(within(oldest).getByRole('link', { name: /paid\. Open$/ }).getAttribute('href')).toBe(`/kameti/${GULSHAN}/payments?turn=0`)
   const newest = turns[0]!
   await userEvent.click(newest.querySelector('summary')!)
-  expect(within(newest).getByText(/Pending \(2\)/)).toBeTruthy()
-  expect(within(newest).getByText('Hamza, Iqra')).toBeTruthy()
+  const due = within(newest).getByRole('heading', { name: 'Still due' }).parentElement!
+  expect(within(due).getAllByRole('listitem').map((row) => row.textContent)).toEqual([expect.stringContaining('Hamza'), expect.stringContaining('Iqra')])
   expect(within(newest).getByText('No changes recorded.')).toBeTruthy()
 })
 

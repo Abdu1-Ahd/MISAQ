@@ -1,65 +1,83 @@
 import { useState } from 'react'
-import { Link, Navigate, useParams } from 'react-router-dom'
-import { MoreHorizontal } from 'lucide-react'
-import { BarButton, BottomSheet, Screen, SpeakButton, usePane, ButtonLink } from '../../components'
-import { formatCurrency } from '../../core/currency/formatCurrency'
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { CalendarDays, ChevronRight, MoreHorizontal, Users } from 'lucide-react'
+import { BarButton, BottomSheet } from '../../components'
+import { useIsDesktop } from '../../hooks/useIsDesktop'
 import { gate } from '../kameti-shared/gate'
-import { isFinished, paymentSummary, turnAmount, useKameti } from '../kameti-shared/useKameti'
-import { TurnSummary } from './managerPane'
+import { isFinished, useKameti } from '../kameti-shared/useKameti'
+import { PersonView } from './PersonView'
+import { BigCircle, KametiFrame, SheetSeat, SyncNote } from './KametiFrame'
+import { PaymentRows, Remind } from './people'
+import { useOpenPerson } from './useOpenPerson'
+import { frontOf, turnWords } from './managerModel'
 
-/** S-09 Manager hub (+ S-09b menu): this turn's collection and who receives it. Desktop opens the Payments tab instead. */
+/** One Kameti as its organiser opens it (Figma M1-M4): who still has to pay, and Got it. Computers open the Payments tab. */
 export default function ManagerKametiScreen() {
   const { id } = useParams()
   const data = useKameti(id)
-  const pane = usePane()
+  const desktop = useIsDesktop()
+  const navigate = useNavigate()
+  const [params] = useSearchParams()
+  const open = useOpenPerson(id!)
   const [menuOpen, setMenuOpen] = useState(false)
 
   const blocked = gate(data, true)
   if (blocked) return blocked
-  const { kameti } = data.detail!
-  if (kameti.status === 'processing') return <Navigate to={`/kameti/${kameti.id}/members`} replace />
-  if (pane) return <Navigate to={`/kameti/${kameti.id}/payments`} replace />
-
-  const { paid, total } = paymentSummary(kameti, data.period, data.now)
-  const holder = data.currentTurn && data.nameOf(data.currentTurn.userId)
-  const payout = turnAmount(kameti, data.period) * total
+  const detail = data.detail!
+  const { kameti } = detail
   const base = `/kameti/${kameti.id}`
+  const person = params.get('person')
+  if (person) return <PersonView data={data} person={person} />
+  if (kameti.status === 'processing') return <Navigate to={`${base}/members`} replace />
+  if (desktop) return <Navigate to={`${base}/payments`} replace />
 
+  const words = turnWords(detail, data.period, data.uid!, data.now)
+  const front = frontOf(detail, data.uid!, data.period)
   const menu = [
-    { label: 'Members', to: `${base}/members` },
-    { label: 'Payments as list', to: `${base}/payments?view=list` },
-    { label: 'Payment history', to: `${base}/history` },
+    { label: 'Members and turns', to: `${base}/members` },
+    { label: 'Show payments as a list', to: `${base}/payments` },
+    { label: 'History', to: `${base}/history` },
     { label: 'Edit details', to: `${base}/edit` },
   ]
 
   return (
-    <Screen
+    <KametiFrame
+      data={data}
       title={kameti.name}
+      subtitle={words.month}
       back="/dashboard"
       actions={
-        <>
-          <SpeakButton text={`${kameti.name}. ${paid} of ${total} paid.${holder ? ` ${holder} gets ${formatCurrency(payout)} this turn.` : ''}`} />
-          <BarButton label="More options" onClick={() => setMenuOpen(true)}>
-            <MoreHorizontal />
-          </BarButton>
-        </>
+        <BarButton label="More options" onClick={() => setMenuOpen(true)}>
+          <MoreHorizontal />
+        </BarButton>
       }
-      footer={
-        <ButtonLink to={`${base}/payments`} className="w-full">Payments {paid}/{total}</ButtonLink>
-      }
+      circle={<BigCircle data={data} front={front} onMore={() => navigate(`${base}/payments`)} />}
+      socket={<SheetSeat detail={detail} id={front} data={data} />}
     >
-      <TurnSummary data={data} />
+      <div className="text-center">
+        <p className="tnum text-2xl font-extrabold">{words.amount}</p>
+        <p className="flex items-center justify-center gap-2 text-base text-ink-muted">
+          <CalendarDays className="size-5 shrink-0" /> {words.who}
+        </p>
+      </div>
       {isFinished(kameti, data.now) && <p className="text-center text-base text-ink-muted">All turns are done. This Kameti is in the Archive.</p>}
+      {data.period && <PaymentRows detail={detail} period={data.period} uid={data.uid!} now={data.now} limit={2} onOpen={open} />}
+      <SyncNote />
+      {data.period && <Remind detail={detail} period={data.period} now={data.now} />}
+      <Link to={`${base}/payments`} className="touch-target flex items-center justify-center gap-2 rounded-button text-base font-bold text-primary">
+        <Users className="size-5" /> All {kameti.memberOrder.length}
+      </Link>
 
-      <BottomSheet open={menuOpen} onClose={() => setMenuOpen(false)} title="Options">
+      <BottomSheet open={menuOpen} onClose={() => setMenuOpen(false)} title={kameti.name}>
         <nav className="flex flex-col">
           {menu.map((entry) => (
-            <Link key={entry.to} to={entry.to} className="flex min-h-12 w-full items-center px-1 text-left text-base font-medium text-ink">
+            <Link key={entry.to} to={entry.to} className="flex min-h-14 w-full items-center justify-between gap-3 border-b border-border-subtle text-base font-bold text-ink last:border-b-0">
               {entry.label}
+              <ChevronRight className="size-5 shrink-0 text-primary" />
             </Link>
           ))}
         </nav>
       </BottomSheet>
-    </Screen>
+    </KametiFrame>
   )
 }

@@ -57,7 +57,7 @@ test('V1 awkward names and the largest amount', async ({ browser }) => {
     await join(member, link)
     members.push(member)
   }
-  await expect(manager.page.getByText('All spots filled')).toBeVisible()
+  await expect(manager.page.getByText('All 4 joined')).toBeVisible()
   await look(manager, 'start', `/kameti/${id}/start`)
   const longest = 'Abdurrehmanmuhammadsiddiquichaudhrysahibzada'
   const reachable = async (path: string, button: string, role: 'button' | 'combobox' = 'button') => {
@@ -71,7 +71,9 @@ test('V1 awkward names and the largest amount', async ({ browser }) => {
   await reachable(`/kameti/${id}/start`, `Position of ${longest}`, 'combobox')
   await start(manager, id)
   await synced(manager)
-  await reachable(`/kameti/${id}/members`, `Remove ${longest}`)
+  await manager.page.goto(`/kameti/${id}/members`)
+  await manager.page.getByRole('button', { name: new RegExp(`^${longest}`) }).click()
+  await reachable(manager.page.url(), `Remove ${longest}`)
   for (const [label, path] of [
     ['dashboard', '/dashboard'],
     ['manager', `/kameti/${id}/manager`],
@@ -106,7 +108,7 @@ test('V2 a Kameti of 100', async ({ browser }) => {
   })
   expect(response.ok()).toBe(true)
   await manager.page.goto(`/kameti/${id}/members`)
-  await expect(manager.page.getByText('All spots filled')).toBeVisible()
+  await expect(manager.page.getByText('All 100 joined')).toBeVisible()
   await look(manager, 'hundred-start', `/kameti/${id}/start`)
   await start(manager, id)
   await synced(manager)

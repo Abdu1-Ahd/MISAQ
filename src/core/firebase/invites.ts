@@ -3,6 +3,7 @@ import { AppError } from '../errors/AppError'
 import { toAppError } from '../errors/errorMapping'
 import { firestore } from './firestore'
 import { fetchKameti } from './remoteSync'
+import { isShortCode, newInviteCode } from '../../utils/inviteCode'
 import type { Kameti } from '../../types/kameti'
 
 // PRD F-42: 7 days. An hour short, so a phone clock running ahead does not trip the Rules' limit.
@@ -16,19 +17,26 @@ const requireFirestore = () => {
 const activeInvites = (kametiId: string, managerId: string) =>
   getDocsFromServer(query(collection(requireFirestore(), 'invites'), where('createdBy', '==', managerId), where('kametiId', '==', kametiId), where('status', '==', 'active')))
 
-/** The Manager's current link token; makes one when none is live. */
+/** The Manager's current short code; makes one when none is live. Older long links keep working beside it. */
 export async function currentInvite(kametiId: string, managerId: string): Promise<string> {
-  const live = (await activeInvites(kametiId, managerId)).docs.find((entry) => (entry.data().expiresAt as Timestamp).toMillis() > Date.now())
+  const live = (await activeInvites(kametiId, managerId)).docs.find((entry) => isShortCode(entry.id) && (entry.data().expiresAt as Timestamp).toMillis() > Date.now())
   if (live) return live.id
-  const token = crypto.randomUUID()
-  await setDoc(doc(requireFirestore(), 'invites', token), {
-    kametiId,
-    createdBy: managerId,
-    status: 'active',
-    createdAt: serverTimestamp(),
-    expiresAt: Timestamp.fromMillis(Date.now() + INVITE_LIFE_MS),
-  })
-  return token
+  // The Rules refuse to write over an existing code, so a clash cannot take someone's invite: try another.
+  for (let attempt = 1; ; attempt += 1) {
+    const token = newInviteCode()
+    try {
+      await setDoc(doc(requireFirestore(), 'invites', token), {
+        kametiId,
+        createdBy: managerId,
+        status: 'active',
+        createdAt: serverTimestamp(),
+        expiresAt: Timestamp.fromMillis(Date.now() + INVITE_LIFE_MS),
+      })
+      return token
+    } catch (error) {
+      if (attempt === 3 || toAppError(error).code !== 'permission-denied') throw error
+    }
+  }
 }
 
 export async function revokeInvites(kametiId: string, managerId: string): Promise<void> {
