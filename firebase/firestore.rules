@@ -17,6 +17,19 @@ service cloud.firestore {
       return liveInvite(kametiId, get(/databases/$(database)/documents/kametis/$(kametiId)/joins/$(request.auth.uid)).data.token);
     }
 
+    function isPicture(value) {
+      return value in ['ayesha', 'sara', 'hina', 'noor', 'rabia', 'saima', 'bilal', 'ali', 'hamza', 'omar', 'usman', 'tariq'];
+    }
+    // Which entries of memberPictures a write adds, changes or removes.
+    function picturesTouched() {
+      return request.resource.data.get('memberPictures', {}).diff(resource.data.get('memberPictures', {}));
+    }
+    function ownPictureOnly() {
+      return picturesTouched().affectedKeys().hasOnly([request.auth.uid])
+        && (!(request.auth.uid in request.resource.data.get('memberPictures', {}))
+          || isPicture(request.resource.data.memberPictures[request.auth.uid]));
+    }
+
     // Crash reports: written once, read only in the console. No per-user limit, as Rules cannot count.
     match /errors/{reportId} {
       function text(field, max) { return request.resource.data[field] is string && request.resource.data[field].size() <= max; }
@@ -34,7 +47,7 @@ service cloud.firestore {
           && request.resource.data.displayName.size() >= 1 && request.resource.data.displayName.size() <= 80
           && request.resource.data.get('phone', '') is string && request.resource.data.get('phone', '').size() <= 15
           && request.resource.data.get('email', '') is string && request.resource.data.get('email', '').size() <= 320
-          && request.resource.data.get('picture', 'ayesha') in ['ayesha', 'sara', 'hina', 'noor', 'rabia', 'saima', 'bilal', 'ali', 'hamza', 'omar', 'usman', 'tariq']
+            && isPicture(request.resource.data.get('picture', 'ayesha'))
           && request.resource.data.get('phoneShared', false) is bool;
       }
       allow read: if signedIn() && request.auth.uid == userId;
@@ -89,10 +102,11 @@ service cloud.firestore {
           && request.resource.data.frequencyValue >= 1 && request.resource.data.frequencyValue <= 365
           && request.resource.data.memberCap is int
           && request.resource.data.memberCap >= 2 && request.resource.data.memberCap <= 100
-          && request.resource.data.get('memberNames', {}) is map;
+          && request.resource.data.get('memberNames', {}) is map
+          && request.resource.data.get('memberPictures', {}) is map;
       }
       allow create: if signedIn() && request.resource.data.managerId == request.auth.uid
-        && request.resource.data.keys().hasOnly(['name', 'managerId', 'amount', 'frequencyValue', 'frequencyUnit', 'memberCap', 'memberIds', 'memberOrder', 'memberNames', 'renewedFrom', 'status', 'version', 'schemaVersion', 'createdAt', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['name', 'managerId', 'amount', 'frequencyValue', 'frequencyUnit', 'memberCap', 'memberIds', 'memberOrder', 'memberNames', 'memberPictures', 'renewedFrom', 'status', 'version', 'schemaVersion', 'createdAt', 'updatedAt'])
         && request.resource.data.status == 'processing'
         && request.resource.data.version == 1 && request.resource.data.schemaVersion == 1
         && validTerms()
@@ -122,17 +136,20 @@ service cloud.firestore {
           && request.resource.data.memberOrder == resource.data.memberOrder.removeAll(resource.data.memberIds.removeAll(request.resource.data.memberIds));
       }
       allow update: if isManager()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'amount', 'frequencyValue', 'frequencyUnit', 'memberCap', 'memberIds', 'memberOrder', 'memberNames', 'deleted', 'status', 'startedAt', 'firstTurnDate', 'updatedAt', 'version', 'schemaVersion'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'amount', 'frequencyValue', 'frequencyUnit', 'memberCap', 'memberIds', 'memberOrder', 'memberNames', 'memberPictures', 'deleted', 'status', 'startedAt', 'firstTurnDate', 'updatedAt', 'version', 'schemaVersion'])
         && request.resource.data.managerId == resource.data.managerId
         && (resource.data.status == 'processing' ? beforeStart() : afterStart())
         && validTerms()
         && request.resource.data.memberIds.size() <= request.resource.data.memberCap
         && request.resource.data.version == resource.data.version + 1
+        // The Manager may take anyone's picture away, but sets only their own.
+        && picturesTouched().addedKeys().union(picturesTouched().changedKeys()).hasOnly([request.auth.uid])
         && request.time == request.resource.data.updatedAt;
 
-      // A member keeps their own name current, and can change nothing else.
+      // A member keeps their own name and picture current, and can change nothing else.
       allow update: if isMember() && !resource.data.get('deleted', false)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberNames', 'updatedAt'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberNames', 'memberPictures', 'updatedAt'])
+        && ownPictureOnly()
         && request.resource.data.memberNames.diff(resource.data.get('memberNames', {})).affectedKeys().hasOnly([request.auth.uid])
         && request.resource.data.memberNames[request.auth.uid] is string
         && request.resource.data.memberNames[request.auth.uid].size() >= 1
@@ -141,7 +158,8 @@ service cloud.firestore {
 
       // Join: append-only, exactly +1, within cap, self-joining, processing only, with a live invite.
       allow update: if signedIn() && resource.data.status == 'processing' && !resource.data.get('deleted', false)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds', 'memberNames', 'updatedAt'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds', 'memberNames', 'memberPictures', 'updatedAt'])
+        && ownPictureOnly()
         && request.resource.data.get('memberNames', {}).diff(resource.data.get('memberNames', {})).affectedKeys().hasOnly([request.auth.uid])
         // A name of the wrong type would make the document unreadable to every other member.
         && (!(request.auth.uid in request.resource.data.get('memberNames', {}))
@@ -156,6 +174,22 @@ service cloud.firestore {
         && request.time == request.resource.data.updatedAt
         && invited(kametiId);
       allow delete: if false;
+    }
+
+    // Phone numbers, apart from the Kameti document: an invite link can read that one.
+    match /kametis/{kametiId}/contacts/{userId} {
+      function inKameti(uid) {
+        let kameti = kametiData(kametiId);
+        return !kameti.get('deleted', false) && (kameti.managerId == uid || uid in kameti.memberIds);
+      }
+      allow read: if signedIn() && inKameti(request.auth.uid);
+      allow create, update: if signedIn() && request.auth.uid == userId && inKameti(userId)
+        && request.resource.data.keys().hasOnly(['phone', 'updatedAt'])
+        && request.resource.data.phone is string
+        && request.resource.data.phone.size() >= 10 && request.resource.data.phone.size() <= 15
+        && request.resource.data.updatedAt == request.time;
+      // Removed with the person's account, or by the Manager with the person.
+      allow delete: if signedIn() && (request.auth.uid == userId || kametiData(kametiId).managerId == request.auth.uid);
     }
 
     // Which invite a user opened. Only that user and the Manager can read it, so the token stays private.

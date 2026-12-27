@@ -24,6 +24,8 @@ export const kametiSchema = z.object({
   memberIds: z.array(z.string()),
   memberOrder: z.array(z.string()),
   memberNames: z.record(z.string(), z.string()).optional(),
+  // Any text is read: an unknown picture name just shows the person's initial.
+  memberPictures: z.record(z.string(), z.string()).optional(),
   renewedFrom: z.string().optional(),
   deleted: z.boolean().optional(),
   status: kametiStatusSchema,

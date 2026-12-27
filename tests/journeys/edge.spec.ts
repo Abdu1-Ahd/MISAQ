@@ -54,7 +54,7 @@ test.describe('I — no signal', () => {
     await user.page.reload()
     await user.context.setOffline(true)
     await user.page.goto('/')
-    await expect(user.page.getByText('No Kameti yet'), 'I0 from the home screen icon').toBeVisible()
+    await expect(user.page.getByText('Your circle starts here'), 'I0 from the home screen icon').toBeVisible()
     await tapTo(user, '/profile')
     const reopened = await user.page.reload().then(
       () => true,
@@ -88,7 +88,7 @@ test.describe('I — no signal', () => {
     const manager = await newAccount(browser, 'Rida', '/dashboard', { serviceWorkers: 'allow' })
     await manager.page.evaluate(() => navigator.serviceWorker.ready)
     await manager.page.reload()
-    await manager.page.getByRole('link', { name: 'Create a Kameti' }).click()
+    await manager.page.getByRole('link', { name: /^Add a Kameti/ }).click()
     await expect(manager.page.getByLabel('Name')).toBeVisible()
     await manager.context.setOffline(true)
     await manager.page.getByLabel('Name').fill('Made Offline')
@@ -131,7 +131,7 @@ test.describe('J — two phones', () => {
     await other.context.addInitScript(() => {
       new MutationObserver(() => {
         const text = document.body?.innerText ?? ''
-        for (const phrase of ['You don’t have a seat here', 'No Kameti yet', 'Your details']) if (text.includes(phrase)) sessionStorage.setItem(`saw ${phrase}`, '1')
+        for (const phrase of ['You don’t have a seat here', 'Your circle starts here', 'Your details']) if (text.includes(phrase)) sessionStorage.setItem(`saw ${phrase}`, '1')
       }).observe(document, { subtree: true, childList: true, characterData: true })
     })
     await other.page.goto(`/kameti/${id}/manager`)
@@ -278,7 +278,7 @@ test.describe('K — misuse and loopholes', () => {
     await onboard(manager)
     expect.soft(new URL(manager.page.url()).pathname, 'K5 the next person starts on Home, not on my last page').toBe('/dashboard')
     await manager.page.goto('/dashboard')
-    await expect(manager.page.getByText('No Kameti yet')).toBeVisible()
+    await expect(manager.page.getByText('Your circle starts here')).toBeVisible()
     await expect(manager.page.getByText('Qasim Circle')).toHaveCount(0)
   })
 

@@ -9,10 +9,10 @@ import { database } from '../../src/core/db/database'
 import { seedMockData } from '../../src/core/mock/seed'
 import { periodRepository } from '../../src/core/repository/periodRepository'
 import { useAuthStore } from '../../src/features/auth/authStore'
-import ArchiveScreen from '../../src/features/kameti-archive/ArchiveScreen'
+import TurnsScreen from '../../src/features/kameti-contributor-view/TurnsScreen'
 import ContributorKametiScreen from '../../src/features/kameti-contributor-view/ContributorKametiScreen'
 import CreateKametiScreen from '../../src/features/kameti-create/CreateKametiScreen'
-import DashboardScreen from '../../src/features/dashboard/DashboardScreen'
+import HomeScreen from '../../src/features/dashboard/HomeScreen'
 import { InviteSheet } from '../../src/features/kameti-manager-view/InviteSheet'
 import MembersScreen from '../../src/features/kameti-manager-view/MembersScreen'
 import PaymentsScreen from '../../src/features/kameti-manager-view/PaymentsScreen'
@@ -139,8 +139,8 @@ it('Invite tries again when the phone is back online', async () => {
 })
 
 it.each([
-  ['Home', '/dashboard', '/dashboard', <DashboardScreen key="DashboardScreen" />],
-  ['Archive', '/archive', '/archive', <ArchiveScreen key="ArchiveScreen" />],
+  ['Home', '/dashboard', '/dashboard', <HomeScreen key="HomeScreen" />],
+  ['Office Kameti', '/kameti/mock-office-kameti/turns', '/kameti/:id/turns', <TurnsScreen key="TurnsScreen" />],
   ['Name your Kameti', '/kameti/create', '/kameti/create', <CreateKametiScreen key="CreateKametiScreen" />],
   ['Members', '/kameti/mock-bahria-savings/members', '/kameti/:id/members', <MembersScreen key="MembersScreen" />],
 ])('the %s screen has an h1, takes the title and starts at the top', async (name, path, route, element) => {

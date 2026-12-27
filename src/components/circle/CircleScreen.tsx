@@ -7,7 +7,7 @@ import { cn } from '../../utils/cn'
  * Every screen: the circle, and the sheet with the words and buttons. On a phone the sheet is
  * at the bottom; on a computer it is on the right. `socket` is the person on the sheet's edge.
  */
-export function CircleScreen({ title, subtitle, back, actions, circle, socket, circleClassName, children }: {
+export function CircleScreen({ title, subtitle, back, actions, circle, socket, circleClassName, footer, children }: {
   title?: string
   subtitle?: string
   back?: string
@@ -17,6 +17,8 @@ export function CircleScreen({ title, subtitle, back, actions, circle, socket, c
   socket?: ReactNode
   /** Sizes the circle's side, for screens whose sheet is tall. */
   circleClassName?: string
+  /** Buttons that stay in sight: the bottom on a phone, the top of the sheet on a computer. */
+  footer?: ReactNode
   children: ReactNode
 }) {
   return (
@@ -43,7 +45,7 @@ export function CircleScreen({ title, subtitle, back, actions, circle, socket, c
           )}
           {circle}
         </div>
-        <section className="relative flex flex-col rounded-t-sheet bg-card text-ink lg:w-[min(35rem,45%)] lg:rounded-l-sheet lg:rounded-tr-none">
+        <section className={cn('relative flex flex-col rounded-t-sheet bg-card text-ink lg:w-[min(35rem,45%)] lg:rounded-l-sheet lg:rounded-tr-none', circleClassName?.includes('flex-none') && 'max-lg:flex-1')}>
           {socket && (
             <div className="absolute top-0 left-1/2 flex size-21 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-card lg:top-[55%] lg:left-0 lg:size-28">
               {socket}
@@ -51,12 +53,14 @@ export function CircleScreen({ title, subtitle, back, actions, circle, socket, c
           )}
           <div
             className={cn(
-              'flex min-h-0 flex-col gap-2 px-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] lg:mx-auto lg:my-auto lg:w-full lg:max-w-md lg:overflow-y-auto lg:px-16 lg:py-6',
+              'flex min-h-0 flex-col gap-2 px-4 lg:mx-auto lg:my-auto lg:w-full lg:max-w-md lg:overflow-y-auto lg:px-16 lg:py-6',
               socket ? 'pt-13' : 'pt-6',
+              !footer && 'pb-[calc(env(safe-area-inset-bottom)+1rem)]',
             )}
           >
             {children}
           </div>
+          {footer && <div className="sticky bottom-0 mt-auto flex gap-3 rounded-t-none bg-card px-4 pt-2 pb-[calc(env(safe-area-inset-bottom)+1rem)] lg:static lg:order-first lg:mt-0 lg:justify-end lg:px-10 lg:pt-6 lg:pb-0">{footer}</div>}
         </section>
       </div>
     </main>

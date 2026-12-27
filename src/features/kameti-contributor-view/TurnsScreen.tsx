@@ -1,6 +1,11 @@
-import { Navigate, useParams } from 'react-router-dom'
+import { Link, useLocation, useParams } from 'react-router-dom'
 import { Check, Star } from 'lucide-react'
-import { Screen, SpeakButton, usePane } from '../../components'
+import { Badge } from '../../components'
+import { Circle } from '../../components/circle/Circle'
+import { CircleScreen } from '../../components/circle/CircleScreen'
+import { Seat } from '../../components/circle/Seat'
+import { useIsDesktop } from '../../hooks/useIsDesktop'
+import { circleOf, headline, personIn, turnRows } from '../dashboard/homeModel'
 import { formatCurrency } from '../../core/currency/formatCurrency'
 import { gate } from '../kameti-shared/gate'
 import { formatDayMonth, turnAmount, useKameti } from '../kameti-shared/useKameti'
@@ -8,26 +13,48 @@ import { cn } from '../../utils/cn'
 
 type KametiData = ReturnType<typeof useKameti>
 
-/** S-12 Turns: the whole payout order as a timeline; passed turns ticked, my turn highlighted. */
+/** All turns (Figma V2): one row per person with their date; a tap opens that person. */
 export default function TurnsScreen() {
   const { id } = useParams()
   const data = useKameti(id)
-  const pane = usePane()
+  const desktop = useIsDesktop()
+  const from = (useLocation().state as { from?: string } | null)?.from
   const blocked = gate(data)
   if (blocked) return blocked
-  const { kameti } = data.detail!
-  const back = data.isManager ? `/kameti/${kameti.id}/manager` : `/kameti/${kameti.id}/contributor`
-  // Desktop pane: My turn already shows the whole list beside it.
-  if (pane && !data.isManager) return <Navigate to={`/kameti/${kameti.id}/contributor`} replace />
+  const detail = data.detail!
+  const { kameti } = detail
+  const uid = data.uid!
+  const words = headline(detail, uid, data.now)
+  const me = personIn(detail, uid, uid, data.now)
 
   return (
-    <Screen
-      title="Turns"
-      back={back}
-      actions={<SpeakButton text={data.timeline.map((turn) => `${formatDayMonth(turn.startDate)}, ${data.nameOf(turn.userId)}`).join('. ')} />}
+    <CircleScreen
+      back={from ?? `/kameti/${kameti.id}/${data.isManager ? 'manager' : 'contributor'}`}
+      title={kameti.name}
+      subtitle="All turns"
+      circleClassName="h-36 flex-none lg:h-auto lg:flex-1"
+      socket={desktop && <Seat state="member" size={72} picture={me.picture} name={me.name} />}
+      circle={
+        desktop && (
+          <Circle wide seats={circleOf(detail, uid, uid, data.now)}>
+            <p className="text-[min(2.25rem,12vw)] leading-tight font-extrabold lg:text-4xl">{words.big}</p>
+            <p className="text-[min(1rem,5.5vw)] leading-snug lg:text-base">{words.small}</p>
+          </Circle>
+        )
+      }
     >
-      <TurnList data={data} />
-    </Screen>
+      <ol>
+        {turnRows(detail, uid, data.now).map((row) => (
+          <li key={row.id}>
+            <Link to={`/dashboard?kameti=${kameti.id}&person=${row.id}`} className="flex min-h-13 items-center gap-3">
+              <Seat state={row.state === 'turn' ? 'turn' : row.state} size={32} picture={row.picture} name={row.name} />
+              <span className="min-w-0 flex-1 text-base font-bold wrap-anywhere">{row.name}</span>
+              <Badge tone={row.badge.tone} icon={<></>}>{row.badge.text}</Badge>
+            </Link>
+          </li>
+        ))}
+      </ol>
+    </CircleScreen>
   )
 }
 

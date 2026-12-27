@@ -76,6 +76,7 @@ export default function CreateKametiScreen() {
     const nowIso = new Date().toISOString()
     const profile = await userRepository.getById(uid)
     const nameFor = (member: UserId) => (member === uid ? (profile?.displayName ?? 'Member') : (previous?.memberNames?.[member] ?? 'Member'))
+    const pictureOf = (member: UserId) => (member === uid ? profile?.picture : previous?.memberPictures?.[member])
     const kameti: Kameti = {
       id: crypto.randomUUID() as KametiId,
       name: name.trim(),
@@ -88,6 +89,7 @@ export default function CreateKametiScreen() {
       memberOrder: roster,
       // The Manager is named even when not a member: members need to know whom to pay.
       memberNames: Object.fromEntries([uid, ...roster].map((member) => [member, nameFor(member)])),
+      memberPictures: Object.fromEntries([uid, ...roster].flatMap((member) => (pictureOf(member) ? [[member, pictureOf(member)!]] : []))),
       ...(previous ? { renewedFrom: previous.id } : {}),
       status: 'processing',
       createdAt: nowIso,

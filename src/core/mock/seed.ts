@@ -14,12 +14,16 @@ const SEED_MARKER = 'mock-gulshan-family'
 
 const NAMES = ['Ali', 'Sara', 'Bilal', 'Hina', 'Omar', 'Zain', 'Noor', 'Hamza', 'Iqra', 'Tariq', 'Usman', 'Salman', 'Zubair', 'Faisal', 'Nadia', 'Ayesha', 'Kamran']
 const person = (name: string) => uid(`member-${name.toLowerCase()}`)
+const nameOf = (member: UserId) => (member === me ? 'Hamza Sheikh' : NAMES.find((name) => person(name) === member)!)
 
 /** The 15th of the next month (or this month, if still ahead) — matches the "15 Nov" tiles in Figma. */
 function nextFifteenth(now: Date): Date {
   const candidate = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 15))
   return candidate.getTime() > now.getTime() ? candidate : addMonths(candidate, 1)
 }
+
+// The Figma people's pictures.
+const PICTURES: Record<string, string> = { Ali: 'ali', Sara: 'sara', Bilal: 'bilal', Hina: 'hina', Omar: 'omar', Zain: 'usman', Noor: 'noor', Hamza: 'hamza', Iqra: 'saima', Tariq: 'tariq', Usman: 'usman', Salman: 'omar', Zubair: 'ali', Faisal: 'bilal', Nadia: 'rabia', Ayesha: 'ayesha', Kamran: 'tariq' }
 
 function kameti(id: string, fields: Partial<Kameti> & Pick<Kameti, 'name' | 'managerId' | 'memberOrder'>, nowIso: string): Kameti {
   return {
@@ -28,6 +32,8 @@ function kameti(id: string, fields: Partial<Kameti> & Pick<Kameti, 'name' | 'man
     frequencyValue: 1,
     frequencyUnit: 'months',
     memberCap: fields.memberOrder.length,
+    memberNames: Object.fromEntries([fields.managerId, ...fields.memberOrder].map((member) => [member, nameOf(member)])),
+    memberPictures: Object.fromEntries([fields.managerId, ...fields.memberOrder].map((member) => [member, PICTURES[nameOf(member)] ?? 'omar'])),
     memberIds: fields.memberOrder,
     status: 'active',
     startedAt: fields.firstTurnDate,
@@ -95,7 +101,7 @@ export async function seedMockData(): Promise<void> {
   const office = kameti('mock-office-kameti', {
     name: 'Office Kameti',
     managerId: person('Tariq'),
-    memberOrder: [person('Tariq'), person('Bilal'), me, ...['Ali', 'Usman', 'Hamza', 'Salman', 'Zubair', 'Kamran', 'Ayesha'].map(person)],
+    memberOrder: [person('Tariq'), person('Bilal'), me, ...['Ali', 'Usman', 'Hamza', 'Salman', 'Zubair', 'Noor', 'Iqra'].map(person)],
     firstTurnDate: monthsBefore(2),
   }, nowIso)
   // Home: I contribute, my turn is ~3 months away and I'm pending this month.
@@ -119,7 +125,7 @@ export async function seedMockData(): Promise<void> {
     const order = [manager, me, ...['Ali', 'Sara', 'Bilal', 'Hina', 'Omar', 'Zain', 'Noor', 'Iqra'].map(person)].slice(0, 10)
     return kameti(id, { name, managerId: manager, memberOrder: order, status: 'completed', firstTurnDate: monthsBefore(24) }, nowIso)
   }
-  const archived = [finished('mock-old-office', 'Office Kameti 2024', person('Tariq')), finished('mock-old-family', 'Family Kameti 2024', me)]
+  const archived = [finished('mock-old-office', 'Eid Kameti', person('Tariq')), finished('mock-old-family', 'School Kameti', me)]
 
   const periods = [
     ...periodsFor(gulshan, now, [person('Hamza'), person('Iqra')], me),
@@ -128,10 +134,13 @@ export async function seedMockData(): Promise<void> {
     ...archived.flatMap((k) => calculatePeriods(k).map((turn) => ({ ...periodFromTurn(k, turn, nowIso), payments: Object.fromEntries(k.memberOrder.map((m) => [m, { status: 'paid' as const }])) }))),
   ]
 
-  await database.transaction('rw', database.users, database.kametis, database.periods, async () => {
+  const contacts = [gulshan, office, family].flatMap((k) => [...new Set([k.managerId, ...k.memberOrder])].map((member) => ({ kametiId: k.id, uid: member, phone: member === me ? '+923001234567' : '+923000000000' })))
+
+  await database.transaction('rw', database.users, database.kametis, database.periods, database.contacts, async () => {
     await Promise.all([database.kametis.clear(), database.periods.clear()])
     await database.users.bulkPut(profiles)
     await database.kametis.bulkPut([gulshan, bahria, office, family, clifton, ...archived])
     await database.periods.bulkPut(periods)
+    await database.contacts.bulkPut(contacts)
   })
 }

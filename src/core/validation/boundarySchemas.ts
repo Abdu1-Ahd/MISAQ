@@ -8,7 +8,7 @@ export const firestoreKametiSchema = kametiSchema
 export const kametiPatchSchema = kametiSchema
   .pick({ name: true, amount: true, frequencyValue: true, frequencyUnit: true, memberCap: true, deleted: true })
   .partial()
-  .extend({ managerName: z.string().optional() })
+  .extend({ managerName: z.string().optional(), managerPicture: z.string().optional() })
   .strict()
 export const firestorePeriodSchema = periodSchema
 export const firestoreUserSchema = userProfileSchema

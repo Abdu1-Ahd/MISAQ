@@ -13,8 +13,9 @@ export const userRepository: UserRepository = {
     })
     // Others see the name stored on the Kameti. The ones I run are renamed here; the ones I joined when the profile is sent.
     for (const kameti of await database.kametis.where('managerId').equals(profile.id).toArray()) {
-      if (kameti.memberNames?.[profile.id] === profile.displayName) continue
-      const renamed = { ...kameti, memberNames: { ...kameti.memberNames, [profile.id]: profile.displayName }, updatedAt: new Date().toISOString(), version: kameti.version + 1 }
+      const { id, displayName, picture } = profile
+      if (kameti.memberNames?.[id] === displayName && (!picture || kameti.memberPictures?.[id] === picture)) continue
+      const renamed = { ...kameti, memberNames: { ...kameti.memberNames, [id]: displayName }, ...(picture ? { memberPictures: { ...kameti.memberPictures, [id]: picture } } : {}), updatedAt: new Date().toISOString(), version: kameti.version + 1 }
       await kametiRepository.saveWithSync(renamed, 'updateKameti')
     }
     requestSyncRun()

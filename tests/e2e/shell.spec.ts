@@ -7,27 +7,32 @@ import { expect, test } from '@playwright/test'
 test.describe('MISAQ smoke — phone', () => {
   test('loads Home with seeded local data', async ({ page }) => {
     await page.goto('/dashboard')
-    await expect(page.getByRole('img', { name: /MISAQ/ })).toBeVisible()
-    await expect(page.getByText('Gulshan Family')).toBeVisible() // repository → liveQuery → UI, zero network
-    await expect(page.getByText('Office Kameti', { exact: true })).toBeVisible()
+    await expect(page.getByRole('link', { name: /Gulshan Family/ })).toBeVisible() // repository → liveQuery → UI, zero network
+    await expect(page.getByRole('heading', { name: 'Office Kameti' })).toBeVisible()
   })
 
-  test('switches between Home and Archive', async ({ page }) => {
+  test('the list pulls up, the archive opens in it, and a face brings a person forward', async ({ page }) => {
     await page.goto('/dashboard')
-    await page.getByRole('link', { name: /archive/i }).click()
-    await expect(page).toHaveURL(/\/archive$/)
-    await page.getByRole('link', { name: /home/i }).click()
-    await expect(page).toHaveURL(/\/dashboard$/)
+    await page.getByRole('button', { name: 'Show the whole list' }).click()
+    await page.getByRole('button', { name: /^Archive/ }).click()
+    await expect(page.getByText('Eid Kameti')).toBeVisible()
+    await page.getByRole('button', { name: 'Show the circle' }).click()
+    await page.getByRole('button', { name: 'Ali', exact: true }).click()
+    await expect(page.getByRole('link', { name: 'Call Ali' })).toBeVisible()
+    await page.keyboard.press('ArrowRight')
+    await expect(page.getByRole('heading', { level: 2, name: 'Usman' })).toBeVisible()
+    await page.goBack()
+    await expect(page.getByRole('heading', { name: 'I manage' })).toBeVisible()
   })
 
   test('every flow has a way back', async ({ page }) => {
     await page.goto('/dashboard')
-    await page.getByRole('link', { name: /join kameti/i }).click()
+    await page.getByRole('link', { name: 'Join', exact: true }).click()
     await expect(page).toHaveURL(/\/join$/)
     await page.getByRole('link', { name: 'Back' }).click()
     await expect(page).toHaveURL(/\/dashboard$/)
 
-    await page.getByRole('link', { name: /add kameti/i }).click()
+    await page.getByRole('link', { name: 'New', exact: true }).click()
     await expect(page).toHaveURL(/\/kameti\/create$/)
     await page.getByRole('button', { name: 'Back' }).click()
     await expect(page).toHaveURL(/\/dashboard$/)
@@ -149,7 +154,7 @@ test.describe('MISAQ smoke — phone', () => {
 
   test('the Back button in Create goes back one step and keeps the entries', async ({ page }) => {
     await page.goto('/dashboard')
-    await page.getByRole('link', { name: /add kameti/i }).click()
+    await page.getByRole('link', { name: 'New', exact: true }).click()
     await page.getByLabel('Name').fill('Back Test')
     await page.getByRole('button', { name: 'Next' }).click()
     await page.getByRole('button', { name: 'Next' }).click()
@@ -198,7 +203,7 @@ test.describe('MISAQ smoke — desktop', () => {
   })
 
   test('profile panel opens and closes', async ({ page }) => {
-    await page.goto('/dashboard')
+    await page.goto('/kameti/mock-gulshan-family/payments')
     const panel = page.getByRole('dialog', { name: 'Profile' })
     await page.getByRole('button', { name: 'Profile' }).click()
     await expect(panel).toBeVisible()

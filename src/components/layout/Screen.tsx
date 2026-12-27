@@ -1,6 +1,6 @@
 import { createContext, useContext, type ReactNode } from 'react'
-import { Link, useLocation } from 'react-router-dom'
-import { ArrowLeft, Archive, Home, User, Volume2, X } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { ArrowLeft, Volume2, X } from 'lucide-react'
 import wordmark from '../../assets/wordmark.webp'
 import { cn } from '../../utils/cn'
 
@@ -87,48 +87,6 @@ export function Screen({ title, back, onBack, backIcon, actions, header, footer,
 
 export function Wordmark({ className }: { className?: string }) {
   return <img src={wordmark} alt="MISAQ امانت" className={cn('h-7 w-auto', className)} />
-}
-
-/** S-03 / S-14 header: wordmark, profile button, Home | Archive segmented tabs. */
-/** Home|Archive tabs only appear once there is something in the archive. */
-export function HomeHeader({ showTabs = false }: { showTabs?: boolean }) {
-  return (
-    <header className="flex flex-col gap-4 px-4 pt-3 pb-2">
-      <div className="flex items-center justify-between">
-        <Wordmark />
-        <ProfileLink />
-      </div>
-      {showTabs && <HomeTabs />}
-    </header>
-  )
-}
-
-export function ProfileLink() {
-  return (
-    <Link to="/profile" aria-label="Profile" className="touch-target inline-flex items-center justify-center rounded-full bg-mint-subtle text-primary">
-      <User className="size-5" />
-    </Link>
-  )
-}
-
-/** Home | Archive pills. Home stays selected on any non-archive page (the desktop list pane sits beside Kameti pages). */
-export function HomeTabs() {
-  const archive = useLocation().pathname.startsWith('/archive')
-  const tab = (active: boolean) =>
-    cn(
-      'touch-target flex flex-1 items-center justify-center gap-2 rounded-full border-[1.5px] text-base font-semibold',
-      active ? 'border-primary bg-primary text-on-primary' : 'border-border-cool bg-card text-primary',
-    )
-  return (
-    <nav aria-label="Primary navigation" className="flex gap-2">
-      <Link to="/dashboard" className={tab(!archive)} aria-current={archive ? undefined : 'page'}>
-        <Home className="size-5" /> Home
-      </Link>
-      <Link to="/archive" className={tab(archive)} aria-current={archive ? 'page' : undefined}>
-        <Archive className="size-5" /> Archive
-      </Link>
-    </nav>
-  )
 }
 
 /** Read-aloud button (Figma speaker icon) — native speech synthesis, hidden where unsupported. */

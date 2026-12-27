@@ -28,7 +28,7 @@ const signs: Partial<Record<SeatState, string>> = { open: '+', alert: '!', you: 
 
 export function Seat({ state, size, picture, name, className }: { state: SeatState; size: number; picture?: string; name?: string; className?: string }) {
   const mark = marks[state]
-  const markSize = Math.max(16, Math.round(size * 0.32))
+  const markSize = Math.max(size < 32 ? 10 : 16, Math.round(size * 0.32))
   return (
     <span
       aria-hidden

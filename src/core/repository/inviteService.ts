@@ -28,7 +28,8 @@ export async function replaceInvite(kameti: Kameti): Promise<string> {
 
 /** Join is a server transaction (never queued): two people taking the last spot must not both succeed. */
 export async function joinInvite(kameti: Kameti, uid: UserId, displayName: string): Promise<void> {
-  if (!isMockMode) await (await import('../firebase/kametiActions')).joinKameti(kameti.id as KametiId, uid, displayName)
+  const picture = (await database.users.get(uid))?.picture
+  if (!isMockMode) await (await import('../firebase/kametiActions')).joinKameti(kameti.id as KametiId, uid, displayName, picture)
   const members = [...kameti.memberIds, uid]
-  await database.kametis.put({ ...kameti, memberIds: members, memberOrder: members, memberNames: { ...kameti.memberNames, [uid]: displayName }, updatedAt: new Date().toISOString() })
+  await database.kametis.put({ ...kameti, memberIds: members, memberOrder: members, memberNames: { ...kameti.memberNames, [uid]: displayName }, ...(picture ? { memberPictures: { ...kameti.memberPictures, [uid]: picture } } : {}), updatedAt: new Date().toISOString() })
 }

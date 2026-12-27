@@ -9,7 +9,7 @@ import { ToastProvider } from '../../src/components'
 import { database } from '../../src/core/db/database'
 import { mobileError, toNationalMobile } from '../../src/utils/phone'
 import { useAuthStore } from '../../src/features/auth/authStore'
-import TurnsScreen from '../../src/features/kameti-contributor-view/TurnsScreen'
+import ContributorKametiScreen from '../../src/features/kameti-contributor-view/ContributorKametiScreen'
 import { amountError } from '../../src/features/kameti-create/KametiFields'
 import JoinKametiScreen from '../../src/features/kameti-join/JoinKametiScreen'
 import EditKametiScreen from '../../src/features/kameti-manager-view/EditKametiScreen'
@@ -119,9 +119,9 @@ describe('PAY — payments and amounts', () => {
     expect(await database.syncOperations.where('aggregateId').equals('k1').filter((op) => op.type === 'markPayment').count()).toBe(1)
   })
 
-  it('PAY-02 a paid-out turn keeps its old amount on the Turns screen after a price change', async () => {
+  it('PAY-02 a paid-out turn keeps its old amount on the My turn screen after a price change', async () => {
     await seedTurn(20000)
-    open('/kameti/k1/turns', '/kameti/:id/turns', <TurnsScreen />)
+    open('/kameti/k1/contributor', '/kameti/:id/contributor', <ContributorKametiScreen />)
     // My turn was recorded at Rs 10,000 x 2 members.
     expect(await screen.findByText('Rs 20,000')).toBeInTheDocument()
   })

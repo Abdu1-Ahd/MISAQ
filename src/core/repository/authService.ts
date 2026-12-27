@@ -60,7 +60,7 @@ export const unsentCount = (): Promise<number> => database.syncOperations.where(
 
 /** Drops this device's copy of the data, unsent changes included — the Profile screen warns about those first. */
 export async function clearLocalData(): Promise<void> {
-  await Promise.all([database.kametis.clear(), database.periods.clear(), database.users.clear(), database.syncOperations.clear()])
+  await Promise.all([database.kametis.clear(), database.periods.clear(), database.users.clear(), database.syncOperations.clear(), database.contacts.clear()])
 }
 
 /** A session can end without Sign out; if someone else then signs in here, nothing of the last person's stays or gets sent. */

@@ -3,6 +3,7 @@ import { database } from '../db/database'
 import { useSyncStore } from '../sync/syncStore'
 import { kametiConverter, periodConverter, userConverter } from './converters'
 import { firestore } from './firestore'
+import { addContact } from './contacts'
 import type { Kameti, Period } from '../../types/kameti'
 import type { UserProfile } from '../../types/user'
 
@@ -38,8 +39,9 @@ function parse<T>(convert: (snapshot: { data: () => DocumentData }) => T, snapsh
 }
 
 async function removeKameti(id: string): Promise<void> {
-  await database.transaction('rw', database.kametis, database.periods, async () => {
+  await database.transaction('rw', database.kametis, database.periods, database.contacts, async () => {
     await database.periods.where('kametiId').equals(id).delete()
+    await database.contacts.where('kametiId').equals(id).delete()
     await database.kametis.delete(id)
   })
 }
@@ -106,6 +108,15 @@ export function startRemoteSync(uid: string): () => void {
     )
   }
 
+  // A number shared after joining or creating: added once where missing, never put over another phone's change.
+  const addMyNumber = async (kametiId: string) => {
+    if (await database.contacts.get([kametiId, uid])) return
+    const profile = await database.users.get(uid as UserProfile['id'])
+    if (!profile?.phoneShared) return
+    const phone = await addContact(kametiId, uid, profile.phone)
+    await database.contacts.put({ kametiId, uid, phone })
+  }
+
   const apply = async () => {
     await seeded
     const merged = new Map([...joined, ...managed])
@@ -116,6 +127,7 @@ export function startRemoteSync(uid: string): () => void {
       if (!kameti) continue // unreadable: keep what we have rather than treating it as gone
       if (!(await hasPendingOps(id))) await database.kametis.put(normalize(kameti))
       watchPeriods(kameti)
+      void addMyNumber(id).catch((error: unknown) => console.warn(`Number not added to ${id}`, error))
     }
     if (answered.size < 2) {
       for (const id of liveIds) known.add(id)

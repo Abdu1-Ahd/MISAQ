@@ -9,8 +9,7 @@ import { useScreenChange } from './useScreenChange'
 // Route-level lazy boundaries keep optional features out of the initial shell chunk (plan §15.2).
 const SignInScreen = lazy(() => import('../features/auth/SignInScreen'))
 const SignUpScreen = lazy(() => import('../features/auth/SignUpScreen'))
-const DashboardScreen = lazy(() => import('../features/dashboard/DashboardScreen'))
-const ArchiveScreen = lazy(() => import('../features/kameti-archive/ArchiveScreen'))
+const HomeScreen = lazy(() => import('../features/dashboard/HomeScreen'))
 const ProfileScreen = lazy(() => import('../features/profile/ProfileScreen'))
 const CreateKametiScreen = lazy(() => import('../features/kameti-create/CreateKametiScreen'))
 const JoinCodeScreen = lazy(() => import('../features/kameti-join/JoinCodeScreen'))
@@ -36,6 +35,9 @@ type RouteList = [string, LazyExoticComponent<ComponentType>][]
 const routes: RouteList = [
   ['/profile', ProfileScreen],
   ['/kameti/create', CreateKametiScreen],
+  // Circle screens lay out phone and computer themselves.
+  ['/dashboard', HomeScreen],
+  ['/kameti/:id/turns', TurnsScreen],
 ]
 
 /** Desktop: code entry beside the invite preview (JoinLayout); phones: one screen at a time. */
@@ -44,10 +46,8 @@ const joinRoutes: RouteList = [
   ['/join/:id', JoinKametiScreen],
 ]
 
-/** Shown beside the Kameti list on desktop (DesktopLayout); full screen on phones. */
-const homeRoutes: RouteList = [
-  ['/dashboard', DashboardScreen],
-  ['/archive', ArchiveScreen],
+/** The older Kameti screens: under a top bar on desktop (DesktopLayout); full screen on phones. */
+const kametiRoutes: RouteList = [
   ['/kameti/:id/manager', ManagerKametiScreen],
   ['/kameti/:id/members', MembersScreen],
   ['/kameti/:id/start', StartScreen],
@@ -55,7 +55,6 @@ const homeRoutes: RouteList = [
   ['/kameti/:id/history', HistoryScreen],
   ['/kameti/:id/edit', EditKametiScreen],
   ['/kameti/:id/contributor', ContributorKametiScreen],
-  ['/kameti/:id/turns', TurnsScreen],
 ]
 
 export function AppRouter() {
@@ -76,10 +75,11 @@ export function AppRouter() {
           ))}
         </Route>
         <Route element={<DesktopLayout />}>
-          {homeRoutes.map(([path, Screen]) => (
+          {kametiRoutes.map(([path, Screen]) => (
             <Route key={path} path={path} element={page(Screen)} />
           ))}
         </Route>
+        <Route path="/archive" element={<Navigate to="/dashboard?archive=1" replace />} />
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>
