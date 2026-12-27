@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { User } from 'lucide-react'
 import { Button, ConfirmDialog, InlineError, Input, Screen, useToast } from '../../components'
-import { accountBlocker, unsentCount } from '../../core/repository/authService'
+import { accountBlocker, unsentCount, usesPassword } from '../../core/repository/authService'
 import { AppError } from '../../core/errors/AppError'
 import { userRepository } from '../../core/repository/userRepository'
 import { useAuthStore } from '../auth/authStore'
@@ -24,7 +24,8 @@ function useProfileForm(onSaved: () => void) {
   const [unsent, setUnsent] = useState(0)
   const deleteAccount = useAuthStore((state) => state.deleteAccount)
   /** Delete account: checking or deleting, asking to confirm, or why not. */
-  const [deletion, setDeletion] = useState<{ busy?: boolean; asking?: boolean; blocked?: string }>({})
+  const [deletion, setDeletion] = useState<{ busy?: boolean; asking?: boolean; blocked?: string; needsPassword?: boolean }>({})
+  const [password, setPassword] = useState('')
 
   useEffect(() => {
     if (!uid) return
@@ -78,19 +79,23 @@ function useProfileForm(onSaved: () => void) {
     setDeletion({ busy: true })
     try {
       const blocked = await accountBlocker(uid!)
-      setDeletion(blocked ? { blocked } : { asking: true })
+      setPassword('')
+      setDeletion(blocked ? { blocked } : { asking: true, needsPassword: await usesPassword() })
     } catch {
       setDeletion({ blocked: 'Could not check. Try again with internet.' })
     }
   }
 
   async function confirmDelete() {
+    if (deletion.needsPassword && !password) return
     setDeletion({ busy: true })
     try {
-      await deleteAccount()
+      await deleteAccount(password || undefined)
     } catch (failure) {
+      const reason = failure instanceof AppError ? (failure.cause as { code?: string } | undefined)?.code : undefined
+      if (reason === 'auth/invalid-credential' || reason === 'auth/wrong-password') return setDeletion({ blocked: 'That password is wrong. Your account was not deleted.' })
       // Our own explanations, and a blocked popup, which the person can fix; anything else gets the plain line.
-      const explained = failure instanceof AppError && (failure.code === 'validation' || (failure.cause as { code?: string } | undefined)?.code === 'auth/popup-blocked')
+      const explained = failure instanceof AppError && (failure.code === 'validation' || reason === 'auth/popup-blocked')
       setDeletion({ blocked: explained ? failure.message : 'Your account was not deleted. Try again.' })
     }
   }
@@ -111,12 +116,14 @@ function useProfileForm(onSaved: () => void) {
       <ConfirmDialog
         open={!!deletion.asking}
         title="Delete your account?"
-        message="This removes your name, mobile number, email and sign-in. Finished Kameti records keep your name. Google may ask you to sign in again. This cannot be undone."
+        message={`This removes your name, mobile number, email and sign-in. Finished Kameti records keep your name. ${deletion.needsPassword ? 'Type your password to continue.' : 'Google may ask you to sign in again.'} This cannot be undone.`}
         confirmLabel="Delete"
         danger
         onConfirm={() => void confirmDelete()}
         onCancel={() => setDeletion({})}
-      />
+      >
+        {deletion.needsPassword && <Input label="Password" type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} />}
+      </ConfirmDialog>
       <ConfirmDialog
         open={unsent > 0}
         title="Sign out?"

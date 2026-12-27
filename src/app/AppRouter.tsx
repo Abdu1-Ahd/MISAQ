@@ -8,7 +8,7 @@ import { useScreenChange } from './useScreenChange'
 
 // Route-level lazy boundaries keep optional features out of the initial shell chunk (plan §15.2).
 const SignInScreen = lazy(() => import('../features/auth/SignInScreen'))
-const OnboardingScreen = lazy(() => import('../features/auth/OnboardingScreen'))
+const SignUpScreen = lazy(() => import('../features/auth/SignUpScreen'))
 const DashboardScreen = lazy(() => import('../features/dashboard/DashboardScreen'))
 const ArchiveScreen = lazy(() => import('../features/kameti-archive/ArchiveScreen'))
 const ProfileScreen = lazy(() => import('../features/profile/ProfileScreen'))
@@ -34,7 +34,6 @@ const page = (Screen: LazyExoticComponent<ComponentType>) => (
 type RouteList = [string, LazyExoticComponent<ComponentType>][]
 
 const routes: RouteList = [
-  ['/onboarding', OnboardingScreen],
   ['/profile', ProfileScreen],
   ['/kameti/create', CreateKametiScreen],
 ]
@@ -64,6 +63,8 @@ export function AppRouter() {
   return (
     <Routes>
       <Route path="/sign-in" element={page(SignInScreen)} />
+      <Route path="/sign-up" element={page(SignUpScreen)} />
+      <Route path="/onboarding" element={<Navigate to="/sign-up" replace />} />
       <Route element={<RouteGuard><AppShell /></RouteGuard>}>
         <Route path="/" element={<Navigate to="/dashboard" replace />} />
         {routes.map(([path, Screen]) => (

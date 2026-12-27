@@ -33,6 +33,6 @@ test('delete account: blocked while unfinished, then signs in again and removes 
 
   // Signing in with the same email is a new account: the old sign-in is gone.
   await signIn(sara)
-  await expect(sara.page).toHaveURL(/\/onboarding/)
+  await expect(sara.page).toHaveURL(/\/sign-up/)
   expect(await sara.page.evaluate(() => localStorage.getItem('misaq-owner'))).not.toBe(uid)
 })

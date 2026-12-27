@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { RouteGuard } from '../../src/app/RouteGuard'
 import { ToastProvider } from '../../src/components'
 import { database } from '../../src/core/db/database'
-import OnboardingScreen from '../../src/features/auth/OnboardingScreen'
+import { mobileError, toNationalMobile } from '../../src/utils/phone'
 import { useAuthStore } from '../../src/features/auth/authStore'
 import TurnsScreen from '../../src/features/kameti-contributor-view/TurnsScreen'
 import { amountError } from '../../src/features/kameti-create/KametiFields'
@@ -65,19 +65,16 @@ beforeEach(async () => {
 })
 
 describe('ONB — mobile number entry', () => {
-  const paste = async (text: string) => {
-    open('/onboarding', '/onboarding', <OnboardingScreen />)
-    await userEvent.type(screen.getByLabelText('Name'), 'Sara Khan')
-    // jsdom does not cut a paste at maxlength the way a real browser does (checked in Chromium), so do it here.
-    const mobile = screen.getByLabelText<HTMLInputElement>('Mobile')
-    fireEvent.change(mobile, { target: { value: mobile.maxLength > 0 ? text.slice(0, mobile.maxLength) : text } })
-    return screen.getByRole('button', { name: 'Continue' })
-  }
-
-  it('ONB-01 accepts 03001234567', async () => expect(await paste('03001234567')).toBeEnabled())
-  it('ONB-02 accepts a pasted 0300-1234567', async () => expect(await paste('0300-1234567')).toBeEnabled())
-  it('ONB-03 accepts a pasted +92 300 1234567', async () => expect(await paste('+92 300 1234567')).toBeEnabled())
-  it('ONB-04 refuses a short number', async () => expect(await paste('0300123')).toBeDisabled())
+  it.each(['03001234567', '0300-1234567', '+92 300 1234567', '923001234567', '3001234567'])('ONB accepts %s', (typed) => {
+    expect(toNationalMobile(typed)).toBe('3001234567')
+    expect(mobileError(`0${toNationalMobile(typed)}`)).toBeUndefined()
+  })
+  it('ONB-04 refuses a short number', () => expect(mobileError(`0${toNationalMobile('0300123')}`)).toBeDefined())
+  it('ONB typing +92 one key at a time ends the same', () => {
+    let value = ''
+    for (const key of '+923001234567') value = toNationalMobile(value + key)
+    expect(value).toBe('3001234567')
+  })
 })
 
 describe('AMT — contribution amount', () => {

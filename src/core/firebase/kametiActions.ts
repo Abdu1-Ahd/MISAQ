@@ -129,16 +129,22 @@ async function cutOff(kameti: Pick<Kameti, 'id' | 'managerId'>, removed: string[
 /** Own profile: create on first save, field-limited update afterwards (Rules: users/{uid}). */
 export async function saveProfileRemote(profile: UserProfile): Promise<void> {
   const activeFirestore = requireFirestore()
+  // Left out when unset: Firestore refuses undefined.
+  const chosen = {
+    ...(profile.picture ? { picture: profile.picture } : {}),
+    ...(profile.phoneShared === undefined ? {} : { phoneShared: profile.phoneShared }),
+  }
   try {
     const reference = doc(activeFirestore, 'users', profile.id)
     if ((await getDoc(reference)).exists()) {
-      await updateDoc(reference, { displayName: profile.displayName, phone: profile.phone, onboardingComplete: profile.onboardingComplete, updatedAt: serverTimestamp() })
+      await updateDoc(reference, { displayName: profile.displayName, phone: profile.phone, onboardingComplete: profile.onboardingComplete, ...chosen, updatedAt: serverTimestamp() })
     } else {
       await setDoc(reference, {
         displayName: profile.displayName,
         email: profile.email,
         phone: profile.phone,
         onboardingComplete: profile.onboardingComplete,
+        ...chosen,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       })

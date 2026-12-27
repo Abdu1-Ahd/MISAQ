@@ -2,7 +2,7 @@ import { Check, Clock } from 'lucide-react'
 import { cn } from '../../utils/cn'
 
 /** Figma "Seat". Paid, due, late and turn carry a sign as well as a colour. */
-export type SeatState = 'member' | 'paid' | 'due' | 'late' | 'turn' | 'open' | 'you' | 'blank' | 'alert'
+export type SeatState = 'member' | 'paid' | 'due' | 'late' | 'turn' | 'me' | 'open' | 'you' | 'blank' | 'alert'
 
 const rings: Record<SeatState, string> = {
   member: 'border-white/70 bg-card text-primary',
@@ -10,6 +10,7 @@ const rings: Record<SeatState, string> = {
   due: 'border-amber-accent bg-amber-light text-amber-dark',
   late: 'border-danger-dark bg-danger-light text-danger-dark',
   turn: 'border-turn bg-primary text-on-primary',
+  me: 'border-turn bg-primary text-on-primary',
   open: 'border-dashed border-mint-border bg-primary text-mint-border',
   you: 'border-dashed border-primary bg-primary-tint text-primary',
   blank: 'border-mint-border bg-mint-border',

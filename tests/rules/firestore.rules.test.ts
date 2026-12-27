@@ -90,6 +90,25 @@ async function seedKameti(overrides: Record<string, unknown> = {}): Promise<void
   })
 }
 
+describe('users/{uid} picture and phoneShared', () => {
+  const profile = (extra: object) => ({ displayName: 'Member', email: 'm@x.pk', createdAt: serverTimestamp(), updatedAt: serverTimestamp(), ...extra })
+
+  it('lets the owner save a known picture and the sharing flag, on create and update', async () => {
+    const own = doc(dbFor(MEMBER), 'users', MEMBER)
+    await assertSucceeds(setDoc(own, profile({ picture: 'hina', phoneShared: true })))
+    await assertSucceeds(updateDoc(own, { picture: 'tariq', phoneShared: false, updatedAt: serverTimestamp() }))
+  })
+
+  it('refuses an unknown picture, a wrong type and another person', async () => {
+    const own = doc(dbFor(MEMBER), 'users', MEMBER)
+    await assertFails(setDoc(own, profile({ picture: 'nobody' })))
+    await assertFails(setDoc(own, profile({ phoneShared: 'yes' })))
+    await assertSucceeds(setDoc(own, profile({})))
+    await assertFails(updateDoc(own, { picture: 'nobody', updatedAt: serverTimestamp() }))
+    await assertFails(updateDoc(doc(dbFor(OUTSIDER), 'users', MEMBER), { picture: 'hina', updatedAt: serverTimestamp() }))
+  })
+})
+
 describe('users/{uid}', () => {
   it('lets a user read and write only their own profile', async () => {
     await assertSucceeds(setDoc(doc(dbFor(MEMBER), 'users', MEMBER), { displayName: 'Member', email: 'm@x.pk', createdAt: serverTimestamp() }))

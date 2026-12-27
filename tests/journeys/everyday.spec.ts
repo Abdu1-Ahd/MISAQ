@@ -5,7 +5,9 @@ import { createKameti, inviteLink, join, newAccount, onboard, overflowsSideways,
 test('A1 first visit: when Google cannot be reached, the message is in plain words', async ({ browser }) => {
   const user = await phone(browser, 'Ayesha')
   await user.page.goto('/')
-  await expect(user.page).toHaveURL(/\/sign-in$/)
+  await expect(user.page).toHaveURL(/\/sign-up$/)
+  await user.page.getByLabel('Your name').fill('Ayesha')
+  await user.page.getByLabel('Mobile number').fill('03001234567')
   // The harness blocks every outside address, as a bad network or an ad blocker would block Google's script.
   await user.page.getByRole('button', { name: 'Continue with Google' }).click()
   await expect(user.page.getByRole('alert')).toBeVisible()
@@ -21,7 +23,7 @@ test('B1–F3 a Kameti from creation to the first payments', async ({ browser })
   // B: Sara taps the WhatsApp link before ever using the app.
   const sara = await phone(browser, 'Sara')
   await sara.page.goto(link)
-  await expect(sara.page).toHaveURL(/\/sign-in$/)
+  await expect(sara.page).toHaveURL(/\/sign-up$/)
   await signIn(sara)
   await onboard(sara)
   await expect(sara.page, 'C1 returns to the invite after sign-up').toHaveURL(new RegExp(`${link}$`))

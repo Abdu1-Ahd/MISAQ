@@ -1,69 +1,116 @@
-import { useState } from 'react'
-import { Navigate, useLocation } from 'react-router-dom'
-import { Button, InlineError, StatusScreen, Wordmark } from '../../components'
-import { errorMessage } from '../../core/errors/AppError'
+import { useEffect, useState, type FormEvent } from 'react'
+import { Link, Navigate, useLocation } from 'react-router-dom'
+import { Button, InlineError, Input } from '../../components'
+import { AVATARS } from '../../components/circle/avatars'
+import { CircleScreen } from '../../components/circle/CircleScreen'
+import { Seat } from '../../components/circle/Seat'
+import { EmptyCircle } from '../../components/circle/states'
 import { isMockMode } from '../../core/config/env'
-import appIcon from '../../assets/app-icon.webp'
+import { errorMessage } from '../../core/errors/AppError'
+import * as authService from '../../core/repository/authService'
+import type { UserProfile } from '../../types/user'
 import { useAuthStore } from './authStore'
+import { AuthScreen, GoogleButton, MethodToggle, PasswordInput, type Method } from './parts'
 
-/** S-01 Welcome / Google sign-in, and "State: Session expired". Google is the only sign-in method (PRD F-01). */
+/** Figma I1, I2 and X3 "Signed out". */
 export default function SignInScreen() {
   const status = useAuthStore((state) => state.status)
-  const location = useLocation()
   const sessionExpired = useAuthStore((state) => state.sessionExpired)
   const setStatus = useAuthStore((state) => state.setStatus)
-  const [loading, setLoading] = useState(false)
+  const location = useLocation()
+  const [method, setMethod] = useState<Method>('google')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
 
   if (status === 'signed-in') return <Navigate to={(location.state as { from?: string } | null)?.from ?? '/dashboard'} replace />
+  if (sessionExpired) return <SignedOut />
 
-  async function handleSignIn() {
-    setLoading(true)
+  async function run(action: () => Promise<void>) {
+    setBusy(true)
     setError(null)
+    setNotice(null)
     try {
-      if (isMockMode) {
-        setStatus('signed-in')
-        return
-      }
-      await (await import('../../core/repository/authService')).signIn()
+      await action()
     } catch (err) {
       setError(navigator.onLine ? errorMessage(err) : 'No internet. Check your connection and try again.')
     } finally {
-      setLoading(false)
+      setBusy(false)
     }
   }
 
-  const signInButton = (label: string) => (
-    <div className="flex flex-col gap-3">
-      {error && <InlineError message={error} />}
-      <Button loading={loading} onClick={handleSignIn} className="w-full">
-        {label}
-      </Button>
-    </div>
-  )
+  function submit(event: FormEvent) {
+    event.preventDefault()
+    void run(async () => {
+      if (isMockMode) return setStatus('signed-in')
+      if (method === 'google') await authService.signIn()
+      else await authService.signInWithEmail(email.trim(), password)
+    })
+  }
 
-  if (sessionExpired) {
-    return <StatusScreen title="Signed out" message="Sign in again to continue." action={signInButton('Sign in')} />
+  function forgot() {
+    if (!email.trim()) return setError('Type your email first.')
+    void run(async () => {
+      await authService.resetPassword(email.trim())
+      setNotice('If this email has an account, we sent a link. Check spam too.')
+    })
   }
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-[480px] flex-col px-4 pt-12 pb-4">
-      <div className="flex flex-col items-center gap-2.5">
-        <span className="flex size-21 items-center justify-center overflow-hidden rounded-3xl bg-primary">
-          <img src={appIcon} alt="" className="size-[78px]" />
-        </span>
-        <Wordmark className="h-[60px]" />
+    <AuthScreen title="Welcome back" socket={<Seat state="you" size={68} />}>
+      <MethodToggle value={method} onChange={(next) => { setMethod(next); setError(null); setNotice(null) }} />
+      <form onSubmit={submit} noValidate className="flex flex-col gap-2.5">
+        {method === 'email' && (
+          <>
+            <Input label="Email" type="email" autoComplete="email" placeholder="name@example.com" value={email} onChange={(event) => setEmail(event.target.value)} />
+            <PasswordInput autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} />
+          </>
+        )}
+        {error && <InlineError message={error} />}
+        {method === 'google' ? (
+          <GoogleButton loading={busy} />
+        ) : (
+          <>
+            <Button type="submit" loading={busy} disabled={!email.trim() || !password} className="min-h-14 w-full">
+              Sign in
+            </Button>
+            <button type="button" onClick={forgot} className="touch-target text-base font-bold text-primary">
+              Forgot password?
+            </button>
+          </>
+        )}
+      </form>
+      {notice && <p role="status" className="text-center text-base text-ink-muted">{notice}</p>}
+      <p className="text-center text-base text-ink-muted">
+        New here?{' '}
+        <Link to="/sign-up" state={location.state} className="touch-target inline-flex items-center font-extrabold text-primary">
+          Create account
+        </Link>
+      </p>
+    </AuthScreen>
+  )
+}
+
+function SignedOut() {
+  const acknowledge = useAuthStore((state) => state.acknowledgeSignedOut)
+  const [profile, setProfile] = useState<UserProfile>()
+  useEffect(() => {
+    void authService.lastProfile().then(setProfile)
+  }, [])
+  return (
+    <CircleScreen
+      circle={<EmptyCircle />}
+      socket={<Seat state={profile ? 'member' : 'you'} size={68} name={profile?.displayName} picture={profile?.picture && AVATARS[profile.picture]} />}
+    >
+      <div className="flex flex-col gap-2 text-center">
+        <h1 className="text-xl font-bold text-ink">You’ve been signed out</h1>
+        <p className="pb-6 text-base text-ink-muted">Sign in again to get back to your seat.</p>
+        <Button className="w-full" onClick={acknowledge}>
+          Sign in
+        </Button>
       </div>
-      <div className="mt-6 text-center">
-        <h1 className="text-[28px] leading-9 font-bold text-ink">
-          Know your turn.
-          <br />
-          Know who paid.
-        </h1>
-        <p className="mt-2 text-base text-ink-muted">Works offline too.</p>
-      </div>
-      <div className="flex-1" />
-      {signInButton('Continue with Google')}
-    </main>
+    </CircleScreen>
   )
 }

@@ -2,13 +2,14 @@ import { useEffect, type PropsWithChildren } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
 import { useAuthStore } from '../features/auth/authStore'
 import { userRepository } from '../core/repository/userRepository'
+import { hasSignedInBefore } from '../core/repository/deviceOwner'
 import { isMockMode } from '../core/config/env'
 import { LoadingState } from '../components'
 import type { UserId } from '../types/common'
 
 /**
  * UX convenience only — Firestore Rules remain the security boundary (TRAD §5).
- * Signed-out → sign-in; profile missing or incomplete → onboarding.
+ * Signed-out → sign-in or sign-up; profile missing or incomplete → sign-up.
  */
 export function RouteGuard({ children }: PropsWithChildren) {
   const status = useAuthStore((state) => state.status)
@@ -18,6 +19,7 @@ export function RouteGuard({ children }: PropsWithChildren) {
   const setOnboardingComplete = useAuthStore((state) => state.setOnboardingComplete)
   const profileReady = useAuthStore((state) => state.profileReady)
   const signedOutByChoice = useAuthStore((state) => state.signedOutByChoice)
+  const sessionExpired = useAuthStore((state) => state.sessionExpired)
 
   useEffect(() => {
     if (status !== 'signed-in' || !uid || !profileReady) return
@@ -33,8 +35,9 @@ export function RouteGuard({ children }: PropsWithChildren) {
 
   if (status === 'loading') return <LoadingState />
   // Keep the target (e.g. an invite link) so sign-in can return to it.
-  if (status === 'signed-out') return <Navigate to="/sign-in" replace state={signedOutByChoice ? undefined : { from: pathname }} />
+  // A phone nobody has signed in on is someone new, usually with an invite.
+  if (status === 'signed-out') return <Navigate to={sessionExpired || signedOutByChoice || hasSignedInBefore() ? '/sign-in' : '/sign-up'} replace state={signedOutByChoice ? undefined : { from: pathname }} />
   if (!profileReady || onboardingComplete === null) return <LoadingState />
-  if (onboardingComplete === false && pathname !== '/onboarding') return <Navigate to="/onboarding" replace state={{ from: pathname }} />
+  if (onboardingComplete === false) return <Navigate to="/sign-up" replace state={{ from: pathname }} />
   return children
 }

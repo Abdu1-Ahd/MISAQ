@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from 'react'
+import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { Button } from '../ui/Button'
 
 export interface ConfirmDialogProps {
@@ -11,12 +11,14 @@ export interface ConfirmDialogProps {
   /** Red button for destructive actions (delete, remove). */
   danger?: boolean
   loading?: boolean
+  /** A field the confirmation needs, such as a password. */
+  children?: ReactNode
   onConfirm: () => void
   onCancel: () => void
 }
 
 /** Centered confirmation (Figma "Dialog"). Native <dialog> gives the focus trap, Esc and backdrop. */
-export function ConfirmDialog({ open, title, message, confirmLabel, cancelLabel = 'Cancel', danger, loading, onConfirm, onCancel }: ConfirmDialogProps) {
+export function ConfirmDialog({ open, title, message, confirmLabel, cancelLabel = 'Cancel', danger, loading, children, onConfirm, onCancel }: ConfirmDialogProps) {
   const ref = useRef<HTMLDialogElement>(null)
   const messageId = useId()
 
@@ -43,6 +45,7 @@ export function ConfirmDialog({ open, title, message, confirmLabel, cancelLabel 
         <>
           <h2 id="confirm-title" className="text-xl font-bold text-ink">{title}</h2>
           <p id={messageId} className="mt-1 text-base text-ink-muted">{message}</p>
+          {children && <div className="mt-3 text-left">{children}</div>}
           {/* Cancel is first in the page, so a stray Enter does not confirm; drawn below the main button. */}
           <div className="mt-5 flex flex-col-reverse gap-2">
             <Button variant="ghost" onClick={onCancel} disabled={loading} className="w-full">

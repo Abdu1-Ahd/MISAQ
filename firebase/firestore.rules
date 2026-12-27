@@ -33,15 +33,17 @@ service cloud.firestore {
         return request.resource.data.displayName is string
           && request.resource.data.displayName.size() >= 1 && request.resource.data.displayName.size() <= 80
           && request.resource.data.get('phone', '') is string && request.resource.data.get('phone', '').size() <= 15
-          && request.resource.data.get('email', '') is string && request.resource.data.get('email', '').size() <= 320;
+          && request.resource.data.get('email', '') is string && request.resource.data.get('email', '').size() <= 320
+          && request.resource.data.get('picture', 'ayesha') in ['ayesha', 'sara', 'hina', 'noor', 'rabia', 'saima', 'bilal', 'ali', 'hamza', 'omar', 'usman', 'tariq']
+          && request.resource.data.get('phoneShared', false) is bool;
       }
       allow read: if signedIn() && request.auth.uid == userId;
       allow create: if signedIn() && request.auth.uid == userId
-        && request.resource.data.keys().hasOnly(['displayName', 'email', 'phone', 'onboardingComplete', 'createdAt', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['displayName', 'email', 'phone', 'onboardingComplete', 'picture', 'phoneShared', 'createdAt', 'updatedAt'])
         && validProfile()
         && request.time == request.resource.data.createdAt;
       allow update: if signedIn() && request.auth.uid == userId
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'phone', 'language', 'onboardingComplete', 'photoUrl', 'updatedAt'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'phone', 'language', 'onboardingComplete', 'photoUrl', 'picture', 'phoneShared', 'updatedAt'])
         && validProfile()
         && request.time == request.resource.data.updatedAt;
       // Delete my account.

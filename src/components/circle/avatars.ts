@@ -1,4 +1,5 @@
 // The twelve pictures a person can choose (Figma "Circle: avatars"), in picker order.
+import type { PictureName } from '../../core/config/constants'
 import ayesha from '../../assets/avatars/ayesha.svg'
 import sara from '../../assets/avatars/sara.svg'
 import hina from '../../assets/avatars/hina.svg'
@@ -12,5 +13,4 @@ import omar from '../../assets/avatars/omar.svg'
 import usman from '../../assets/avatars/usman.svg'
 import tariq from '../../assets/avatars/tariq.svg'
 
-export const AVATARS = { ayesha, sara, hina, noor, rabia, saima, bilal, ali, hamza, omar, usman, tariq }
-export type AvatarName = keyof typeof AVATARS
+export const AVATARS: Record<PictureName, string> = { ayesha, sara, hina, noor, rabia, saima, bilal, ali, hamza, omar, usman, tariq }

@@ -7,7 +7,7 @@ import { cn } from '../../utils/cn'
  * Every screen: the circle, and the sheet with the words and buttons. On a phone the sheet is
  * at the bottom; on a computer it is on the right. `socket` is the person on the sheet's edge.
  */
-export function CircleScreen({ title, subtitle, back, actions, circle, socket, children }: {
+export function CircleScreen({ title, subtitle, back, actions, circle, socket, circleClassName, children }: {
   title?: string
   subtitle?: string
   back?: string
@@ -15,12 +15,14 @@ export function CircleScreen({ title, subtitle, back, actions, circle, socket, c
   actions?: ReactNode
   circle: ReactNode
   socket?: ReactNode
+  /** Sizes the circle's side, for screens whose sheet is tall. */
+  circleClassName?: string
   children: ReactNode
 }) {
   return (
-    <main className="min-h-dvh bg-primary text-on-primary lg:flex lg:h-dvh">
+    <main className="min-h-dvh overflow-x-clip bg-primary text-on-primary lg:flex lg:h-dvh lg:overflow-clip">
       <div className="mx-auto flex min-h-dvh w-full max-w-(--app-col) flex-col lg:contents">
-        <div className="relative flex min-h-72 flex-1 flex-col lg:min-w-0">
+        <div className={cn('relative flex flex-1 flex-col lg:min-w-0', circleClassName ?? 'min-h-72')}>
           {(back || actions) && (
             <div className="relative z-10 flex justify-between px-2 pt-[calc(env(safe-area-inset-top)+0.5rem)]">
               {back ? (

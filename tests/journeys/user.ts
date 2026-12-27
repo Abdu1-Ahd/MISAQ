@@ -48,10 +48,11 @@ export async function signIn(user: User) {
 }
 
 export async function onboard(user: User, mobile = '03001234567') {
-  await user.page.getByLabel('Name').fill(user.name)
-  await user.page.getByLabel('Mobile').fill(mobile)
+  await user.page.getByLabel('Your name').fill(user.name)
+  await user.page.getByLabel('Mobile number').fill(mobile)
   await user.page.getByRole('button', { name: 'Continue' }).click()
-  await expect(user.page).not.toHaveURL(/\/onboarding/)
+  await user.page.getByRole('button', { name: 'Skip for now' }).click()
+  await expect(user.page).not.toHaveURL(/\/sign-(up|in)/)
 }
 
 export async function newAccount(browser: Browser, name: string, path = '/dashboard', options: Parameters<Browser['newContext']>[0] = {}) {
