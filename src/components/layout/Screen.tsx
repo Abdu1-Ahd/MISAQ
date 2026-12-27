@@ -1,6 +1,6 @@
-import { createContext, useContext, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, Volume2, X } from 'lucide-react'
+import { ArrowLeft } from 'lucide-react'
 import wordmark from '../../assets/wordmark.webp'
 import { cn } from '../../utils/cn'
 
@@ -19,90 +19,44 @@ export interface ScreenProps {
   header?: ReactNode
   /** Pinned to the bottom: primary/secondary actions. */
   footer?: ReactNode
-  /** Desktop pane only: section tabs under the title (Kameti Payments / Members / History / Edit). */
-  tabs?: ReactNode
   className?: string
   children?: ReactNode
 }
 
-/** True inside the desktop detail pane (Figma "Wide screens" D-01..D-08): no back arrow, nothing pinned. */
-export const PaneContext = createContext(false)
-export const usePane = () => useContext(PaneContext)
-
-/** Figma screen frame: 56px app bar, scrolling content, bottom-pinned actions. In the desktop pane it becomes a card. */
-export function Screen({ title, back, onBack, backIcon, actions, header, footer, tabs, className, children }: ScreenProps) {
-  const pane = usePane()
-  const showBack = !pane
-  // The desktop layout already has its own <main>.
-  const Body = pane ? 'div' : 'main'
+/** Figma screen frame: 56px app bar, scrolling content, bottom-pinned actions. */
+export function Screen({ title, back, onBack, backIcon, actions, header, footer, className, children }: ScreenProps) {
   // Only real text makes a heading; step dots or an empty bar do not.
   const Title = typeof title === 'string' && title ? 'h1' : 'div'
-  // In the desktop pane, "back" to Home or the Kameti hub means closing the pane; deeper steps keep a back arrow.
-  const paneExit = pane && back ? (/\/(dashboard|manager|contributor)$/.test(back) ? 'close' : 'back') : undefined
   return (
-    <div className={cn('flex w-full flex-col', pane ? 'rounded-2xl border border-border-subtle bg-card' : 'mx-auto min-h-dvh max-w-(--app-col)')}>
+    <div className="mx-auto flex min-h-dvh w-full max-w-(--app-col) flex-col">
       {header ?? (
-        <header className={cn('flex items-center gap-2', pane ? 'h-16 px-4' : 'sticky top-(--banner-h,0px) z-30 h-14 bg-canvas px-2')}>
-          {paneExit === 'back' && (
-            <Link to={back!} aria-label="Back" className="touch-target inline-flex items-center justify-center rounded-full text-ink hover:bg-mint-subtle">
-              <ArrowLeft className="size-6" />
-            </Link>
-          )}
-          {showBack && back && (
+        <header className="sticky top-(--banner-h,0px) z-30 flex h-14 items-center gap-2 bg-canvas px-2">
+          {back && (
             <Link to={back} aria-label="Back" className="touch-target inline-flex items-center justify-center rounded-full text-ink hover:bg-mint-subtle">
               {backIcon ?? <ArrowLeft className="size-6" />}
             </Link>
           )}
-          {showBack && onBack && (
+          {onBack && (
             <BarButton label="Back" onClick={onBack}>
               {backIcon ?? <ArrowLeft />}
             </BarButton>
           )}
-          <Title className={cn('min-w-0 flex-1 font-bold text-ink', typeof title === 'string' && 'line-clamp-2 leading-tight wrap-anywhere', pane ? 'text-2xl font-extrabold' : 'text-lg', !pane && !back && !onBack && 'pl-2')}>{title}</Title>
-          {(actions || paneExit === 'close') && (
-            <div className="flex items-center">
-              {actions}
-              {paneExit === 'close' && (
-                <Link to="/dashboard" aria-label="Close" className="touch-target inline-flex items-center justify-center rounded-full text-ink-muted hover:bg-mint-subtle hover:text-ink">
-                  <X className="size-6" />
-                </Link>
-              )}
-            </div>
-          )}
+          <Title className={cn('min-w-0 flex-1 text-lg font-bold text-ink', typeof title === 'string' && 'line-clamp-2 leading-tight wrap-anywhere', !back && !onBack && 'pl-2')}>{title}</Title>
+          {actions && <div className="flex items-center">{actions}</div>}
         </header>
       )}
-      {pane && tabs}
-      <Body className={cn('flex flex-1 flex-col gap-4 px-4 pb-4', pane && tabs ? 'pt-4' : 'pt-2', className)}>{children}</Body>
-      {footer &&
-        (pane ? (
-          <footer className="flex flex-col gap-1 px-4 pb-4">{footer}</footer>
-        ) : (
-          <footer className="sticky bottom-0 z-30 flex flex-col gap-1 bg-canvas px-4 pt-2" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 1rem)' }}>
-            {footer}
-          </footer>
-        ))}
+      <main className={cn('flex flex-1 flex-col gap-4 px-4 pt-2 pb-4', className)}>{children}</main>
+      {footer && (
+        <footer className="sticky bottom-0 z-30 flex flex-col gap-1 bg-canvas px-4 pt-2" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 1rem)' }}>
+          {footer}
+        </footer>
+      )}
     </div>
   )
 }
 
 export function Wordmark({ className }: { className?: string }) {
   return <img src={wordmark} alt="MISAQ امانت" className={cn('h-7 w-auto', className)} />
-}
-
-/** Read-aloud button (Figma speaker icon) — native speech synthesis, hidden where unsupported. */
-export function SpeakButton({ text }: { text: string }) {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null
-  return (
-    <BarButton
-      label="Read aloud"
-      onClick={() => {
-        window.speechSynthesis.cancel()
-        window.speechSynthesis.speak(new SpeechSynthesisUtterance(text))
-      }}
-    >
-      <Volume2 />
-    </BarButton>
-  )
 }
 
 /** Round 48px icon button for app-bar actions. */

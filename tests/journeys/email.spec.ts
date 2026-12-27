@@ -24,7 +24,7 @@ test('email: sign up from an invite, sign out and back in, ask for a reset, dele
   await page.getByRole('button', { name: 'Picture 2' }).click()
   await page.getByRole('button', { name: 'Done' }).click()
   await expect(page, 'returns to the invite').toHaveURL(new RegExp(`${link}$`))
-  await expect(page.getByText('Managed by Imran')).toBeVisible()
+  await expect(page.getByText('Imran invited you.')).toBeVisible()
 
   const uid = await page.evaluate(() => localStorage.getItem('misaq-owner'))
   const stored = () => page.request.get(`http://127.0.0.1:8080/v1/projects/demo-misaq/databases/(default)/documents/users/${uid}`, { headers: { Authorization: 'Bearer owner' } })

@@ -205,7 +205,7 @@ it('the confirm message is linked to the dialog', () => {
   expect(screen.getByRole('dialog')).toHaveAccessibleDescription('It cannot be undone.')
 })
 
-it('labels the payout "You get"', async () => {
+it('tells a member what they get', async () => {
   show('/kameti/mock-office-kameti/contributor', '/kameti/:id/contributor', <ContributorKametiScreen />)
-  expect(await screen.findByText('You get')).toBeInTheDocument()
+  expect(await screen.findByText(/^You get Rs |^It is your turn$|^You had your turn on /)).toBeInTheDocument()
 })

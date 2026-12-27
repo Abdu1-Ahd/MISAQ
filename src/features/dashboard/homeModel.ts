@@ -193,7 +193,7 @@ export function contributorRow(detail: KametiDetail, uid: string, now: Date): Ro
   return { ...base, subtitle, ring: { text, share }, badge }
 }
 
-const longDay = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', timeZone: APP_TIMEZONE })
+export const longDay = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', timeZone: APP_TIMEZONE })
 
 /** The line under a person's name; nothing while the Kameti has no turn order. */
 export function turnLine(detail: KametiDetail, id: string, now: Date): string | undefined {

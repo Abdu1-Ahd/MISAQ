@@ -10,7 +10,7 @@ export default function HistoryScreen() {
   const { id } = useParams()
   const data = useKameti(id)
   const desktop = useIsDesktop()
-  const blocked = gate(data, true)
+  const blocked = gate(data)
   if (blocked) return blocked
   const { kameti, periods } = data.detail!
 
@@ -18,8 +18,8 @@ export default function HistoryScreen() {
   const unit = { days: 'day', weeks: 'week', months: 'month' }[kameti.frequencyUnit]
 
   return (
-    <KametiFrame data={data} tab="history" title="History" subtitle={`${count} ${count === 1 ? unit : `${unit}s`} so far`} back={desktop ? '/dashboard' : `/kameti/${kameti.id}/manager`} footer={<SyncNote />}>
-      <HistoryList detail={data.detail!} now={data.now} nameOf={data.nameOf} href={(period) => `/kameti/${kameti.id}/payments?turn=${period.periodIndex}`} />
+    <KametiFrame data={data} tab={data.isManager ? 'history' : undefined} title="History" subtitle={`${count} ${count === 1 ? unit : `${unit}s`} so far`} back={data.isManager ? (desktop ? '/dashboard' : `/kameti/${kameti.id}/manager`) : `/kameti/${kameti.id}/turns`} footer={data.isManager && <SyncNote />}>
+      <HistoryList detail={data.detail!} now={data.now} nameOf={data.nameOf} href={data.isManager ? (period) => `/kameti/${kameti.id}/payments?turn=${period.periodIndex}` : undefined} />
     </KametiFrame>
   )
 }

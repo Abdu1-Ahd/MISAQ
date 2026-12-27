@@ -1,14 +1,15 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 
 interface Detector {
   detect(source: CanvasImageSource): Promise<{ rawValue: string }[]>
 }
 type DetectorCtor = new (options: { formats: string[] }) => Detector
 
+export type CameraProblem = 'unsupported' | 'blocked'
+
 /** Live camera QR scanner. Uses the native BarcodeDetector, else jsQR (iOS Safari). Calls onResult once. */
-export function QrScanner({ onResult }: { onResult: (text: string) => void }) {
+export function QrScanner({ onResult, onProblem }: { onResult: (text: string) => void; onProblem: (problem: CameraProblem) => void }) {
   const video = useRef<HTMLVideoElement>(null)
-  const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     let stopped = false
@@ -17,13 +18,13 @@ export function QrScanner({ onResult }: { onResult: (text: string) => void }) {
 
     async function start() {
       if (!navigator.mediaDevices?.getUserMedia) {
-        setError('This browser cannot use the camera. Enter the code instead.')
+        onProblem('unsupported')
         return
       }
       try {
         stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } })
       } catch {
-        setError('Camera access was blocked. Allow the camera, or enter the code instead.')
+        if (!stopped) onProblem('blocked')
         return
       }
       if (stopped || !video.current) return stream.getTracks().forEach((track) => track.stop())
@@ -72,9 +73,8 @@ export function QrScanner({ onResult }: { onResult: (text: string) => void }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  if (error) return <p role="alert" className="rounded-2xl bg-danger-light p-4 text-base text-danger-dark">{error}</p>
   return (
-    <div className="relative overflow-hidden rounded-2xl bg-ink">
+    <div className="relative w-full max-w-72 overflow-hidden rounded-3xl bg-ink">
       <video ref={video} muted playsInline className="aspect-square w-full object-cover" aria-label="Camera preview" />
       <div className="pointer-events-none absolute inset-8 rounded-2xl border-2 border-white/80" />
     </div>

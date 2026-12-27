@@ -121,7 +121,8 @@ test.describe('MISAQ smoke — phone', () => {
 
   test('a member can see who paid', async ({ page }) => {
     await page.goto('/kameti/mock-office-kameti/contributor')
-    await page.getByText('Who paid').click()
+    await page.getByRole('link', { name: 'All turns' }).click()
+    await page.getByRole('link', { name: 'History' }).click()
     await expect(page.getByRole('heading', { name: 'History' })).toBeVisible()
   })
 
@@ -148,7 +149,7 @@ test.describe('MISAQ smoke — phone', () => {
 
   test('the offline banner does not cover the app bar when scrolled', async ({ page, context }) => {
     await page.setViewportSize({ width: 320, height: 420 })
-    await page.goto('/kameti/mock-office-kameti/contributor')
+    await page.goto('/profile')
     await expect(page.getByRole('banner')).toBeVisible()
     await context.setOffline(true)
     const banner = page.getByText('Offline. Changes are saved and will sync later.')
@@ -212,7 +213,7 @@ test.describe('MISAQ smoke — desktop', () => {
   })
 
   test('profile panel opens and closes', async ({ page }) => {
-    await page.goto('/kameti/mock-office-kameti/contributor')
+    await page.goto('/kameti/create')
     const panel = page.getByRole('dialog', { name: 'Profile' })
     await page.getByRole('button', { name: 'Profile' }).click()
     await expect(panel).toBeVisible()

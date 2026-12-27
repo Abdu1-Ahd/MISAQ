@@ -81,7 +81,7 @@ test.describe('I — no signal', () => {
     await manager.context.setOffline(false)
     await synced(manager)
     await member.page.goto(`/kameti/${id}/contributor`)
-    await expect(member.page.getByRole('region', { name: 'Your payment this turn' })).toContainText('Paid')
+    await expect(member.page.getByRole('region', { name: 'Your payment' })).toContainText('Paid')
   })
 
   test('I2 a Kameti created offline is sent once the signal returns', async ({ browser }) => {
@@ -152,7 +152,7 @@ test.describe('J — two phones', () => {
     await payer(tablet, 'Yusra', 'paid').click()
     await expect(payer(manager, 'Yusra', 'pending')).toBeVisible()
     await member.page.goto(`/kameti/${id}/contributor`)
-    await expect(member.page.getByRole('region', { name: 'Your payment this turn' })).toContainText('Pending')
+    await expect(member.page.getByRole('region', { name: 'Your payment' })).toContainText('Pay Rs')
   })
 
   test('J3 deleted on one phone while open on others', async ({ browser }) => {
@@ -188,7 +188,7 @@ test.describe('J — two phones', () => {
     await Promise.all(pair.map((user) => user.page.getByRole('button', { name: 'Join', exact: true }).click()))
     await expect.poll(() => pair.filter((user) => user.page.url().endsWith('/contributor')).length).toBe(1)
     const loser = pair.find((user) => !user.page.url().endsWith('/contributor'))!
-    await expect(loser.page.getByRole('alert')).toContainText('full')
+    await expect(loser.page.getByRole('heading', { name: 'Every seat is taken' })).toBeVisible()
   })
 
   test('J5 an edit from a phone that is behind does not undo a newer one', async ({ browser }) => {
@@ -243,10 +243,14 @@ test.describe('K — misuse and loopholes', () => {
 
   test('K3 a member typing Manager addresses gets nowhere', async ({ browser }) => {
     const { member, id } = await running(browser, ['Maha', 'Noman'])
-    for (const path of ['manager', 'payments', 'history', 'edit', 'start']) {
+    for (const path of ['manager', 'payments', 'edit', 'start']) {
       await member.page.goto(`/kameti/${id}/${path}`)
       await expect.soft(member.page.getByText('You don’t have a seat here'), `K3 /${path}`).toBeVisible()
     }
+    // Members read the history, with no way from it into payments.
+    await member.page.goto(`/kameti/${id}/history`)
+    await expect(member.page.getByRole('heading', { name: 'History' })).toBeVisible()
+    await expect.soft(member.page.getByRole('link', { name: /Open$/ })).toHaveCount(0)
     await member.page.goto(`/kameti/${id}/members`)
     await expect(member.page.getByRole('listitem')).toHaveCount(2)
     await expect.soft(member.page.getByRole('button', { name: /^Remove/ })).toHaveCount(0)
@@ -263,7 +267,7 @@ test.describe('K — misuse and loopholes', () => {
     const fresh = new URL((await manager.page.getByRole('img', { name: /^QR code for/ }).getAttribute('alt'))!.replace('QR code for ', '')).pathname
     const member = await newAccount(browser, 'Parveen')
     await member.page.goto(old)
-    await expect(member.page.getByRole('heading', { name: 'Invite not found' })).toBeVisible()
+    await expect(member.page.getByRole('heading', { name: 'This invite doesn’t work any more' })).toBeVisible()
     await join(member, fresh)
   })
 
@@ -332,14 +336,14 @@ test.describe('K — misuse and loopholes', () => {
     const link = await inviteLink(manager)
     const first = await newAccount(browser, 'Adnan')
     await first.page.goto(link)
-    await expect.soft(first.page.getByText('Managed by Zara'), 'K9 invite says who runs it').toBeVisible()
+    await expect.soft(first.page.getByText('Zara invited you.'), 'K9 invite says who runs it').toBeVisible()
     await join(first, link)
     const second = await newAccount(browser, 'Bushra')
     await join(second, link)
     await expect(manager.page.getByText(/^All \d+ joined$/)).toBeVisible()
     await start(manager, id)
     await synced(manager)
-    await expect.soft(first.page.getByRole('region', { name: 'Your payment this turn' }), 'K9 member is told whom to pay').toContainText('to Zara')
+    await expect.soft(first.page.getByRole('region', { name: 'Your payment' }), 'K9 member is told whom to pay').toContainText('Zara')
   })
 
   test('K10 a new name reaches people in Kametis I only joined', async ({ browser }) => {

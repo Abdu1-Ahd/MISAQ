@@ -19,7 +19,7 @@ export function PersonView({ data, person }: { data: KametiData; person: string 
   const detail = data.detail!
   const { kameti } = detail
   const uid = data.uid!
-  const home = `/kameti/${kameti.id}/${kameti.status === 'processing' ? 'members' : 'manager'}`
+  const home = `/kameti/${kameti.id}/${!data.isManager ? 'contributor' : kameti.status === 'processing' ? 'members' : 'manager'}`
   const name = nameIn(detail, person, uid)
   const words = turnWords(detail, data.period, uid, data.now)
   const joined = kameti.status === 'processing'
@@ -49,7 +49,7 @@ export function PersonView({ data, person }: { data: KametiData; person: string 
       uid={uid}
       now={data.now}
       back={home}
-      words={joined ? undefined : words}
+      words={joined || !data.isManager ? undefined : words}
       status={personStatus(detail, data.period, person, data.now)}
       onMore={() => setParams({})}
     >

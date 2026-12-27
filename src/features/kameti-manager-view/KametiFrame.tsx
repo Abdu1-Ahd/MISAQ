@@ -160,11 +160,11 @@ export function KametiFrame({ data, tab, title, subtitle, back, actions, circle,
 }
 
 /** The whole circle of a Kameti, the turn's count in the middle. */
-export function BigCircle({ data, front, onMore }: { data: KametiData; front: string; onMore?: () => void }) {
+export function BigCircle({ data, front, onMore, middle }: { data: KametiData; front: string; onMore?: () => void; middle?: { big: string; small: string } }) {
   const desktop = useIsDesktop()
   const [, setParams] = useSearchParams()
   const detail = data.detail!
-  const words = turnWords(detail, data.period, data.uid!, data.now)
+  const words = middle ?? turnWords(detail, data.period, data.uid!, data.now)
   // With an open seat on the sheet's edge, that seat is not drawn twice.
   const seats = front === OPEN_FRONT ? circleOf(detail, front, data.uid!, data.now).slice(0, -1) : circleOf(detail, front, data.uid!, data.now)
   return (

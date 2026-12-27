@@ -23,9 +23,9 @@ const variantClasses: Record<ButtonVariant, string> = {
 const baseClasses = 'touch-target inline-flex items-center justify-center gap-2 rounded-button px-5 text-base font-semibold transition-all'
 
 /** A navigation that looks like a button. Never nest a Button inside a Link. */
-export function ButtonLink({ to, variant = 'primary', className, children }: { to: string; variant?: ButtonVariant; className?: string; children: ReactNode }) {
+export function ButtonLink({ to, replace, variant = 'primary', className, children }: { to: string; replace?: boolean; variant?: ButtonVariant; className?: string; children: ReactNode }) {
   return (
-    <Link to={to} className={cn(baseClasses, variantClasses[variant], className)}>
+    <Link to={to} replace={replace} className={cn(baseClasses, variantClasses[variant], className)}>
       {children}
     </Link>
   )

@@ -27,9 +27,9 @@ test('B1–F3 a Kameti from creation to the first payments', async ({ browser })
   await signIn(sara)
   await onboard(sara)
   await expect(sara.page, 'C1 returns to the invite after sign-up').toHaveURL(new RegExp(`${link}$`))
-  await expect(sara.page.getByText('Managed by Imran')).toBeVisible()
+  await expect(sara.page.getByText('Imran invited you.')).toBeVisible()
   await sara.page.getByRole('button', { name: 'Join', exact: true }).click()
-  await expect(sara.page.getByText('Waiting to start')).toBeVisible()
+  await expect(sara.page.getByRole('heading', { name: 'You have your seat' })).toBeVisible()
   await expect(manager.page.getByText('2/3'), 'C2 Manager sees Sara arrive without reloading').toBeVisible()
 
   const bilal = await newAccount(browser, 'Bilal')
@@ -38,29 +38,30 @@ test('B1–F3 a Kameti from creation to the first payments', async ({ browser })
 
   const late = await newAccount(browser, 'Late')
   await late.page.goto(link)
-  await expect(late.page.getByRole('button', { name: 'Kameti is full' }), 'C3 a fourth person is turned away').toBeDisabled()
+  await expect(late.page.getByRole('heading', { name: 'Every seat is taken' }), 'C3 a fourth person is turned away').toBeVisible()
 
   // D: start
   await start(manager, id)
   await synced(manager)
-  await expect(sara.page.getByText(/Turn \d of 3/), 'D1 Sara sees her turn without reloading').toBeVisible()
-  await expect(sara.page.getByText('Rs 30,000').first()).toBeVisible()
-  await expect(sara.page.getByRole('region', { name: 'Your payment this turn' })).toContainText('Pending')
+  await expect(sara.page.getByText('until your turn'), 'D1 Sara sees her turn without reloading').toBeVisible()
+  await expect(sara.page.getByRole('region', { name: 'Your payment' })).toContainText('Pay Rs')
 
   await late.page.goto(link)
-  await expect(late.page.getByRole('heading', { name: 'Already started' }), 'D2 old link after Start').toBeVisible()
+  await expect(late.page.getByRole('heading', { name: 'This Kameti has already started' }), 'D2 old link after Start').toBeVisible()
 
   // E: collect money
   await manager.page.goto(`/kameti/${id}/payments`)
   await payer(manager, 'Sara', 'pending').click()
-  await expect(sara.page.getByRole('region', { name: 'Your payment this turn' }), 'E1 Sara sees Paid live').toContainText('Recorded by Imran')
+  await expect(sara.page.getByRole('region', { name: 'Your payment' }), 'E1 Sara sees Paid live').toContainText('Recorded by Imran')
   await manager.page.getByRole('button', { name: 'Undo' }).click()
-  await expect(sara.page.getByRole('region', { name: 'Your payment this turn' }), 'E2 Undo reaches Sara').toContainText('Pending')
+  await expect(sara.page.getByRole('region', { name: 'Your payment' }), 'E2 Undo reaches Sara').toContainText('Pay Rs')
   await payer(manager, 'Sara', 'pending').click()
   await synced(manager)
+  await expect(sara.page.getByRole('heading', { name: 'You get Rs 30,000' }), 'E3 once paid, the screen says what she gets').toBeVisible()
 
   // F: what members can see and do
-  await sara.page.getByText('Who paid').click()
+  await sara.page.getByRole('link', { name: 'All turns' }).click()
+  await sara.page.getByRole('link', { name: 'History' }).click()
   await expect(sara.page.getByRole('listitem').filter({ hasText: 'Imran' }).first()).toBeVisible()
   await sara.page.goto('/dashboard')
   await expect(sara.page.getByRole('link', { name: /Gulshan Family/ })).toContainText('Paid')
@@ -89,7 +90,7 @@ test('G1–G4 changes in the middle of a cycle', async ({ browser }) => {
   await manager.page.getByRole('button', { name: 'Save' }).click()
   await synced(manager)
   await omar.page.goto(`/kameti/${id}/contributor`)
-  await expect.soft(omar.page.getByRole('region', { name: 'Your payment this turn' }), 'G1 the running turn keeps the old amount').toContainText('10,000')
+  await expect.soft(omar.page.getByRole('region', { name: 'Your payment' }), 'G1 the running turn keeps the old amount').toContainText('10,000')
 
   // G2: rename
   await manager.page.goto(`/kameti/${id}/edit`)
@@ -99,16 +100,17 @@ test('G1–G4 changes in the middle of a cycle', async ({ browser }) => {
 
   // G3: remove someone still waiting
   await hina.page.goto(`/kameti/${id}/contributor`)
-  await expect(hina.page.getByText(/Turn 3 of 3/)).toBeVisible()
+  await expect(hina.page.getByText('until your turn')).toBeVisible()
   await manager.page.goto(`/kameti/${id}/members`)
   await removeMember(manager, 'Hina')
   await synced(manager)
   await expect.soft(hina.page.getByText('You don’t have a seat here'), 'G3 the removed person loses the open screen').toBeVisible()
   await hina.page.goto('/dashboard')
   await expect.soft(hina.page.getByText('Your circle starts here'), 'G3 and it leaves their Home').toBeVisible()
-  await expect.soft(omar.page.getByText(/Turn 2 of 2/), 'G3 others see 2 turns').toBeVisible()
+  await omar.page.goto(`/kameti/${id}/turns`)
+  await expect.soft(omar.page.getByRole('listitem'), 'G3 others see 2 turns').toHaveCount(2)
   await hina.page.goto(link)
-  await expect.soft(hina.page.getByText('Invite not found'), 'G4 their old link is dead').toBeVisible()
+  await expect.soft(hina.page.getByText('This invite doesn’t work any more'), 'G4 their old link is dead').toBeVisible()
   for (const user of [manager, omar, hina]) expect.soft(user.problems, `${user.name} console`).toEqual([])
 })
 
@@ -173,9 +175,45 @@ test('a person joins by typing the short code read out to them', async ({ browse
 
   const member = await newAccount(browser, 'Waqar')
   await member.page.goto('/join')
+  await member.page.getByRole('link', { name: 'Code' }).click()
   // Typed in small letters with a space, as someone hearing it over the phone might.
-  await member.page.getByLabel('Invite link or code').fill(code.toLowerCase().replace('-', ' '))
+  await member.page.getByLabel('Invite code').fill(code.toLowerCase().replace('-', ' '))
   await member.page.getByRole('button', { name: 'Continue' }).click()
   await member.page.getByRole('button', { name: 'Join', exact: true }).click()
   await expect(member.page).toHaveURL(/\/contributor$/)
+})
+
+test('an older account joins, and another member can then see their number', async ({ browser }) => {
+  const manager = await newAccount(browser, 'Nadia')
+  await createKameti(manager, { name: 'Old Friends', members: 3 })
+  await synced(manager)
+  const link = await inviteLink(manager)
+  const first = await newAccount(browser, 'Asad')
+  await join(first, link)
+
+  const older = await newAccount(browser, 'Zara')
+  // Accounts made before the sign-up screen asked have no sharing setting.
+  await older.page.evaluate(
+    () =>
+      new Promise<void>((done, fail) => {
+        const open = indexedDB.open('misaq')
+        open.onerror = () => fail(open.error)
+        open.onsuccess = () => {
+          const change = open.result.transaction('users', 'readwrite')
+          change.objectStore('users').openCursor().onsuccess = (event) => {
+            const cursor = (event.target as IDBRequest<IDBCursorWithValue | null>).result
+            if (!cursor) return
+            const profile = cursor.value as { phoneShared?: boolean }
+            delete profile.phoneShared
+            cursor.update(profile)
+            cursor.continue()
+          }
+          change.oncomplete = () => done()
+          change.onerror = () => fail(change.error)
+        }
+      }),
+  )
+  await join(older, link)
+  await first.page.getByRole('button', { name: 'Zara' }).click()
+  await expect(first.page.getByRole('link', { name: 'Call Zara' })).toBeVisible()
 })

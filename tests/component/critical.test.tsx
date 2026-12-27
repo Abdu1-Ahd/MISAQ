@@ -119,11 +119,11 @@ describe('PAY — payments and amounts', () => {
     expect(await database.syncOperations.where('aggregateId').equals('k1').filter((op) => op.type === 'markPayment').count()).toBe(1)
   })
 
-  it('PAY-02 a paid-out turn keeps its old amount on the My turn screen after a price change', async () => {
+  it('PAY-02 a turn already recorded keeps its old amount on the member screen after a price change', async () => {
     await seedTurn(20000)
+    signInAs(ALI)
     open('/kameti/k1/contributor', '/kameti/:id/contributor', <ContributorKametiScreen />)
-    // My turn was recorded at Rs 10,000 x 2 members.
-    expect(await screen.findByText('Rs 20,000')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Pay Rs 10,000' })).toBeInTheDocument()
   })
 
   it('PAY-03 a member cannot open the Manager payments screen', async () => {
@@ -141,19 +141,20 @@ describe('JOI — invite preview', () => {
     signInAs('stranger')
     invite.result = kameti()
     join()
-    expect(await screen.findByRole('button', { name: 'Kameti is full' })).toBeDisabled()
+    expect(await screen.findByRole('heading', { name: 'Every seat is taken' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Join' })).not.toBeInTheDocument()
   })
 
   it('JOI-02 a dead link says so', async () => {
     invite.result = undefined
     join()
-    expect(await screen.findByText('Invite not found')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'This invite doesn’t work any more' })).toBeInTheDocument()
   })
 
   it('JOI-03 a started Kameti says so', async () => {
     invite.result = 'started'
     join()
-    expect(await screen.findByText('Already started')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'This Kameti has already started' })).toBeInTheDocument()
   })
 })
 

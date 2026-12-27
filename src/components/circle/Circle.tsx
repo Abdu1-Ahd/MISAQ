@@ -60,8 +60,8 @@ export function Circle({ seats, wide, mini, front, onPick, onMore, children, cla
         )
       })}
       {more &&
-        (mini ? (
-          <span className={cn(atPlace, 'rounded-full bg-card px-1 text-xs font-bold text-primary')} style={place(more)}>+{more.count}</span>
+        (mini || !onMore ? (
+          <span className={cn(atPlace, 'rounded-full bg-card px-1 font-bold text-primary', mini ? 'text-xs' : 'px-3 py-2 text-sm')} style={place(more)}>+{more.count}</span>
         ) : (
           <button type="button" onClick={onMore} aria-label={`${more.count} more people`} className={cn(atPlace, 'touch-target justify-center rounded-full')} style={place(more)}>
             <span style={{ width: more.size, height: more.size }} className="flex items-center justify-center rounded-full bg-card text-sm font-bold text-primary">
