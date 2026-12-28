@@ -3,7 +3,7 @@ import { database } from '../../src/core/db/database'
 import { enqueue } from '../../src/core/sync/syncQueue'
 import { discardFailed, retryFailed, watchSyncCounts } from '../../src/core/sync/syncEngine'
 import { useSyncStore } from '../../src/core/sync/syncStore'
-import type { SyncOperation } from '../../src/core/sync/sync.types'
+import { ROSTER_CHANGED, type SyncOperation } from '../../src/core/sync/sync.types'
 
 const operation = (overrides: Partial<SyncOperation> = {}): SyncOperation => ({
   id: crypto.randomUUID() as SyncOperation['id'],
@@ -30,7 +30,7 @@ describe('failed changes', () => {
     await enqueue(operation())
     await enqueue(operation({ dedupeKey: 'b', status: 'syncing' }))
     await enqueue(operation({ dedupeKey: 'c', status: 'failed' }))
-    await vi.waitFor(() => expect(useSyncStore.getState()).toEqual({ pendingCount: 2, failedCount: 1 }))
+    await vi.waitFor(() => expect(useSyncStore.getState()).toMatchObject({ pendingCount: 2, failedCount: 1, failedReason: undefined }))
     stop()
   })
 
@@ -38,6 +38,13 @@ describe('failed changes', () => {
     await enqueue(operation({ status: 'failed' }))
     await enqueue(operation())
     expect((await database.syncOperations.toArray()).map((entry) => entry.status)).toEqual(['queued'])
+  })
+
+  it('gives the banner the reason when a Start was refused for its roster', async () => {
+    const stop = watchSyncCounts()
+    await enqueue(operation({ type: 'startKameti', status: 'failed', error: ROSTER_CHANGED }))
+    await vi.waitFor(() => expect(useSyncStore.getState().failedReason).toBe(ROSTER_CHANGED))
+    stop()
   })
 
   it('queues failed changes again on retry', async () => {

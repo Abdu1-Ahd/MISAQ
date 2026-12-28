@@ -1,4 +1,4 @@
-import { useEffect, type PropsWithChildren } from 'react'
+import { useEffect, useState, type PropsWithChildren } from 'react'
 import { env } from '../core/config/env'
 import { useAuthStore } from '../features/auth/authStore'
 import { runMigrations } from '../core/db/migrations'
@@ -13,11 +13,16 @@ export function Providers({ children }: PropsWithChildren) {
   const setStatus = useAuthStore((state) => state.setStatus)
   const setProfileReady = useAuthStore((state) => state.setProfileReady)
 
+  // A file that did not download, or a phone that refuses storage: thrown to the error boundary, which offers Try again.
+  const [failure, setFailure] = useState<unknown>()
+
   useEffect(() => {
-    void runMigrations().then(() => {
-      // Written against the raw env value so the build drops the demo data outside mock mode.
-      if (import.meta.env.VITE_MOCK_MODE !== 'false') void import('../core/mock/seed').then(({ seedMockData }) => seedMockData())
-    })
+    void runMigrations()
+      .then(() => {
+        // Written against the raw env value so the build drops the demo data outside mock mode.
+        if (import.meta.env.VITE_MOCK_MODE !== 'false') void import('../core/mock/seed').then(({ seedMockData }) => seedMockData())
+      })
+      .catch(setFailure)
   }, [])
 
   useEffect(() => {
@@ -47,7 +52,12 @@ export function Providers({ children }: PropsWithChildren) {
         if (syncUid && user?.uid !== syncUid && isSending() && !useAuthStore.getState().signingOut) window.location.replace('/sign-in')
         if (user?.uid !== syncUid) endSync()
         // Before anything reads or sends local data.
-        if (user) await (await import('../core/repository/authService')).claimDevice(user.uid)
+        const account = user ? await import('../core/repository/authService') : undefined
+        try {
+          if (user) await account!.claimDevice(user.uid)
+        } catch (error) {
+          return setFailure(error)
+        }
         // A newer report may have arrived meanwhile.
         if (cancelled || turn !== latest) return
         setStatus(user ? 'signed-in' : 'signed-out', user?.uid ?? null)
@@ -56,9 +66,13 @@ export function Providers({ children }: PropsWithChildren) {
         stopSync ??= startSyncLoop(syncProcessor)
         // Look the profile up before RouteGuard decides on onboarding; offline falls back to the local copy.
         void remote.pullProfile(user.uid).catch(() => undefined).finally(() => setProfileReady(true))
+        // A finished profile already on this phone opens the app now; a slow signal must not hold it back.
+        void account!.lastProfile().then((profile) => {
+          if (turn === latest && profile?.id === user.uid && profile.onboardingComplete) setProfileReady(true)
+        })
         stopPull = remote.startRemoteSync(user.uid)
       })
-    })
+    }).catch(setFailure)
     return () => {
       cancelled = true
       unsubscribe?.()
@@ -67,5 +81,6 @@ export function Providers({ children }: PropsWithChildren) {
     }
   }, [setStatus, setProfileReady])
 
+  if (failure) throw failure
   return <>{children}</>
 }

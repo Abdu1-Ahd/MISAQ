@@ -4,7 +4,7 @@ import { SYNC_RETRY_BASE_DELAY_MS, SYNC_RETRY_MAX_DELAY_MS } from '../config/con
 import { isRetryableAppError, toAppError } from '../errors/errorMapping'
 import { claimOperation } from './syncQueue'
 import { useSyncStore } from './syncStore'
-import type { SyncOperation, SyncProcessor } from './sync.types'
+import { ROSTER_CHANGED, type SyncOperation, type SyncProcessor } from './sync.types'
 import type { Period } from '../../types/kameti'
 
 let lastRun: Promise<unknown> = Promise.resolve()
@@ -77,6 +77,7 @@ export function watchSyncCounts(): () => void {
   const subscription = liveQuery(async () => ({
     pendingCount: await database.syncOperations.where('status').anyOf('queued', 'syncing').count(),
     failedCount: await database.syncOperations.where('status').equals('failed').count(),
+    failedReason: (await database.syncOperations.where('status').equals('failed').filter((operation) => operation.error === ROSTER_CHANGED).first())?.error,
   })).subscribe((counts) => useSyncStore.setState(counts))
   return () => subscription.unsubscribe()
 }

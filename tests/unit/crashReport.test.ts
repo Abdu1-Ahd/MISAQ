@@ -57,6 +57,8 @@ describe('what a crash report holds', () => {
     expect(screenPath('/join/3f2b1c9e-8a7d-4e6f-9b0c-1d2e3f4a5b6c')).toBe('/join/:id')
     expect(screenPath('/kameti/abc123/payments')).toBe('/kameti/:id/payments')
     expect(screenPath('/dashboard')).toBe('/dashboard')
+    expect(screenPath('/sign-up')).toBe('/sign-up')
+    expect(screenPath('/kameti/abc123/invite')).toBe('/kameti/:id/invite')
   })
 
   it('has only the allowed fields, within the size limits', async () => {

@@ -1,8 +1,14 @@
 import { ButtonLink, LoadingState, StatusScreen } from '../../components'
+import { useAwaitingServer } from '../../core/repository/serverAnswer'
+import { useOnlineStatus } from '../../hooks/useOnlineStatus'
 import type { useKameti } from './useKameti'
 
 /** "You don't have a seat here" (Figma X4). */
 export function NoAccessScreen() {
+  const awaiting = useAwaitingServer()
+  const online = useOnlineStatus()
+  // A phone new to this Kameti has not been told about it yet.
+  if (awaiting) return online ? <LoadingState /> : <StatusScreen title="You’re offline" message="This Kameti will show when you’re back online." back="/dashboard" />
   return (
     <StatusScreen
       title="You don’t have a seat here"

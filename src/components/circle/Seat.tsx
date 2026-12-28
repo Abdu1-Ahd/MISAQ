@@ -36,7 +36,7 @@ export function Seat({ state, size, picture, name, className, face }: { state: S
       style={{ width: size, height: size, fontSize: state === 'you' ? 14 : Math.max(11, Math.round(size * 0.375)) }}
       className={cn('relative flex shrink-0 items-center justify-center rounded-full font-semibold', size < 44 ? 'border-2' : 'border-3', rings[state], className)}
     >
-      {signs[state] ?? (picture ? <img src={picture} alt="" className="size-full rounded-full" /> : state === 'blank' ? null : name?.trim().charAt(0).toUpperCase())}
+      {signs[state] ?? (picture ? <img src={picture} alt="" className="size-full rounded-full" /> : state === 'blank' ? null : Array.from(name?.trim() ?? '')[0]?.toUpperCase())}
       {mark && (
         <span
           style={{ width: markSize, height: markSize, fontSize: markSize * 0.7 }}

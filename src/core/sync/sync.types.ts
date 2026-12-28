@@ -37,4 +37,7 @@ export const settingsOf = ({ name, amount, frequencyValue, frequencyUnit, member
   return { name, amount, frequencyValue, frequencyUnit, memberCap, deleted, ...(firstTurnDate && status === 'processing' ? { firstTurnDate } : {}), ...(managerName ? { managerName } : {}), ...(managerPicture ? { managerPicture } : {}) }
 }
 
+/** A Start refused because the members are no longer the ones it was made with. Shown as it is. */
+export const ROSTER_CHANGED = 'Someone joined or left. Discard, then start again.'
+
 export type SyncProcessor = (operation: SyncOperation) => Promise<void>

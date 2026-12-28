@@ -10,7 +10,7 @@ import { periodConverter } from './converters'
 import { firestore } from './firestore'
 import type { Kameti, Period } from '../../types/kameti'
 import type { UserProfile } from '../../types/user'
-import { settingsOf, type KametiPatch, type MemberChanges, type SyncOperation } from '../sync/sync.types'
+import { ROSTER_CHANGED, settingsOf, type KametiPatch, type MemberChanges, type SyncOperation } from '../sync/sync.types'
 import type { KametiId, PeriodId, UserId } from '../../types/common'
 import type { PaymentStatus } from '../../types/payment'
 
@@ -71,6 +71,7 @@ export async function startKameti(kametiId: KametiId, memberOrder: UserId[], fir
     // A retry after a Start that did arrive is refused (startedAt is fixed). Same order and date: it is already done.
     const data = (await getDoc(reference).catch(() => undefined))?.data()
     if (data && data.status !== 'processing' && data.firstTurnDate?.toMillis() === Date.parse(firstTurnDate) && String(data.memberOrder) === String(memberOrder)) return
+    if (data?.status === 'processing' && String([...data.memberIds].sort()) !== String([...memberOrder].sort())) throw new AppError('validation', ROSTER_CHANGED)
     throwAsAppError(error)
   }
 }

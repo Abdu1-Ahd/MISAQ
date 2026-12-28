@@ -54,7 +54,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             className={cn('pointer-events-auto max-w-[480px] rounded-field px-4 py-3 text-base font-semibold shadow-overlay', toneClasses[toast.tone])}
           >
             <div className="flex items-center justify-between gap-3">
-              <span className="min-w-0">{toast.message}</span>
+              {/* A tap puts it away: it can sit over a button. */}
+              <button type="button" className="-my-3 min-h-12 min-w-0 py-3 text-left" onClick={() => setToasts((current) => current.filter((item) => item.id !== toast.id))}>
+                {toast.message}
+              </button>
               {toast.action && (
                 <button
                   type="button"

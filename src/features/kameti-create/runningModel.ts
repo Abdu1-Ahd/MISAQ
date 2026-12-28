@@ -9,6 +9,9 @@ import type { UserId } from '../../types/common'
 /** Karachi midnight of a yyyy-mm-dd day, as an ISO instant. */
 export const karachiMidnight = (day: string): string => new Date(`${day}T00:00:00+05:00`).toISOString()
 
+/** A real yyyy-mm-dd day. A typed year can run to six digits, and saved text can be anything. */
+export const isDay = (value: unknown): value is string => typeof value === 'string' && /^\d{4}-\d\d-\d\d$/.test(value) && !Number.isNaN(Date.parse(value))
+
 /** What each member pays, when the pot is what the organiser knows. */
 export function shareOf(pot: number, members: number): { share: number; error?: string } {
   const share = pot / members

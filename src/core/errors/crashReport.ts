@@ -3,7 +3,7 @@ import { isMockMode } from '../config/env'
 
 const SENT_KEY = 'misaq-crash-sent'
 // Every fixed part of a route (AppRouter). Anything else in a path is an id.
-const ROUTE_WORDS = new Set(['', 'sign-in', 'onboarding', 'dashboard', 'archive', 'profile', 'join', 'kameti', 'create', 'manager', 'members', 'start', 'payments', 'history', 'edit', 'contributor', 'turns'])
+const ROUTE_WORDS = new Set(['', 'sign-in', 'onboarding', 'dashboard', 'archive', 'profile', 'sign-up', 'invite', 'join', 'kameti', 'create', 'manager', 'members', 'start', 'payments', 'history', 'edit', 'contributor', 'turns'])
 
 export const screenPath = (pathname: string) => pathname.split('/').map((part) => (ROUTE_WORDS.has(part) ? part : ':id')).join('/')
 
