@@ -30,10 +30,10 @@ async function secondPhone(browser: Browser, first: User, options: Parameters<Br
 }
 
 /** Signing out ends with a fresh page, so wait for that before going on. */
-async function signOut(user: User, confirm = false) {
+async function signOut(user: User) {
   const fresh = user.page.waitForEvent('load')
   await user.page.getByRole('button', { name: 'Sign out' }).click()
-  if (confirm) await user.page.getByRole('dialog').getByRole('button', { name: 'Sign out' }).click()
+  await user.page.getByRole('dialog').getByRole('button', { name: 'Sign out' }).click()
   await fresh
   await expect(user.page).toHaveURL(/\/sign-in$/)
 }
@@ -366,7 +366,7 @@ test.describe('K — misuse and loopholes', () => {
     await payer(manager, 'Farah', 'pending').click()
     await expect(payer(manager, 'Farah', 'paid')).toBeVisible()
     await tapTo(manager, '/profile')
-    await signOut(manager, true)
+    await signOut(manager)
     await manager.context.unroute(unreachable)
 
     manager.email = `next-${Date.now()}@example.com`

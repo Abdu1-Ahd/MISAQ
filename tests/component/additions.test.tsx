@@ -107,7 +107,7 @@ it('Profile: with nothing unfinished it asks first, then removes this person', a
   await userEvent.click(await screen.findByRole('button', { name: 'Delete account' }))
   const dialog = await screen.findByRole('dialog')
   expect(dialog.textContent).toMatch(/keep your name/)
-  await userEvent.click(within(dialog).getByRole('button', { name: 'Delete' }))
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Delete account' }))
   await waitFor(() => expect(useAuthStore.getState().status).toBe('signed-out'))
   expect(await database.users.count()).toBe(0)
 })

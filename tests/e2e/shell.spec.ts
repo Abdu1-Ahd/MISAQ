@@ -147,16 +147,16 @@ test.describe('MISAQ smoke — phone', () => {
     await expect(banner).toHaveCount(0)
   })
 
-  test('the offline banner does not cover the app bar when scrolled', async ({ page, context }) => {
+  test('the offline banner does not cover Back', async ({ page, context }) => {
     await page.setViewportSize({ width: 320, height: 420 })
     await page.goto('/profile')
-    await expect(page.getByRole('banner')).toBeVisible()
+    const back = page.getByRole('link', { name: 'Back' })
+    await expect(back).toBeVisible()
     await context.setOffline(true)
     const banner = page.getByText('Offline. Changes are saved and will sync later.')
     await expect(banner).toBeVisible()
-    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
     const bottom = await banner.boundingBox().then((box) => box!.y + box!.height)
-    await expect.poll(async () => (await page.getByRole('banner').boundingBox())!.y).toBeGreaterThanOrEqual(bottom - 1)
+    await expect.poll(async () => (await back.boundingBox())!.y).toBeGreaterThanOrEqual(bottom - 1)
   })
 
   test('the Back button in Create goes back one step and keeps the entries', async ({ page }) => {

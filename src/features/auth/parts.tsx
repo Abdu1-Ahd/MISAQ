@@ -1,27 +1,10 @@
 // What Sign in, Sign up and Choose picture share.
 import { useState, type InputHTMLAttributes, type ReactNode } from 'react'
-import mark from '../../assets/app-icon.webp'
 import google from '../../assets/google.svg'
-import zain from '../../assets/zain.svg'
 import { Button, Input } from '../../components'
-import { AVATARS } from '../../components/circle/avatars'
-import { Circle } from '../../components/circle/Circle'
 import { CircleScreen } from '../../components/circle/CircleScreen'
-import { useIsDesktop } from '../../hooks/useIsDesktop'
+import { FacesCircle } from '../../components/circle/FacesCircle'
 import { cn } from '../../utils/cn'
-
-// In circle order from the front, as drawn (Figma I1).
-// Decoration only: the glasses face is not one of the pictures to choose.
-const FACES = [zain, AVATARS.noor, AVATARS.ali, AVATARS.hina, AVATARS.omar, AVATARS.sara, AVATARS.bilal]
-
-export function FacesCircle({ withMark = true }: { withMark?: boolean }) {
-  const wide = useIsDesktop()
-  return (
-    <Circle wide={wide} className="[--orbit-h:16.25rem]" seats={FACES.map((picture) => ({ id: picture, state: 'member' as const, picture }))}>
-      {withMark && <img src={mark} alt="" className="size-14 rounded-2xl border-[1.5px] border-mint-border" />}
-    </Circle>
-  )
-}
 
 export function AuthScreen({ title, socket, tall, withMark, children }: { title: string; socket: ReactNode; tall?: boolean; withMark?: boolean; children: ReactNode }) {
   return (

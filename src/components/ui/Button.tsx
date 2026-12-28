@@ -50,3 +50,12 @@ export function Button({ variant = 'primary', loading = false, icon, disabled, c
     </button>
   )
 }
+
+/** Round 48px icon button for app-bar actions. */
+export function BarButton({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
+  return (
+    <button type="button" aria-label={label} onClick={onClick} className="touch-target inline-flex items-center justify-center rounded-full hover:bg-mint-border/30 [&>svg]:size-6">
+      {children}
+    </button>
+  )
+}

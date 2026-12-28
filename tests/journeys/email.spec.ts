@@ -34,6 +34,7 @@ test('email: sign up from an invite, sign out and back in, ask for a reset, dele
   await page.goto('/profile')
   const fresh = page.waitForEvent('load')
   await page.getByRole('button', { name: 'Sign out' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Sign out' }).click()
   await fresh
   await expect(page).toHaveURL(/\/sign-in$/)
 

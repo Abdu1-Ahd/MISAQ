@@ -217,3 +217,21 @@ test('an older account joins, and another member can then see their number', asy
   await first.page.getByRole('button', { name: 'Zara' }).click()
   await expect(first.page.getByRole('link', { name: 'Call Zara' })).toBeVisible()
 })
+
+test('a member changes picture, and the organiser sees it in the circle', async ({ browser }) => {
+  const manager = await newAccount(browser, 'Hira')
+  const id = await createKameti(manager, { name: 'Pictures', members: 3 })
+  await synced(manager)
+  const member = await newAccount(browser, 'Waqas')
+  await join(member, await inviteLink(manager))
+
+  await member.page.goto('/profile')
+  await member.page.getByRole('button', { name: 'Change picture' }).click()
+  await member.page.getByRole('button', { name: 'Picture 12' }).click()
+  await member.page.getByRole('button', { name: 'Save picture' }).click()
+  await expect(member.page.getByLabel('Name')).toBeVisible()
+  await synced(member)
+
+  await manager.page.goto(`/kameti/${id}/members`)
+  await expect(manager.page.getByRole('button', { name: 'Waqas' }).locator('img')).toHaveAttribute('src', /Avatar\/Tariq/)
+})

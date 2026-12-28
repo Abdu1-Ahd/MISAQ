@@ -3,11 +3,12 @@ import { useEffect, useState } from 'react'
 import { Button, InlineError } from '../../components'
 import { AVATARS } from '../../components/circle/avatars'
 import { Seat } from '../../components/circle/Seat'
-import { PICTURE_NAMES, type PictureName } from '../../core/config/constants'
+import { FacesCircle } from '../../components/circle/FacesCircle'
+import { PicturePicker } from '../../components/circle/PicturePicker'
+import type { PictureName } from '../../core/config/constants'
 import { userRepository } from '../../core/repository/userRepository'
 import type { UserProfile } from '../../types/user'
-import { cn } from '../../utils/cn'
-import { AuthScreen, FacesCircle } from './parts'
+import { AuthScreen } from './parts'
 
 export function Welcome({ name, onDone }: { name: string; onDone: () => void }) {
   useEffect(() => {
@@ -52,20 +53,7 @@ export function ChoosePicture({ profile, onDone }: { profile: UserProfile; onDon
 
   return (
     <AuthScreen title="Choose your picture" withMark={false} socket={<Seat state="me" size={72} name={profile.displayName} picture={picture && AVATARS[picture]} />}>
-      <div role="group" aria-label="Pictures" className="grid grid-cols-4 justify-items-center gap-y-3 pt-2">
-        {PICTURE_NAMES.map((option, index) => (
-          <button
-            key={option}
-            type="button"
-            aria-label={`Picture ${index + 1}`}
-            aria-pressed={option === picture}
-            onClick={() => setPicture(option)}
-            className={cn('size-17 rounded-full border-3', option === picture ? 'border-turn' : 'border-transparent')}
-          >
-            <img src={AVATARS[option]} alt="" className="size-full rounded-full" />
-          </button>
-        ))}
-      </div>
+      <PicturePicker value={picture} onChange={setPicture} />
       {error && <InlineError message="Not saved. Try again." />}
       <Button loading={saving} onClick={() => void finish()} className="mt-2 min-h-14 w-full">
         {picture ? 'Done' : 'Skip for now'}
