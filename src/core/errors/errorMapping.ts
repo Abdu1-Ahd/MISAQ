@@ -26,6 +26,16 @@ const authMessages: Record<string, string> = {
   'auth/user-cancelled': '',
   'auth/popup-blocked': 'Your browser blocked the sign-in window. Allow pop-ups and try again.',
   'auth/user-disabled': 'This account has been turned off.',
+  'auth/email-already-in-use': 'You already have an account. Sign in.',
+  'auth/invalid-credential': 'Email or password is wrong. If you joined with Google, use Google.',
+  'auth/wrong-password': 'Email or password is wrong. If you joined with Google, use Google.',
+  'auth/user-not-found': 'Email or password is wrong. If you joined with Google, use Google.',
+  'auth/invalid-email': 'Enter a valid email address.',
+  'auth/weak-password': 'Use at least 8 letters or numbers.',
+  'auth/too-many-requests': 'Too many tries. Wait a little, then try again.',
+  'auth/network-request-failed': 'No internet. Check your connection and try again.',
+  'auth/operation-not-allowed': 'Email sign-in is not ready yet. Use Google.',
+  'auth/account-exists-with-different-credential': 'This email already has an account. Sign in with your password.',
 }
 
 export function toAppError(error: unknown): AppError {

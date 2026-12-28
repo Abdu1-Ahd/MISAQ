@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest'
 import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing'
-import { arrayUnion, collection, deleteDoc, doc, getDoc, getDocs, query, serverTimestamp, setDoc, updateDoc, where } from 'firebase/firestore'
+import { arrayUnion, collection, deleteDoc, deleteField, doc, getDoc, getDocs, query, serverTimestamp, setDoc, updateDoc, where } from 'firebase/firestore'
 
 // Executable SECURITY.md: the role matrix (§1) and field-level validation (§3)
 // proven against the real Rules in the Firestore emulator. Run via npm run test:rules.
@@ -89,6 +89,25 @@ async function seedKameti(overrides: Record<string, unknown> = {}): Promise<void
     await setDoc(doc(ctx.firestore(), 'kametis', 'k1'), kametiFixture(overrides))
   })
 }
+
+describe('users/{uid} picture and phoneShared', () => {
+  const profile = (extra: object) => ({ displayName: 'Member', email: 'm@x.pk', createdAt: serverTimestamp(), updatedAt: serverTimestamp(), ...extra })
+
+  it('lets the owner save a known picture and the sharing flag, on create and update', async () => {
+    const own = doc(dbFor(MEMBER), 'users', MEMBER)
+    await assertSucceeds(setDoc(own, profile({ picture: 'hina', phoneShared: true })))
+    await assertSucceeds(updateDoc(own, { picture: 'tariq', phoneShared: false, updatedAt: serverTimestamp() }))
+  })
+
+  it('refuses an unknown picture, a wrong type and another person', async () => {
+    const own = doc(dbFor(MEMBER), 'users', MEMBER)
+    await assertFails(setDoc(own, profile({ picture: 'nobody' })))
+    await assertFails(setDoc(own, profile({ phoneShared: 'yes' })))
+    await assertSucceeds(setDoc(own, profile({})))
+    await assertFails(updateDoc(own, { picture: 'nobody', updatedAt: serverTimestamp() }))
+    await assertFails(updateDoc(doc(dbFor(OUTSIDER), 'users', MEMBER), { picture: 'hina', updatedAt: serverTimestamp() }))
+  })
+})
 
 describe('users/{uid}', () => {
   it('lets a user read and write only their own profile', async () => {
@@ -490,5 +509,81 @@ describe('crash reports', () => {
   it('is refused with a field missing', async () => {
     const { stack: _stack, ...partial } = report()
     await assertFails(create(MEMBER, partial))
+  })
+})
+
+describe('member pictures', () => {
+  const kameti = (uid: string) => doc(dbFor(uid), 'kametis', 'k1')
+  const seeded = { memberIds: [MEMBER, MEMBER_2], memberNames: { [MEMBER]: 'Member', [MEMBER_2]: 'Two' }, memberPictures: { [MEMBER_2]: 'sara' } }
+  const own = (uid: string, value: unknown) => updateDoc(kameti(uid), { [`memberPictures.${uid}`]: value, updatedAt: serverTimestamp() })
+  const byManager = (fields: Record<string, unknown>) => updateDoc(kameti(MANAGER), { ...fields, version: 2, updatedAt: serverTimestamp() })
+
+  it('lets a member set their own picture, and only a real one', async () => {
+    await seedKameti(seeded)
+    await assertSucceeds(own(MEMBER, 'ali'))
+    await assertFails(own(MEMBER, 'someone'))
+    await assertFails(own(MEMBER, 7))
+    await assertFails(updateDoc(kameti(MEMBER), { [`memberPictures.${MEMBER_2}`]: 'ali', updatedAt: serverTimestamp() }))
+  })
+
+  it('lets the Manager set their own and take others away, never set another', async () => {
+    await seedKameti(seeded)
+    await assertFails(byManager({ [`memberPictures.${MEMBER_2}`]: 'ali' }))
+    await assertSucceeds(byManager({ [`memberPictures.${MANAGER}`]: 'ali', [`memberPictures.${MEMBER_2}`]: deleteField() }))
+  })
+
+  it('takes a picture with a join, and still lets an older version join without one', async () => {
+    const join = async (uid: string, fields: Record<string, unknown>) => {
+      await holdInvite(uid)
+      return updateDoc(kameti(uid), { memberIds: arrayUnion(uid), [`memberNames.${uid}`]: 'New', ...fields, updatedAt: serverTimestamp() })
+    }
+    await seedKameti()
+    await assertSucceeds(join(MEMBER, {}))
+    await assertFails(join(MEMBER_2, { [`memberPictures.${MEMBER_2}`]: 'someone' }))
+    await assertSucceeds(join(MEMBER_2, { [`memberPictures.${MEMBER_2}`]: 'sara' }))
+  })
+})
+
+describe('kametis/{id}/contacts/{uid}', () => {
+  const contact = (reader: string, owner = reader) => doc(dbFor(reader), 'kametis', 'k1', 'contacts', owner)
+  const number = (overrides: Record<string, unknown> = {}) => ({ phone: '+923001234567', updatedAt: serverTimestamp(), ...overrides })
+  const list = (uid: string) => getDocs(collection(dbFor(uid), 'kametis', 'k1', 'contacts'))
+  beforeEach(() => seedKameti({ memberIds: [MEMBER, MEMBER_2] }))
+
+  it('is written by its owner and read by the Manager and members', async () => {
+    await assertSucceeds(setDoc(contact(MEMBER), number()))
+    await assertSucceeds(setDoc(contact(MANAGER), number()))
+    for (const uid of [MANAGER, MEMBER, MEMBER_2]) await assertSucceeds(list(uid))
+  })
+
+  it('is closed to an invite holder, a removed member and a stranger', async () => {
+    await assertSucceeds(setDoc(contact(MEMBER), number()))
+    await holdInvite(MEMBER_3)
+    await assertFails(list(MEMBER_3))
+    await assertFails(list(OUTSIDER))
+    await assertFails(setDoc(contact(OUTSIDER), number()))
+    await seedKameti({ memberIds: [MEMBER_2] })
+    await assertFails(list(MEMBER))
+    await assertFails(getDoc(contact(MEMBER, MEMBER)))
+    await assertFails(setDoc(contact(MEMBER), number()))
+  })
+
+  it('cannot be written for another person, or with anything but a number', async () => {
+    await assertFails(setDoc(contact(MANAGER, MEMBER), number()))
+    await assertFails(setDoc(contact(MEMBER_2, MEMBER), number()))
+    for (const bad of [{ phone: 1 }, { phone: '123' }, { phone: '1'.repeat(16) }, { name: 'x' }, { updatedAt: new Date(0) }]) await assertFails(setDoc(contact(MEMBER), number(bad)))
+  })
+
+  it('is removed by its owner or the Manager only', async () => {
+    await assertSucceeds(setDoc(contact(MEMBER), number()))
+    await assertFails(deleteDoc(contact(MEMBER_2, MEMBER)))
+    await assertSucceeds(deleteDoc(contact(MANAGER, MEMBER)))
+    await assertSucceeds(deleteDoc(contact(MEMBER)))
+  })
+
+  it('is hidden once the Kameti is deleted', async () => {
+    await assertSucceeds(setDoc(contact(MEMBER), number()))
+    await seedKameti({ memberIds: [MEMBER], deleted: true })
+    await assertFails(list(MANAGER))
   })
 })

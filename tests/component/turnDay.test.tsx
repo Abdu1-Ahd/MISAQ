@@ -12,7 +12,7 @@ vi.mock('../../src/core/repository/kametiRepository', () => {
 
 const { useAuthStore } = await import('../../src/features/auth/authStore')
 const { useKameti } = await import('../../src/features/kameti-shared/useKameti')
-const { useDashboard } = await import('../../src/features/dashboard/DashboardScreen')
+const { useDashboard } = await import('../../src/features/dashboard/homeModel')
 
 const timezone = process.env.TZ
 beforeEach(() => {

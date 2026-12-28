@@ -1,159 +1,179 @@
 import { useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
-import { Pencil, UserMinus } from 'lucide-react'
-import { Badge, BarButton, Button, ConfirmDialog, InlineError, NumberCircle, ProgressBar, Screen, usePane, ButtonLink } from '../../components'
-import { DeleteKametiButton, ManagerTabs } from './managerPane'
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Pencil, Play, Plus, Trash2, UserPlus } from 'lucide-react'
+import { Badge, BarButton, ButtonLink, ConfirmDialog, useToast } from '../../components'
 import { kametiRepository } from '../../core/repository/kametiRepository'
+import { useIsDesktop } from '../../hooks/useIsDesktop'
 import { gate } from '../kameti-shared/gate'
 import { formatDayMonth, useKameti } from '../kameti-shared/useKameti'
-import { InviteSheet } from './InviteSheet'
-import type { UserId } from '../../types/common'
+import { personIn } from '../dashboard/homeModel'
+import { BigCircle, KametiFrame, SheetSeat, SyncNote } from './KametiFrame'
+import { PersonRow } from './people'
+import { useOpenPerson } from './useOpenPerson'
+import { PersonView } from './PersonView'
+import { OPEN_FRONT, frontOf, turnWords } from './managerModel'
+import type { Kameti } from '../../types/kameti'
 
-/** S-05 Members lobby while collecting members; S-17 Members roster with payment status once started. */
+/** Before the start, the circle filling up (Figma M6). After it, each person's turn and how they stand (M9). */
 export default function MembersScreen() {
   const { id } = useParams()
   const data = useKameti(id)
-  const pane = usePane()
-  const [inviteOpen, setInviteOpen] = useState(false)
-  const [removing, setRemoving] = useState<UserId | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const desktop = useIsDesktop()
+  const navigate = useNavigate()
+  const open = useOpenPerson(id!)
+  const [params, setParams] = useSearchParams()
+  // "+N" lists everyone, since the circle cannot hold a large group.
+  const [everyone, setEveryone] = useState(false)
+  // Straight after Create (Figma C4).
+  const ready = Boolean((useLocation().state as { ready?: boolean } | null)?.ready)
 
   const blocked = gate(data)
   if (blocked) return blocked
-  const { kameti } = data.detail!
-  const home = data.isManager ? (kameti.status === 'processing' ? '/dashboard' : `/kameti/${kameti.id}/manager`) : `/kameti/${kameti.id}/contributor`
-
-  const title = pane ? kameti.name : 'Members'
+  const detail = data.detail!
+  const { kameti } = detail
+  const person = params.get('person')
+  if (person) return <PersonView data={data} person={person} />
+  const base = `/kameti/${kameti.id}`
   const started = kameti.status !== 'processing'
+  const home = data.isManager ? (started ? (desktop ? '/dashboard' : `${base}/manager`) : '/dashboard') : `${base}/contributor`
   const joined = kameti.memberOrder.length
-  const open = kameti.memberCap - joined
-  const full = open <= 0
-  // After Start only someone still waiting for their turn can leave, and two members must remain (PRD F-18).
-  const waiting = new Set(data.timeline.filter((turn) => turn.state === 'upcoming').map((turn) => turn.userId))
-  const canRemove = (member: UserId) => data.isManager && member !== kameti.managerId && (!started || (kameti.status === 'active' && joined > 2 && waiting.has(member)))
-
-  async function remove() {
-    if (!removing) return
-    setError(null)
-    try {
-      const keep = (members: UserId[]) => members.filter((member) => member !== removing)
-      // Once started, the name stays so past records still say who it was, and the turn list closes up.
-      const memberNames = started ? kameti.memberNames : Object.fromEntries(Object.entries(kameti.memberNames ?? {}).filter(([member]) => member !== removing))
-      const next = { ...kameti, memberIds: keep(kameti.memberIds), memberOrder: keep(kameti.memberOrder), memberNames, updatedAt: new Date().toISOString(), version: kameti.version + 1 }
-      await kametiRepository.saveWithSync(started ? { ...next, memberCap: next.memberOrder.length } : next, 'updateKameti', { [removing]: null })
-    } catch {
-      setError('Not saved. Try again.')
-    }
-    setRemoving(null)
-  }
-
-  const confirmRemove = (
-    <ConfirmDialog
-      open={removing !== null}
-      title={`Remove ${removing ? data.nameOf(removing) : ''}?`}
-      message={started ? 'Later turns move up. Past payments stay.' : 'Their spot opens again. The old invite link stops working.'}
-      confirmLabel="Remove"
-      danger
-      onConfirm={() => void remove()}
-      onCancel={() => setRemoving(null)}
-    />
-  )
 
   if (started) {
     return (
-      <Screen
-        title={title}
-        back={home}
-        tabs={data.isManager && <ManagerTabs kameti={kameti} />}
-      >
-        {error && <InlineError message={error} />}
-        <ul className="flex flex-col gap-2">
+      <KametiFrame data={data} tab={data.isManager ? 'members' : undefined} title="Members" subtitle={`${joined} people, ${data.timeline.length} turns`} back={home} footer={<SyncNote />}>
+        <ul>
           {kameti.memberOrder.map((member, index) => {
-            const status = data.period?.payments[member]?.status
+            const who = personIn(detail, member, data.uid!, data.now)
             const turn = data.timeline[index]
+            const status = data.period?.payments[member]?.status
             return (
-              <li key={member} className="flex min-h-16 items-center gap-3 rounded-2xl border border-border-subtle bg-card p-3">
-                <span className="tnum flex size-9 shrink-0 items-center justify-center rounded-full border-[1.5px] border-mint-border bg-mint-subtle text-sm font-bold text-primary">{index + 1}</span>
-                <span className="min-w-0 flex-1 text-base font-medium wrap-anywhere text-ink">
-                  {data.nameOf(member)}
-                  {turn && <span className="tnum block text-sm font-normal text-ink-muted">Turn {formatDayMonth(turn.startDate)}</span>}
-                </span>
-                {status && <Badge tone={status}>{status === 'paid' ? 'Paid' : 'Pending'}</Badge>}
-                {canRemove(member) && (
-                  <BarButton label={`Remove ${data.nameOf(member)}`} onClick={() => setRemoving(member)}>
-                    <UserMinus />
-                  </BarButton>
+              <PersonRow
+                key={member}
+                face={member}
+                state={who.state}
+                picture={who.picture}
+                name={who.name}
+                line={turn && `Turn ${formatDayMonth(turn.startDate)}`}
+                onOpen={data.isManager ? () => open(member) : undefined}
+              >
+                {data.period?.turnHolderUid === member ? (
+                  <Badge tone="pending">This turn</Badge>
+                ) : (
+                  status && <Badge tone={status === 'paid' ? 'paid' : 'pending'}>{status === 'paid' ? 'Paid' : 'Due'}</Badge>
                 )}
-              </li>
+              </PersonRow>
             )
           })}
         </ul>
-        {confirmRemove}
-      </Screen>
+      </KametiFrame>
     )
   }
 
+  const openSeats = Math.max(0, kameti.memberCap - joined)
+  const front = openSeats ? OPEN_FRONT : frontOf(detail, data.uid!, data.period)
+  // Already running on paper: everyone must join before the turns are set, or the dates and pot would change.
+  const running = Boolean(kameti.firstTurnDate)
+  const justMade = ready && openSeats > 0
+  const canSetUp = running ? !openSeats && joined >= 2 : joined >= 2
   return (
-    <Screen
-      title={title}
-      back={home}
+    <KametiFrame
+      data={data}
+      title={justMade ? `${kameti.name} is ready` : kameti.name}
+      subtitle={justMade ? (kameti.memberIds.includes(data.uid! as never) ? 'You have the first seat.' : 'Invite your members.') : turnWords(detail, undefined, data.uid!, data.now).month}
+      back="/dashboard"
       actions={
         data.isManager && (
           <>
-            <Link to={`/kameti/${kameti.id}/edit`} aria-label="Edit details" className="touch-target inline-flex items-center justify-center rounded-full text-ink hover:bg-mint-subtle">
+            <Link to={`${base}/edit`} aria-label="Edit details" className="touch-target inline-flex items-center justify-center rounded-full">
               <Pencil className="size-6" />
             </Link>
-            <DeleteKametiButton kameti={kameti} />
+            <DeleteKameti kameti={kameti} />
           </>
+        )
+      }
+      circle={<BigCircle data={data} front={front} onMore={() => setEveryone(true)} />}
+      socket={
+        openSeats ? (
+          <button type="button" disabled={!data.isManager} onClick={() => navigate(`${base}/invite`)} aria-label="Invite someone to an open seat" className="flex size-15 items-center justify-center rounded-full border-3 border-dashed border-primary bg-primary-tint text-primary">
+            <Plus className="size-6" />
+          </button>
+        ) : (
+          <SheetSeat detail={detail} id={front} data={data} />
         )
       }
       footer={
         data.isManager && (
           <>
-            {error && <InlineError message={error} />}
-            {full ? (
-              <ButtonLink to={`/kameti/${kameti.id}/start`} className="w-full">Start</ButtonLink>
-            ) : (
-              <>
-                <Button className="w-full" onClick={() => setInviteOpen(true)}>Invite</Button>
-                {joined >= 2 && (
-                  <ButtonLink to={`/kameti/${kameti.id}/start`} variant="ghost" className="w-full">Start with {joined} members</ButtonLink>
-                )}
-              </>
+            <SyncNote />
+            {openSeats > 0 && (
+              <ButtonLink to={`${base}/invite`} className="w-full">
+                <UserPlus className="size-5" /> Invite {openSeats}
+              </ButtonLink>
+            )}
+            {justMade && (
+              <ButtonLink to="/dashboard" variant="ghost" className="w-full">
+                Later
+              </ButtonLink>
+            )}
+            {canSetUp && !justMade && (
+              <ButtonLink to={`${base}/start`} variant={openSeats ? 'secondary-outline' : 'primary'} className={openSeats ? 'w-full bg-primary-tint' : 'w-full'}>
+                <Play className="size-5" /> {running ? 'Set the turns' : openSeats ? `Start with ${joined}` : 'Start'}
+              </ButtonLink>
             )}
           </>
         )
       }
     >
-      <div className="flex flex-col items-center gap-2 px-8">
-        <p className="tnum text-2xl font-bold text-primary">
-          {joined}/{kameti.memberCap}
-        </p>
-        <ProgressBar value={joined} max={kameti.memberCap} />
-        <p className="text-base text-ink-muted">{full ? 'All spots filled' : `${open} spot${open === 1 ? '' : 's'} open`}</p>
-      </div>
-      {kameti.memberOrder.some(canRemove) && <p className="text-center text-sm text-ink-muted">Tap a name to remove.</p>}
-      <div className="grid grid-cols-3 gap-x-2 gap-y-3 sm:grid-cols-4">
-        {kameti.memberOrder.map((member, index) => {
-          const name = data.nameOf(member)
-          const removable = canRemove(member)
-          return (
-            <NumberCircle
-              key={member}
-              number={index + 1}
-              name={name}
-              tone={member === kameti.managerId ? 'self' : 'member'}
-              onClick={removable ? () => setRemoving(member) : undefined}
-              label={removable ? `Remove ${name}` : undefined}
-            />
-          )
-        })}
-        {Array.from({ length: Math.max(open, 0) }, (_, index) => (
-          <NumberCircle key={`open-${index}`} name="Open" tone="open" onClick={data.isManager ? () => setInviteOpen(true) : undefined} label="Invite someone to this spot" />
-        ))}
-      </div>
-      <InviteSheet kameti={kameti} open={inviteOpen} onClose={() => setInviteOpen(false)} />
-      {confirmRemove}
-    </Screen>
+      <p className="text-center text-xl font-extrabold">{openSeats ? `${openSeats} ${openSeats === 1 ? 'seat is' : 'seats are'} open` : `All ${joined} joined`}</p>
+      {everyone && (
+        <ul>
+          {kameti.memberOrder.map((member) => {
+            const who = personIn(detail, member, data.uid!, data.now)
+            return <PersonRow key={member} face={member} state={who.state} picture={who.picture} name={who.name} onOpen={data.isManager ? () => setParams({ person: member }) : undefined} />
+          })}
+        </ul>
+      )}
+    </KametiFrame>
+  )
+}
+
+/** Lobby only (PRD F-40: delete only while collecting people). */
+function DeleteKameti({ kameti }: { kameti: Kameti }) {
+  const navigate = useNavigate()
+  const showToast = useToast()
+  const [open, setOpen] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const count = kameti.memberOrder.length
+
+  async function deleteKameti() {
+    setDeleting(true)
+    try {
+      await kametiRepository.remove(kameti.id)
+      showToast({ message: `${kameti.name} deleted`, tone: 'info' })
+      navigate('/dashboard', { replace: true })
+    } catch {
+      setDeleting(false)
+      setOpen(false)
+      showToast({ message: 'Not saved. Try again.', tone: 'error' })
+    }
+  }
+
+  return (
+    <>
+      <BarButton label="Delete Kameti" onClick={() => setOpen(true)}>
+        <Trash2 />
+      </BarButton>
+      <ConfirmDialog
+        open={open}
+        title={`Delete ${kameti.name}?`}
+        message={`It goes away for all ${count} ${count === 1 ? 'member' : 'members'}. You can’t undo this.`}
+        confirmLabel="Delete"
+        cancelLabel="Keep it"
+        danger
+        loading={deleting}
+        onConfirm={() => void deleteKameti()}
+        onCancel={() => setOpen(false)}
+      />
+    </>
   )
 }

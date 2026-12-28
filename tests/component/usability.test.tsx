@@ -9,15 +9,14 @@ import { database } from '../../src/core/db/database'
 import { seedMockData } from '../../src/core/mock/seed'
 import { periodRepository } from '../../src/core/repository/periodRepository'
 import { useAuthStore } from '../../src/features/auth/authStore'
-import ArchiveScreen from '../../src/features/kameti-archive/ArchiveScreen'
+import TurnsScreen from '../../src/features/kameti-contributor-view/TurnsScreen'
 import ContributorKametiScreen from '../../src/features/kameti-contributor-view/ContributorKametiScreen'
 import CreateKametiScreen from '../../src/features/kameti-create/CreateKametiScreen'
-import DashboardScreen from '../../src/features/dashboard/DashboardScreen'
-import { InviteSheet } from '../../src/features/kameti-manager-view/InviteSheet'
+import HomeScreen from '../../src/features/dashboard/HomeScreen'
+import InviteScreen from '../../src/features/kameti-manager-view/InviteScreen'
 import MembersScreen from '../../src/features/kameti-manager-view/MembersScreen'
 import PaymentsScreen from '../../src/features/kameti-manager-view/PaymentsScreen'
 import StartScreen from '../../src/features/kameti-manager-view/StartScreen'
-import type { Kameti } from '../../src/types/kameti'
 
 const invites = vi.hoisted(() => ({ inviteToken: vi.fn(), replaceInvite: vi.fn() }))
 vi.mock('../../src/core/config/env', () => ({ isMockMode: true }))
@@ -81,10 +80,12 @@ it('Start asks first', async () => {
   start()
   await userEvent.click(await screen.findByRole('button', { name: 'Start' }))
   const dialog = screen.getByRole('dialog')
-  const { memberOrder } = (await database.kametis.get('mock-bahria-savings'))!
-  expect(dialog).toHaveTextContent(`Start with ${memberOrder.length} members? The order and members are locked.`)
+  // Not everyone has joined, so it says what each turn will pay out.
+  const { memberOrder, memberCap, amount } = (await database.kametis.get('mock-bahria-savings'))!
+  expect(dialog).toHaveTextContent(`${memberOrder.length} × ${amount.toLocaleString('en-IN')} = Rs ${(amount * memberOrder.length).toLocaleString('en-IN')}`)
+  expect(dialog).toHaveTextContent(`With ${memberCap} people it is Rs ${(amount * memberCap).toLocaleString('en-IN')}.`)
   expect((await database.kametis.get('mock-bahria-savings'))!.status).toBe('processing')
-  await userEvent.click(within(dialog).getByRole('button', { name: 'Start' }))
+  await userEvent.click(within(dialog).getByRole('button', { name: `Start with ${memberOrder.length}` }))
   await waitFor(async () => expect((await database.kametis.get('mock-bahria-savings'))!.status).toBe('active'))
 })
 
@@ -101,35 +102,22 @@ it('one choice moves the last person first, and the order survives leaving the s
   expect((await screen.findAllByRole('listitem'))[0]).toHaveTextContent(last)
 })
 
-const kameti = () => database.kametis.get('mock-bahria-savings') as Promise<Kameti>
-const sheet = (value: Kameti, open: boolean) => (
-  <ToastProvider>
-    <InviteSheet kameti={value} open={open} onClose={() => {}} />
-  </ToastProvider>
-)
+const invite = () => show('/kameti/mock-bahria-savings/invite', '/kameti/:id/invite', <InviteScreen />)
 
-it('Invite shows its messages inside the sheet', async () => {
+it('Invite shows the short code and says when the link is copied', async () => {
   const user = userEvent.setup()
-  render(sheet(await kameti(), true))
-  await user.click(await screen.findByRole('button', { name: 'Copy' }))
-  expect(await within(screen.getByRole('dialog')).findByText('Link copied')).toBeInTheDocument()
-})
-
-it('Invite ignores a late reply from an earlier opening', async () => {
-  const replies: ((token: string) => void)[] = []
-  invites.inviteToken.mockImplementation(() => new Promise<string>((resolve) => replies.push(resolve)))
-  const value = await kameti()
-  const view = render(sheet(value, true))
-  view.rerender(sheet(value, false))
-  view.rerender(sheet(value, true))
-  await act(async () => replies[1]!('new'))
-  await act(async () => replies[0]!('old'))
-  expect(screen.getByText(/\/join\/new$/)).toBeInTheDocument()
+  invites.inviteToken.mockResolvedValue('K7MP4RTX')
+  invite()
+  expect(await screen.findByTestId('invite-code')).toHaveTextContent('K7MP-4RTX')
+  const message = decodeURIComponent(screen.getByRole('link', { name: 'WhatsApp' }).getAttribute('href')!)
+  expect(message).toMatch(/\/join\/K7MP4RTX\nOr type the code K7MP-4RTX$/)
+  await user.click(screen.getByRole('button', { name: 'Copy' }))
+  expect(await screen.findByText('Link copied')).toBeInTheDocument()
 })
 
 it('Invite tries again when the phone is back online', async () => {
   invites.inviteToken.mockRejectedValueOnce(new Error('offline'))
-  render(sheet(await kameti(), true))
+  invite()
   await screen.findByText(/Could not get the link/)
   const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
   act(() => void window.dispatchEvent(new Event('offline')))
@@ -139,16 +127,16 @@ it('Invite tries again when the phone is back online', async () => {
 })
 
 it.each([
-  ['Home', '/dashboard', '/dashboard', <DashboardScreen key="DashboardScreen" />],
-  ['Archive', '/archive', '/archive', <ArchiveScreen key="ArchiveScreen" />],
-  ['Name your Kameti', '/kameti/create', '/kameti/create', <CreateKametiScreen key="CreateKametiScreen" />],
-  ['Members', '/kameti/mock-bahria-savings/members', '/kameti/:id/members', <MembersScreen key="MembersScreen" />],
+  ['Home', '/dashboard', '/dashboard', <HomeScreen key="HomeScreen" />],
+  ['Office Kameti', '/kameti/mock-office-kameti/turns', '/kameti/:id/turns', <TurnsScreen key="TurnsScreen" />],
+  ['Add a Kameti', '/kameti/create', '/kameti/create', <CreateKametiScreen key="CreateKametiScreen" />],
+  ['Members', '/kameti/mock-gulshan-family/members', '/kameti/:id/members', <MembersScreen key="MembersScreen" />],
 ])('the %s screen has an h1, takes the title and starts at the top', async (name, path, route, element) => {
   show(path, route, element)
   const heading = await screen.findByRole('heading', { level: 1, name })
   await waitFor(() => expect(document.title).toBe(`${name} · MISAQ`))
   // The name field keeps its autofocus; elsewhere the heading is read out.
-  if (name !== 'Name your Kameti') expect(heading).toHaveFocus()
+  if (name !== 'Add a Kameti') expect(heading).toHaveFocus()
   expect(window.scrollTo).toHaveBeenCalledWith(0, 0)
 })
 
@@ -217,12 +205,7 @@ it('the confirm message is linked to the dialog', () => {
   expect(screen.getByRole('dialog')).toHaveAccessibleDescription('It cannot be undone.')
 })
 
-it('the lobby says names can be tapped to remove', async () => {
-  show('/kameti/mock-bahria-savings/members', '/kameti/:id/members', <MembersScreen />)
-  expect(await screen.findByText('Tap a name to remove.')).toBeInTheDocument()
-})
-
-it('labels the payout "You get"', async () => {
+it('tells a member what they get', async () => {
   show('/kameti/mock-office-kameti/contributor', '/kameti/:id/contributor', <ContributorKametiScreen />)
-  expect(await screen.findByText('You get')).toBeInTheDocument()
+  expect(await screen.findByText(/^You get Rs |^It is your turn$|^You had your turn on /)).toBeInTheDocument()
 })

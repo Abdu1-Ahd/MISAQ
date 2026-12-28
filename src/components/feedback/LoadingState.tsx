@@ -1,10 +1,17 @@
-import { Spinner } from '../ui/Spinner'
+import { CircleScreen } from '../circle/CircleScreen'
+import { Seat } from '../circle/Seat'
+import { EmptyCircle } from '../circle/states'
 
-export function LoadingState({ label }: { label?: string }) {
+/** Figma X1. */
+export function LoadingState() {
   return (
-    <div className="flex flex-col items-center gap-3 px-6 py-12 text-ink-muted">
-      <Spinner />
-      <p className="text-sm font-medium">{label ?? 'Loading...'}</p>
-    </div>
+    <CircleScreen circle={
+      // Waits before showing, so a quick load does not flash.
+      <div className="animate-late flex flex-1 flex-col"><EmptyCircle state="blank" /></div>
+    } socket={<Seat state="blank" size={60} />}>
+      <p role="status" className="pb-24 text-center text-xl font-bold text-ink">
+        Opening your Kametis
+      </p>
+    </CircleScreen>
   )
 }

@@ -1,8 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { X } from 'lucide-react'
-import { Button, ChoiceGroup, InlineError, Input, Screen, Stepper, SwitchRow, usePane, useToast } from '../../components'
-import { ManagerTabs } from './managerPane'
+import { Button, ChoiceGroup, InlineError, Input, Stepper, SwitchRow, useToast } from '../../components'
+import { KametiFrame, SyncNote } from './KametiFrame'
 import { kametiRepository } from '../../core/repository/kametiRepository'
 import { periodRepository } from '../../core/repository/periodRepository'
 import { MAX_MEMBER_CAP, MIN_MEMBER_CAP } from '../../core/config/constants'
@@ -28,7 +27,6 @@ export default function EditKametiScreen() {
   const data = useKameti(id)
   const navigate = useNavigate()
   const showToast = useToast()
-  const pane = usePane()
   const [form, setForm] = useState<Form>()
   const [opened, setOpened] = useState<Form>()
   const [saving, setSaving] = useState(false)
@@ -88,14 +86,16 @@ export default function EditKametiScreen() {
   }
 
   return (
-    <Screen
-      title={pane ? kameti.name : 'Edit'}
+    <KametiFrame
+      data={data}
+      tab="edit"
+      title="Edit"
+      subtitle={locked ? kameti.name : 'Before the first turn'}
       back={back}
-      tabs={<ManagerTabs kameti={kameti} />}
-      backIcon={<X className="size-6" />}
       footer={
         <>
           {error && <InlineError message={error} />}
+          <SyncNote />
           <Button type="submit" form="edit-form" loading={saving} disabled={!valid} className="w-full">
             Save
           </Button>
@@ -105,8 +105,8 @@ export default function EditKametiScreen() {
       <form id="edit-form" onSubmit={save} noValidate className="flex flex-col gap-5">
         <Input label="Name" maxLength={60} value={form.name} onChange={(event) => update({ name: event.target.value })} error={nameError} />
         <AmountPicker amount={form.amount} other={form.other} onChange={(amount, other) => update({ amount, other })} />
-        <div className="flex flex-col gap-2">
-          <p className="text-sm font-semibold text-ink">Members</p>
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-base font-semibold text-ink">Members</p>
           <Stepper
             label="Members"
             value={members}
@@ -127,8 +127,8 @@ export default function EditKametiScreen() {
           onChange={(frequency) => update({ frequency })}
         />
         <SwitchRow label="I am a member" checked={form.isMember} disabled={locked} onChange={(isMember) => update({ isMember })} />
-        {locked && <p className="text-sm text-ink-muted">Members and schedule are fixed once the Kameti has started.</p>}
+        {locked && <p className="text-base text-ink-muted">Members and dates are fixed once the Kameti has started.</p>}
       </form>
-    </Screen>
+    </KametiFrame>
   )
 }

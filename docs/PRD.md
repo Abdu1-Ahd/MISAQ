@@ -1,7 +1,7 @@
 # MISAQ e Amanat — Product Requirements Document (PRD)
 
-> **Version:** 1.0 — V1  
-> **Date:** September 2026  
+> **Version:** 1.1 — V1  
+> **Date:** December 2026  
 > **Status:** Draft
 
 ---
@@ -64,8 +64,8 @@ MISAQ is a **record-keeping tool only**. It does not move money, integrate with 
 
 | # | Requirement |
 |---|-------------|
-| F-01 | Google Sign-In only — no email/password |
-| F-02 | First-time users complete a name and phone number setup step |
+| F-01 | Sign in with Google, or with an email and a password of at least 8 characters. A forgotten password is reset by an emailed link |
+| F-02 | First-time users give their name and Pakistani mobile number, and pick one of twelve pictures |
 | F-03 | Role (Manager/Contributor) is per-Kameti, not global |
 | F-43 | Delete my account, from Profile: removes the profile (name, phone, email), this device's data and the sign-in, after signing in with Google again. Not while the person manages or belongs to an unfinished Kameti. Past Kameti records keep the name |
 
@@ -73,17 +73,17 @@ MISAQ is a **record-keeping tool only**. It does not move money, integrate with 
 
 | # | Requirement |
 |---|-------------|
-| F-04 | Home screen shows two sections: **Kametis I Manage** and **Kametis I Contribute To** |
+| F-04 | Home shows a circle for one Kameti with the days until your turn, then two lists: **I manage** and **I contribute** |
 | F-05 | Contributor Kametis are sorted by closest upcoming personal turn |
-| F-06 | Each card surfaces key data (turn date, payment status, current cycle) without requiring navigation |
+| F-06 | Each row shows key data (payments, turn, what is due) without opening it. Tapping a face shows that person |
 
 ### 4.3 Create Kameti (Manager)
 
 | # | Requirement |
 |---|-------------|
-| F-07 | Manager provides: name, contribution amount, interval/frequency, and number of members (member cap) |
-| F-08 | On creation the Kameti enters **Processing** status and has an invite link and QR code |
-| F-09 | During Processing the Manager sees joined members (the join pool) live; the turn order is set on the Start screen and saved at Start. After Start the Members screen shows each person's turn date |
+| F-07 | Manager provides: name, what each member pays, how often (monthly or weekly) and the number of members |
+| F-08 | On creation the Kameti enters **Processing** status and has an invite code, link and QR code |
+| F-09 | During Processing the Manager sees seats fill live. The turn order is set on "Who goes first?" by moving people or by **Draw**, and is saved at Start |
 | F-10 | Manager can **Start** once the cap is filled, or **Force Start** at any time with the members joined so far; unfilled slots are dropped from the cycle |
 | F-33 | Starting requires the first turn date; the system then generates the full turn schedule |
 | F-34 | Manager reviews a schedule preview (Member → Turn Date) and can correct details before confirming Start |
@@ -92,9 +92,9 @@ MISAQ is a **record-keeping tool only**. It does not move money, integrate with 
 
 | # | Requirement |
 |---|-------------|
-| F-11 | Manager generates a unique invite link and QR code per Kameti |
+| F-11 | Each Kameti has an invite: an 8-character code (no I, O, 0 or 1), shown as XXXX-XXXX, with a link and a QR code |
 | F-12 | Link and QR are shareable via any channel (WhatsApp, SMS, in person) — no API integration required |
-| F-13 | Recipient opens the link or scans the QR → signs in with Google → reviews Kameti info → confirms join → enters the join pool as Contributor |
+| F-13 | Recipient scans the QR, types the code or opens the link → signs in → sees the Kameti → confirms → takes a seat as Contributor |
 | F-35 | Joining is possible only during Processing and never beyond the member cap, even when two people try for the last slot |
 
 ### 4.5 Manager Kameti View
@@ -102,7 +102,7 @@ MISAQ is a **record-keeping tool only**. It does not move money, integrate with 
 | # | Requirement |
 |---|-------------|
 | F-14 | Manager sees current cycle with all members and their Paid / Pending status |
-| F-15 | Payment recording flow: Open Kameti → Current Period → Member → Mark Paid/Pending |
+| F-15 | Payment recording: open the Kameti → tap **Got it** beside the person |
 | F-16 | Payment status uses both symbol and label (checkmark Paid / exclamation Pending), not colour alone |
 | F-17 | Full payment history is accessible and preserved; each turn opens to who paid, who is pending and the changes recorded, for the Manager and members |
 | F-18 | Manager can remove members: freely during Processing; after Start only a member who has not yet had their turn (later turns move up, past records stay). New members join only by invite during Processing |
@@ -114,8 +114,8 @@ MISAQ is a **record-keeping tool only**. It does not move money, integrate with 
 |---|-------------|
 | F-20 | Contributor sees: Kameti name, contribution amount, frequency, previous/current/next turn, **their own turn date**, countdown to their turn, and their current payment status |
 | F-21 | After the contributor's turn has passed, the countdown is replaced with a clear "Your turn has passed" state |
-| F-22 | "Learn More" expands to show: full turn timeline, all members, paid members, pending members, current period, and payment history |
-| F-23 | Contributors have zero write permissions — no UI actions that could modify Kameti data |
+| F-22 | **All turns** shows the full order and dates; **History** shows each turn, who paid and who is pending |
+| F-23 | Contributors cannot change Kameti data. They keep only their own name, picture and number up to date |
 
 ### 4.7 Kameti Logic Engine
 
@@ -153,10 +153,12 @@ MISAQ is a **record-keeping tool only**. It does not move money, integrate with 
 | # | Requirement |
 |---|-------------|
 | F-38 | At creation the Manager chooses whether they are also a member. If yes, they count toward the member cap, hold a turn and have payments recorded. This can be changed until Start |
-| F-39 | A profile screen lets the user edit name and phone, and sign out |
+| F-39 | A profile screen lets the user change name, number and picture, and sign out |
 | F-40 | A Manager can delete a Kameti only during Processing |
 | F-41 | Turn order is locked at Start |
-| F-42 | An invite link and QR stay valid for 7 days, until revoked, or until Start, whichever comes first. The Manager can generate a new one |
+| F-42 | An invite stays valid for 7 days, until revoked, or until Start, whichever comes first. The Manager can make a new one |
+| F-44 | A Kameti already running on paper can be added: the pot and number of members (the share must be whole rupees), and the first turn date. Members join by invite; once all have joined, the Manager sets the order and marks who paid for past and current turns |
+| F-45 | Everyone in a Kameti sees each other's name, picture and mobile number, and which other Kametis they share |
 
 ---
 
@@ -165,13 +167,14 @@ MISAQ is a **record-keeping tool only**. It does not move money, integrate with 
 ### 5.1 First-Time User
 
 ```
-Open App → Welcome Screen → Google Sign-In → Name & Phone Setup → Home Dashboard
+Open App → Sign up (Google or email) → Name, mobile and picture → Home
 ```
 
 ### 5.2 Manager: Create a Kameti
 
 ```
-Home → Create Kameti → Enter Details → Processing → Share Link/QR → Members Join
+Home → New → New or Running → Name → Amount → Members → Invite → Seats fill
+     → Who goes first? (move or Draw, first turn date) → Start → Active
      → Set Turn Order → Start / Force Start → Set First Turn Date
      → Preview Schedule → Confirm → Active
 ```
@@ -179,26 +182,26 @@ Home → Create Kameti → Enter Details → Processing → Share Link/QR → Me
 ### 5.3 Manager: Invite a Member
 
 ```
-Kameti (Processing) → Invite → Share Link/QR
-     → Recipient opens link or scans QR → Google Sign-In → Confirm Join → Join Pool
+Kameti (Processing) → Invite → Share code, link or QR
+     → Recipient scans, types or opens it → Sign in → Your seat → Join
 ```
 
 ### 5.4 Manager: Record a Payment
 
 ```
-Home → Select Kameti → Current Period → Select Member → Toggle Paid/Pending → Saved (+ Sync)
+Home → Kameti → Got it → Saved (+ Sync)
 ```
 
 ### 5.5 Contributor: Check My Turn
 
 ```
-Home → Select Kameti → View "Your Turn" card → See date + countdown
+Home → the circle shows the days left; open the Kameti for the date and amount
 ```
 
 ### 5.6 Contributor: View Full Status
 
 ```
-Home → Select Kameti → Overview → Learn More → Full timeline + paid/pending list
+Home → Kameti → All turns → History
 ```
 
 ### 5.7 Offline Usage
@@ -253,17 +256,17 @@ Internet lost → App reads local cache → Changes saved locally & queued
 
 | Component | Service |
 |-----------|---------|
-| Authentication | Firebase Auth (Google Sign-In) |
+| Authentication | Firebase Auth (Google and Email/Password) |
 | Database | Cloud Firestore |
 | Access control | Firebase Security Rules |
 | API protection | Firebase App Check |
-| Offline storage | IndexedDB / Firestore offline persistence |
+| Offline storage | IndexedDB (Dexie) |
 
 ### 7.3 Data & Privacy
 
-- Data stored per user: name, email, phone number, Kameti membership, payment records.
+- Data stored per user: name, email, mobile number, picture choice, Kameti membership, payment records.
 - No financial transactions are processed or stored.
-- Data access is scoped per Kameti: members only see Kametis they belong to.
+- Data access is scoped per Kameti: only its members and Manager see its records and numbers.
 - No user data sold or shared with third parties.
 
 ### 7.4 Permissions Model
@@ -287,8 +290,8 @@ Internet lost → App reads local cache → Changes saved locally & queued
 | ID | Requirement |
 |----|-------------|
 | NFR-01 | Dashboard usable within ~2 seconds on a warm cache |
-| NFR-02 | Mobile-first; optimised for screens 360px–430px wide |
-| NFR-03 | Touch targets >= 44x44px; critical information never colour-only |
+| NFR-02 | Mobile-first (320px and up); a two-sided layout from 1024px |
+| NFR-03 | Touch targets >= 48x48px; text readable at 200% size; critical information never colour-only |
 | NFR-04 | Offline writes must not be lost on temporary connectivity loss |
 | NFR-05 | Security rules enforced server-side — client-side trust is insufficient |
 | NFR-06 | UI, business logic, local storage, and sync layer remain modular |
@@ -301,7 +304,6 @@ The following are explicitly excluded to maintain V1 focus:
 - Push notifications and automatic reminders (the app sends nothing itself; the Manager may share who is still due, names only, in a WhatsApp chat they pick)
 - PDF / Excel export
 - Boli / bidding Kameti variant
-- Random / ballot-based turn assignment
 - WhatsApp API integration
 - Native Android / iOS packaging
 
@@ -314,5 +316,5 @@ The following are explicitly excluded to maintain V1 focus:
 | OQ-1 | Can a member be removed mid-cycle? | Only if they have not had their turn (F-18) |
 | OQ-2 | Can turn order change after Start? | No (F-41) |
 | OQ-3 | Can someone join after Start? | No (F-35) |
-| OQ-4 | Is the phone number functional? | Display only in V1 |
+| OQ-4 | Is the phone number functional? | Yes: others in the Kameti can see it and call it |
 | OQ-5 | Do Contributors see payment history? | Yes |

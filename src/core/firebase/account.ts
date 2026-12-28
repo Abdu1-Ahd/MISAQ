@@ -31,17 +31,20 @@ export async function myKametis(uid: string): Promise<{ id: string; deleted: boo
 }
 
 /**
- * The documents that are this person's own: the profile, and the join record in each Kameti they are in.
+ * The documents that are this person's own: the profile, and the join record and number in each Kameti they are in.
  * ponytail: a join record left by a link opened and never joined stays, as nothing can list those; it holds a token and a time.
  */
 export async function removeMyDocuments(uid: string, kametiIds: string[]): Promise<void> {
   const db = requireFirestore()
   try {
-    // A batch takes 500 writes; the profile goes in the last one.
-    for (let start = 0; start <= kametiIds.length; start += 499) {
+    // A batch takes 500 writes, two for each Kameti; the profile goes in the last one.
+    for (let start = 0; start <= kametiIds.length; start += 249) {
       const batch = writeBatch(db)
-      for (const id of kametiIds.slice(start, start + 499)) batch.delete(doc(db, 'kametis', id, 'joins', uid))
-      if (start + 499 > kametiIds.length) batch.delete(doc(db, 'users', uid))
+      for (const id of kametiIds.slice(start, start + 249)) {
+        batch.delete(doc(db, 'kametis', id, 'joins', uid))
+        batch.delete(doc(db, 'kametis', id, 'contacts', uid))
+      }
+      if (start + 249 > kametiIds.length) batch.delete(doc(db, 'users', uid))
       await batch.commit()
     }
   } catch (error) {

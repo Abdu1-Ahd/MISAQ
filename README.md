@@ -21,7 +21,7 @@ Short name: **MISAQ**. A mobile-first installable PWA. English only. PKR only, `
 | Abdul Ahad (24F-0727) | Design system, hi-fi screens, application code, back end, deployment |
 | Hannan (24F-0814) | A/B exploration, critique sessions, prototype checking, documentation |
 
-No test login is needed: set `VITE_MOCK_MODE=true` for a demo user with sample Kametis. The live site uses your own Google account.
+No test login is needed: set `VITE_MOCK_MODE=true` for a demo user with sample Kametis. The live site uses your own Google account, or an email and password.
 
 ## Quick start
 
@@ -33,7 +33,7 @@ cp .env.example .env   # defaults to VITE_MOCK_MODE=true — no Firebase project
 npm run dev
 ```
 
-With `VITE_MOCK_MODE=true` the app runs entirely offline: Google sign-in is mocked as a signed-in demo user and Dexie is seeded with three sample Kametis. To connect a real Firebase project, set `VITE_MOCK_MODE=false` and fill in the client config (it is not a secret — enforcement lives in Firestore Rules).
+With `VITE_MOCK_MODE=true` the app runs entirely offline: sign-in is mocked as a signed-in demo user and Dexie is seeded with sample Kametis. To connect a real Firebase project, set `VITE_MOCK_MODE=false` and fill in the client config (it is not a secret — enforcement lives in Firestore Rules). Turn on the Google and Email/Password providers.
 
 ## Scripts
 

@@ -33,7 +33,7 @@ export function BottomSheet({ open, onClose, title, children }: BottomSheetProps
       }}
       // The dialog has no padding, so a click on the element itself is a click on the backdrop. Esc does the same (onCancel).
       onClick={(event) => event.target === event.currentTarget && onClose()}
-      className="mx-auto mt-auto mb-0 max-h-[85vh] w-full max-w-(--app-col) overflow-y-auto rounded-t-xl bg-card p-0 shadow-overlay backdrop:bg-ink/40"
+      className="mx-auto mt-auto mb-0 max-h-[85vh] w-full max-w-(--app-col) overflow-y-auto rounded-t-sheet bg-card p-0 shadow-overlay backdrop:bg-ink/40"
     >
       <div className="p-4" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 1rem)' }}>
         <div className="mb-3 flex items-center justify-between gap-2">

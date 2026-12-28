@@ -5,12 +5,41 @@ import { database } from '../db/database'
 import { isComplete } from '../engine/kametiEngine'
 import { exclusively } from '../sync/syncEngine'
 import { AppError } from '../errors/AppError'
+import { OWNER_KEY } from './deviceOwner'
+import type { UserId } from '../../types/common'
 
-const OWNER_KEY = 'misaq-owner'
 
 export async function signIn(): Promise<void> {
   const { signIn } = await import('../firebase/auth')
   await signIn()
+}
+
+export async function signInWithEmail(email: string, password: string): Promise<void> {
+  await (await import('../firebase/auth')).signInWithEmail(email, password)
+}
+
+export async function signUpWithEmail(email: string, password: string): Promise<void> {
+  await (await import('../firebase/auth')).signUpWithEmail(email, password)
+}
+
+export async function resetPassword(email: string): Promise<void> {
+  if (isMockMode) return
+  await (await import('../firebase/auth')).resetPassword(email)
+}
+
+export async function usesPassword(): Promise<boolean> {
+  return !isMockMode && (await import('../firebase/auth')).usesPassword()
+}
+
+/** Reads the server's copy of the profile into this phone. Throws if it cannot be read. */
+export async function refreshProfile(uid: string): Promise<void> {
+  if (!isMockMode) await (await import('../firebase/remoteSync')).pullProfile(uid)
+}
+
+/** The person last signed in here, while their copy is still on the phone. */
+export const lastProfile = async () => {
+  const owner = localStorage.getItem(OWNER_KEY)
+  return owner ? database.users.get(owner as UserId) : undefined
 }
 
 export async function signOut(): Promise<void> {
@@ -31,7 +60,7 @@ export const unsentCount = (): Promise<number> => database.syncOperations.where(
 
 /** Drops this device's copy of the data, unsent changes included — the Profile screen warns about those first. */
 export async function clearLocalData(): Promise<void> {
-  await Promise.all([database.kametis.clear(), database.periods.clear(), database.users.clear(), database.syncOperations.clear()])
+  await Promise.all([database.kametis.clear(), database.periods.clear(), database.users.clear(), database.syncOperations.clear(), database.contacts.clear()])
 }
 
 /** A session can end without Sign out; if someone else then signs in here, nothing of the last person's stays or gets sent. */
@@ -63,8 +92,8 @@ export async function accountBlocker(uid: string): Promise<string | null> {
  * Sign in again, then documents, then the sign-in itself, then this phone's copy. A failure part-way keeps the sign-in
  * and the local data, so it can be tried again. Past Kameti records are not touched: they keep the name.
  */
-export async function deleteAccount(uid: string): Promise<void> {
-  if (!isMockMode) await (await import('../firebase/auth')).reauthenticate()
+export async function deleteAccount(uid: string, password?: string): Promise<void> {
+  if (!isMockMode) await (await import('../firebase/auth')).reauthenticate(password)
   // Holds the sync lock, so nothing is being sent while this runs.
   await exclusively(async () => {
     const blocker = await accountBlocker(uid)

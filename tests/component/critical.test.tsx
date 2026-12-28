@@ -7,9 +7,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { RouteGuard } from '../../src/app/RouteGuard'
 import { ToastProvider } from '../../src/components'
 import { database } from '../../src/core/db/database'
-import OnboardingScreen from '../../src/features/auth/OnboardingScreen'
+import { mobileError, toNationalMobile } from '../../src/utils/phone'
 import { useAuthStore } from '../../src/features/auth/authStore'
-import TurnsScreen from '../../src/features/kameti-contributor-view/TurnsScreen'
+import ContributorKametiScreen from '../../src/features/kameti-contributor-view/ContributorKametiScreen'
 import { amountError } from '../../src/features/kameti-create/KametiFields'
 import JoinKametiScreen from '../../src/features/kameti-join/JoinKametiScreen'
 import EditKametiScreen from '../../src/features/kameti-manager-view/EditKametiScreen'
@@ -65,19 +65,16 @@ beforeEach(async () => {
 })
 
 describe('ONB — mobile number entry', () => {
-  const paste = async (text: string) => {
-    open('/onboarding', '/onboarding', <OnboardingScreen />)
-    await userEvent.type(screen.getByLabelText('Name'), 'Sara Khan')
-    // jsdom does not cut a paste at maxlength the way a real browser does (checked in Chromium), so do it here.
-    const mobile = screen.getByLabelText<HTMLInputElement>('Mobile')
-    fireEvent.change(mobile, { target: { value: mobile.maxLength > 0 ? text.slice(0, mobile.maxLength) : text } })
-    return screen.getByRole('button', { name: 'Continue' })
-  }
-
-  it('ONB-01 accepts 03001234567', async () => expect(await paste('03001234567')).toBeEnabled())
-  it('ONB-02 accepts a pasted 0300-1234567', async () => expect(await paste('0300-1234567')).toBeEnabled())
-  it('ONB-03 accepts a pasted +92 300 1234567', async () => expect(await paste('+92 300 1234567')).toBeEnabled())
-  it('ONB-04 refuses a short number', async () => expect(await paste('0300123')).toBeDisabled())
+  it.each(['03001234567', '0300-1234567', '+92 300 1234567', '923001234567', '3001234567'])('ONB accepts %s', (typed) => {
+    expect(toNationalMobile(typed)).toBe('3001234567')
+    expect(mobileError(`0${toNationalMobile(typed)}`)).toBeUndefined()
+  })
+  it('ONB-04 refuses a short number', () => expect(mobileError(`0${toNationalMobile('0300123')}`)).toBeDefined())
+  it('ONB typing +92 one key at a time ends the same', () => {
+    let value = ''
+    for (const key of '+923001234567') value = toNationalMobile(value + key)
+    expect(value).toBe('3001234567')
+  })
 })
 
 describe('AMT — contribution amount', () => {
@@ -122,18 +119,18 @@ describe('PAY — payments and amounts', () => {
     expect(await database.syncOperations.where('aggregateId').equals('k1').filter((op) => op.type === 'markPayment').count()).toBe(1)
   })
 
-  it('PAY-02 a paid-out turn keeps its old amount on the Turns screen after a price change', async () => {
+  it('PAY-02 a turn already recorded keeps its old amount on the member screen after a price change', async () => {
     await seedTurn(20000)
-    open('/kameti/k1/turns', '/kameti/:id/turns', <TurnsScreen />)
-    // My turn was recorded at Rs 10,000 x 2 members.
-    expect(await screen.findByText('Rs 20,000')).toBeInTheDocument()
+    signInAs(ALI)
+    open('/kameti/k1/contributor', '/kameti/:id/contributor', <ContributorKametiScreen />)
+    expect(await screen.findByRole('heading', { name: 'Pay Rs 10,000' })).toBeInTheDocument()
   })
 
   it('PAY-03 a member cannot open the Manager payments screen', async () => {
     await seedTurn(10000)
     signInAs(ALI)
     open('/kameti/k1/payments', '/kameti/:id/payments', <PaymentsScreen />)
-    expect(await screen.findByText('No access')).toBeInTheDocument()
+    expect(await screen.findByText('You don’t have a seat here')).toBeInTheDocument()
   })
 })
 
@@ -144,19 +141,20 @@ describe('JOI — invite preview', () => {
     signInAs('stranger')
     invite.result = kameti()
     join()
-    expect(await screen.findByRole('button', { name: 'Kameti is full' })).toBeDisabled()
+    expect(await screen.findByRole('heading', { name: 'Every seat is taken' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Join' })).not.toBeInTheDocument()
   })
 
   it('JOI-02 a dead link says so', async () => {
     invite.result = undefined
     join()
-    expect(await screen.findByText('Invite not found')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'This invite doesn’t work any more' })).toBeInTheDocument()
   })
 
   it('JOI-03 a started Kameti says so', async () => {
     invite.result = 'started'
     join()
-    expect(await screen.findByText('Already started')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'This Kameti has already started' })).toBeInTheDocument()
   })
 })
 

@@ -1,5 +1,5 @@
 import { z } from './zod'
-import { MAX_MEMBER_CAP, MIN_MEMBER_CAP } from '../config/constants'
+import { MAX_MEMBER_CAP, MIN_MEMBER_CAP, PICTURE_NAMES } from '../config/constants'
 
 export const frequencyUnitSchema = z.enum(['days', 'weeks', 'months'])
 export const kametiStatusSchema = z.enum(['processing', 'active', 'completed'])
@@ -24,6 +24,8 @@ export const kametiSchema = z.object({
   memberIds: z.array(z.string()),
   memberOrder: z.array(z.string()),
   memberNames: z.record(z.string(), z.string()).optional(),
+  // Any text is read: an unknown picture name just shows the person's initial.
+  memberPictures: z.record(z.string(), z.string()).optional(),
   renewedFrom: z.string().optional(),
   deleted: z.boolean().optional(),
   status: kametiStatusSchema,
@@ -61,6 +63,10 @@ export const userProfileSchema = z.object({
   email: z.string().email(),
   phone: z.string().trim().min(10).max(15),
   photoUrl: z.string().url().optional(),
+  // A picture this version doesn't know is ignored, never the profile with it.
+  picture: z.enum(PICTURE_NAMES).optional().catch(undefined),
+  /** The person has seen that their Kameti can see their number. */
+  phoneShared: z.boolean().optional(),
   onboardingComplete: z.boolean(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),

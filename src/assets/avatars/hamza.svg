@@ -1,0 +1,25 @@
+<svg width="64" height="64" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+<rect width="64" height="64" fill="#F5F5F5"/>
+<g id="Avatar/Hamza">
+<g clip-path="url(#clip0_1_2)">
+<g id="Art" clip-path="url(#clip1_1_2)">
+<path id="Vector" d="M64 0H0V64H64V0Z" fill="#FDE68A"/>
+<path id="Vector_2" d="M12 64C13 53 21 48 32 48C43 48 51 53 52 64H12Z" fill="#B45309"/>
+<path id="Vector_3" d="M33 40H31C28.7909 40 27 41.7909 27 44V46C27 48.2091 28.7909 50 31 50H33C35.2091 50 37 48.2091 37 46V44C37 41.7909 35.2091 40 33 40Z" fill="#E8B48A"/>
+<path id="Vector_4" d="M32 45C39.1797 45 45 38.2843 45 30C45 21.7157 39.1797 15 32 15C24.8203 15 19 21.7157 19 30C19 38.2843 24.8203 45 32 45Z" fill="#E8B48A"/>
+<path id="Vector_5" d="M18 28C17 16 24 11 32 11C40 11 47 16 46 28C44 24 43 21 41 19C35 22 27 22 22 20C20 22 19 24 18 28Z" fill="#3F2A1D"/>
+<path id="Vector_6" d="M26.5 31.7001C27.4389 31.7001 28.2 30.9389 28.2 30C28.2 29.0612 27.4389 28.3 26.5 28.3C25.5611 28.3 24.8 29.0612 24.8 30C24.8 30.9389 25.5611 31.7001 26.5 31.7001Z" fill="#1F2937"/>
+<path id="Vector_7" d="M37.5 31.7001C38.4389 31.7001 39.2 30.9389 39.2 30C39.2 29.0612 38.4389 28.3 37.5 28.3C36.5611 28.3 35.8 29.0612 35.8 30C35.8 30.9389 36.5611 31.7001 37.5 31.7001Z" fill="#1F2937"/>
+<path id="Vector_8" d="M27 38C30 41 34 41 37 38" stroke-width="1.8" stroke-linecap="round" stroke="#7C2D12"/>
+</g>
+</g>
+</g>
+<defs>
+<clipPath id="clip0_1_2">
+<rect width="64" height="64" rx="32" fill="white"/>
+</clipPath>
+<clipPath id="clip1_1_2">
+<rect width="64" height="64" fill="white"/>
+</clipPath>
+</defs>
+</svg>

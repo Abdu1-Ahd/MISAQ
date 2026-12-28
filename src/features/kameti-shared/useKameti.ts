@@ -28,7 +28,6 @@ const year = new Intl.DateTimeFormat('en-US', { year: 'numeric', timeZone: APP_T
 const withYear = (text: string, date: Date) => (year.format(date) === year.format(new Date()) ? text : `${text} ${year.format(date)}`)
 
 export const formatMonth = (iso: string) => withYear(monthLong.format(new Date(iso)), new Date(iso))
-export const formatMonthShort = (iso: string) => withYear(shortMonth.format(new Date(iso)), new Date(iso))
 /** "15 Nov", or "15 Nov 2027" outside this year. */
 export const formatDayMonth = (iso: string) => withYear(`${dayOfMonth.format(new Date(iso))} ${shortMonth.format(new Date(iso))}`, new Date(iso))
 

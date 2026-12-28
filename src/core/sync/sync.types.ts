@@ -28,12 +28,13 @@ export type MemberChanges = Record<string, string | null>
  * Settings edits as changes too: an edit from an out-of-date phone must not revert newer ones.
  * `status` is deliberately absent; only Start moves it.
  */
-export type KametiPatch = Partial<Pick<Kameti, 'name' | 'amount' | 'frequencyValue' | 'frequencyUnit' | 'memberCap' | 'deleted'>> & { managerName?: string }
+export type KametiPatch = Partial<Pick<Kameti, 'name' | 'amount' | 'frequencyValue' | 'frequencyUnit' | 'memberCap' | 'deleted' | 'firstTurnDate'>> & { managerName?: string; managerPicture?: string }
 
 /** Every setting of a whole Kameti. Also reads changes queued by the previous app version, which held one. */
-export const settingsOf = ({ name, amount, frequencyValue, frequencyUnit, memberCap, deleted = false, memberNames, managerId }: Kameti): KametiPatch => {
+export const settingsOf = ({ name, amount, frequencyValue, frequencyUnit, memberCap, deleted = false, firstTurnDate, status, memberNames, memberPictures, managerId }: Kameti): KametiPatch => {
   const managerName = memberNames?.[managerId]
-  return { name, amount, frequencyValue, frequencyUnit, memberCap, deleted, ...(managerName ? { managerName } : {}) }
+  const managerPicture = memberPictures?.[managerId]
+  return { name, amount, frequencyValue, frequencyUnit, memberCap, deleted, ...(firstTurnDate && status === 'processing' ? { firstTurnDate } : {}), ...(managerName ? { managerName } : {}), ...(managerPicture ? { managerPicture } : {}) }
 }
 
 export type SyncProcessor = (operation: SyncOperation) => Promise<void>

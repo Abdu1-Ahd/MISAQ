@@ -48,10 +48,11 @@ export async function signIn(user: User) {
 }
 
 export async function onboard(user: User, mobile = '03001234567') {
-  await user.page.getByLabel('Name').fill(user.name)
-  await user.page.getByLabel('Mobile').fill(mobile)
+  await user.page.getByLabel('Your name').fill(user.name)
+  await user.page.getByLabel('Mobile number').fill(mobile)
   await user.page.getByRole('button', { name: 'Continue' }).click()
-  await expect(user.page).not.toHaveURL(/\/onboarding/)
+  await user.page.getByRole('button', { name: 'Skip for now' }).click()
+  await expect(user.page).not.toHaveURL(/\/sign-(up|in)/)
 }
 
 export async function newAccount(browser: Browser, name: string, path = '/dashboard', options: Parameters<Browser['newContext']>[0] = {}) {
@@ -78,12 +79,37 @@ export async function createKameti(user: User, { name = 'Family Kameti', members
   return page.url().split('/').at(-2)!
 }
 
-/** Opens the Invite sheet and reads the link a friend would receive (as a path on this server). */
+/** Add a Kameti that is already running: three people, weekly. Returns its id. */
+export async function createRunning(user: User, name: string, firstTurn: string) {
+  const { page } = user
+  await page.goto('/kameti/create')
+  await page.getByRole('radio', { name: /Running/ }).click()
+  await page.getByLabel('Name').fill(name)
+  await page.getByRole('button', { name: 'Next' }).click()
+  const spots = page.getByRole('group', { name: 'Members' }).getByRole('status')
+  for (let value = Number(await spots.innerText()); value > 3; value -= 1) await page.getByRole('button', { name: 'Fewer members' }).click()
+  await page.getByLabel('Total pot').fill('30000')
+  await page.getByRole('radio', { name: 'Weekly' }).click()
+  await page.getByRole('button', { name: 'Next' }).click()
+  await page.getByLabel('First turn date').fill(firstTurn)
+  await page.getByRole('button', { name: 'Create' }).click()
+  await expect(page).toHaveURL(/\/members$/)
+  return page.url().split('/').at(-2)!
+}
+
+/** Opens a person from the Members screen and removes them, answering the question. */
+export async function removeMember(user: User, name: string) {
+  await user.page.getByRole('button', { name: new RegExp(`^${name}`) }).click()
+  await user.page.getByRole('button', { name: `Remove ${name}` }).click()
+  await user.page.getByRole('dialog').getByRole('button', { name: 'Remove', exact: true }).click()
+}
+
+/** Opens the Invite screen and reads the link a friend would receive (as a path on this server). */
 export async function inviteLink(user: User) {
-  await user.page.getByRole('button', { name: 'Invite', exact: true }).click()
+  await user.page.getByRole('link', { name: /^Invite \d+$/ }).click()
   const qr = user.page.getByRole('img', { name: /^QR code for/ })
   const link = (await qr.getAttribute('alt'))!.replace('QR code for ', '')
-  await user.page.getByRole('button', { name: 'Close' }).click()
+  await user.page.getByRole('link', { name: 'Back' }).click()
   return new URL(link).pathname
 }
 
@@ -96,7 +122,7 @@ export async function join(user: User, link: string) {
 export async function start(manager: User, id: string) {
   await manager.page.goto(`/kameti/${id}/start`)
   await manager.page.getByRole('button', { name: 'Start', exact: true }).click()
-  await manager.page.getByRole('dialog').getByRole('button', { name: 'Start' }).click()
+  await manager.page.getByRole('dialog').getByRole('button', { name: /^Start/ }).click()
   await expect(manager.page).toHaveURL(/\/(manager|payments)$/)
 }
 

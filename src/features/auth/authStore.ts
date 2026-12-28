@@ -21,7 +21,9 @@ interface AuthState {
   setOnboardingComplete: (value: boolean | null) => void
   setStatus: (status: AuthStatus, uid?: string | null) => void
   signOut: () => Promise<void>
-  deleteAccount: () => Promise<void>
+  deleteAccount: (password?: string) => Promise<void>
+  /** From "You've been signed out" on to the Sign in screen. */
+  acknowledgeSignedOut: () => void
 }
 
 export const useAuthStore = create<AuthState>((set, get) => ({
@@ -53,11 +55,12 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     }
     get().setStatus('signed-out')
   },
-  deleteAccount: async () => {
+  acknowledgeSignedOut: () => set({ sessionExpired: false }),
+  deleteAccount: async (password) => {
     // Set first: the session ends part-way through, and that is not an expired one.
     set({ signingOut: true })
     try {
-      await (await import('../../core/repository/authService')).deleteAccount(get().uid!)
+      await (await import('../../core/repository/authService')).deleteAccount(get().uid!, password)
     } catch (error) {
       set({ signingOut: false })
       throw error
