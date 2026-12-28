@@ -39,8 +39,8 @@ export function Button({ variant = 'primary', loading = false, icon, disabled, c
       aria-busy={loading || undefined}
       className={cn(
         baseClasses,
-        variantClasses[variant],
-        disabled && !loading && 'cursor-not-allowed bg-surface-container-highest text-ink-muted opacity-70 hover:opacity-70 active:scale-100',
+        // Instead of the variant, not on top of it: its white text would win and vanish on the grey.
+        disabled && !loading ? 'cursor-not-allowed bg-surface-container-highest text-ink-muted' : variantClasses[variant],
         className,
       )}
       {...rest}

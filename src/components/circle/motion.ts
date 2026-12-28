@@ -3,7 +3,7 @@
 // face travels from its old place to its new one. Screens only mark things:
 //   data-circle  the Kameti on screen (faces never fly between two)
 //   data-face    a person · data-more the "+N" bubble · data-orbit / data-ring the circle
-//   data-arrive  a screen you take your seat on
+//   data-arrive  a screen you take your seat on · data-tag a label under a face
 
 export interface Point {
   x: number
@@ -204,11 +204,10 @@ export function play(): boolean {
     }
   }
 
-  if (kind !== 'unroll' && kind !== 'curl') {
-    if (!round) slideSheet(screen, old.sheet, duration)
-    return true
-  }
-  slideSheet(screen, old.sheet, duration)
+  // A label waits for its face.
+  for (const tag of screen.querySelectorAll<HTMLElement>('[data-tag]')) tag.animate([{ opacity: 0 }, { opacity: 0, offset: 0.8 }, { opacity: 1 }], duration)
+  if (!round) slideSheet(screen, old.sheet, duration)
+  if (kind !== 'unroll' && kind !== 'curl') return true
   // The dashed ring narrows and fades as the line straightens, and the reverse.
   const narrow = { transform: 'scaleX(0.3)', opacity: 0 }
   const full = { transform: 'none', opacity: 1 }

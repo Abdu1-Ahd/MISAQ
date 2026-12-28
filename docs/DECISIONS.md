@@ -20,3 +20,11 @@
 | D14 | Roster as IDs on the Kameti, one record per period (not per member per period) | Far fewer reads on the free tier |
 | D15 | Join requires an invite, proven through a private join record | Closes open self-join; keeps tokens hidden |
 | D16 | Free (Spark) tier only: no Cloud Functions, managed backups or point-in-time recovery | PRD §7.1 |
+| D17 | One screen shape, a circle and a sheet, for phone and computer; no sidebar | Wide screens stay as simple as the phone |
+| D18 | Everyone in a Kameti sees each other's name, number and shared Kametis. Numbers live in `contacts`, not on the Kameti | They need to reach each other; an invite holder must not see numbers |
+| D19 | Invites are 8-character codes | They can be read out over the phone |
+| D20 | A Kameti already running is added with the same invite, and everyone joins before the turns are set | No records for people who are not there |
+| D21 | Members record nothing: no "I have paid" button | One writer keeps the record simple |
+| D22 | Email and password as well as Google | Not everyone wants to use a Google account |
+| D23 | Pictures are a fixed set of twelve names | No uploads or storage, and Rules can check the value |
+| D24 | Motion uses the Web Animations API, no library | A few moves do not justify the download |

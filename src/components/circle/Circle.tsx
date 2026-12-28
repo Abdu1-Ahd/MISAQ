@@ -36,8 +36,8 @@ export function Circle({ seats, wide, mini, front, onPick, onMore, children, cla
   const scale = mini ? 0.55 : 1
   // With "+N", the places after it show the last people, so those just before the front stay in sight.
   const seatAt = (index: number) => seats[more && index >= more.at ? seats.length - (slots.length - index) : index]!
-  return (
-    <div data-orbit className={cn('absolute', mini ? 'top-8 right-6 bottom-6 w-40' : 'inset-x-11 bottom-[42px] h-[min(var(--orbit-h,270px),calc(100%-4rem))] lg:top-[15%] lg:right-0 lg:bottom-[5%] lg:left-24 lg:h-auto', className)}>
+  const orbit = (
+    <div data-orbit className={cn('absolute', mini ? 'top-8 right-6 bottom-6 w-40' : 'inset-x-11 bottom-[42px] h-[min(var(--orbit-h,270px),calc(100%-42px-1.5rem))] lg:top-[15%] lg:right-0 lg:bottom-[5%] lg:left-24 lg:h-auto', className)}>
       {!mini && <div aria-hidden className="pointer-events-none absolute -inset-x-[19%] -inset-y-[19%] rounded-[50%] border border-white/5" />}
       <div data-ring aria-hidden className="pointer-events-none absolute inset-0 rounded-[50%] border border-dashed border-mint-border/70 bg-radial from-white/12 to-transparent to-70%" />
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center">{children}</div>
@@ -54,14 +54,14 @@ export function Circle({ seats, wide, mini, front, onPick, onMore, children, cla
               body
             )}
             {seat.tag && !mini && (
-              <span className={cn('-mt-1 rounded-full px-2 text-sm font-bold whitespace-nowrap', seat.state === 'turn' ? 'bg-turn text-on-turn' : 'bg-card text-ink')}>{seat.tag}</span>
+              <span data-tag className={cn('-mt-1 rounded-full px-2 text-sm font-bold whitespace-nowrap', seat.state === 'turn' ? 'bg-turn text-on-turn' : 'bg-card text-ink')}>{seat.tag}</span>
             )}
           </div>
         )
       })}
       {more &&
         (mini || !onMore ? (
-          <span data-more className={cn(atPlace, 'rounded-full bg-card px-1 font-bold text-primary', mini ? 'text-xs' : 'px-3 py-2 text-sm')} style={place(more)}>+{more.count}</span>
+          <span data-more className={cn(atPlace, 'rounded-full bg-card px-1 font-bold text-primary', mini ? 'text-sm' : 'px-3 py-2 text-sm')} style={place(more)}>+{more.count}</span>
         ) : (
           <button data-more type="button" onClick={onMore} aria-label={`${more.count} more people`} className={cn(atPlace, 'touch-target justify-center rounded-full')} style={place(more)}>
             <span style={{ width: more.size, height: more.size }} className="flex items-center justify-center rounded-full bg-card text-sm font-bold text-primary">
@@ -76,4 +76,6 @@ export function Circle({ seats, wide, mini, front, onPick, onMore, children, cla
       )}
     </div>
   )
+  // On a phone the circle gets the room left under the title, so large text never lands on a face.
+  return mini ? orbit : <div className="relative h-full min-h-[10.625rem] flex-1 lg:static">{orbit}</div>
 }

@@ -13,7 +13,7 @@ export function FacesCircle({ withMark = true, className = '[--orbit-h:16.25rem]
   const wide = useIsDesktop()
   return (
     <Circle wide={wide} className={className} seats={FACES.map((picture) => ({ id: picture, state: 'member' as const, picture }))}>
-      {withMark && <img src={mark} alt="" className="size-14 rounded-2xl border-[1.5px] border-mint-border" />}
+      {withMark && <img src={mark} alt="" className="size-14 rounded-2xl border-[1.5px] border-mint-border lg:size-28 lg:rounded-3xl" />}
     </Circle>
   )
 }

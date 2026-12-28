@@ -80,7 +80,7 @@ export function PersonSheet({ detail, person, details, uid, now, back = '/dashbo
         // A swipe turns the circle, as the arrow keys do; every face is also a button.
         <div
           data-testid="turning-circle"
-          className="absolute inset-0 touch-pan-y"
+          className="flex flex-1 touch-pan-y flex-col lg:absolute lg:inset-0"
           onPointerDown={(event) => (from.current = event.clientX)}
           onPointerUp={(event) => {
             const moved = from.current === null ? 0 : event.clientX - from.current
