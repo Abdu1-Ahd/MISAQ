@@ -91,6 +91,13 @@ it('moves to the next person with the arrow keys or a swipe', async () => {
   fireEvent.pointerDown(circle, { clientX: 100 })
   fireEvent.pointerUp(circle, { clientX: 200 })
   expect(address()).toContain('person=member-ali')
+  // Alt and an arrow is the browser's Back, and an open question must keep asking about the same person.
+  fireEvent.keyDown(circle, { key: 'ArrowRight', altKey: true })
+  const dialog = document.body.appendChild(document.createElement('dialog'))
+  dialog.open = true
+  fireEvent.keyDown(circle, { key: 'ArrowRight' })
+  dialog.remove()
+  expect(address()).toContain('person=member-ali')
 })
 
 it('leaves the number out when the person has not shared one', async () => {

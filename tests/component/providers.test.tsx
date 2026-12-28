@@ -1,6 +1,8 @@
-import { act, render } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ErrorBoundary } from '../../src/app/ErrorBoundary'
 import { Providers } from '../../src/app/providers'
+import { useAuthStore } from '../../src/features/auth/authStore'
 
 const mocks = vi.hoisted(() => {
   const stop = vi.fn()
@@ -10,6 +12,8 @@ const mocks = vi.hoisted(() => {
     sending: false,
     reload: vi.fn(),
     claimDevice: vi.fn(),
+    lastProfile: vi.fn(async (): Promise<{ id: string; onboardingComplete: boolean } | undefined> => undefined),
+    pull: vi.fn(async () => undefined),
     listener: undefined as ((user: { uid: string } | null) => Promise<void>) | undefined,
   }
 })
@@ -17,8 +21,8 @@ const mocks = vi.hoisted(() => {
 vi.mock('../../src/core/config/env', () => ({ env: { VITE_MOCK_MODE: 'false' }, isMockMode: false }))
 vi.mock('../../src/core/db/migrations', () => ({ runMigrations: () => new Promise(() => undefined) }))
 vi.mock('../../src/core/sync/syncEngine', () => ({ startSyncLoop: mocks.start, isSending: () => mocks.sending }))
-vi.mock('../../src/core/repository/authService', () => ({ claimDevice: mocks.claimDevice }))
-vi.mock('../../src/core/firebase/remoteSync', () => ({ pullProfile: async () => undefined, startRemoteSync: () => () => undefined }))
+vi.mock('../../src/core/repository/authService', () => ({ claimDevice: mocks.claimDevice, lastProfile: mocks.lastProfile }))
+vi.mock('../../src/core/firebase/remoteSync', () => ({ pullProfile: mocks.pull, startRemoteSync: () => () => undefined }))
 vi.mock('../../src/core/firebase/auth', () => ({
   observeAuth: (listener: NonNullable<typeof mocks.listener>) => {
     mocks.listener = listener
@@ -90,6 +94,23 @@ describe('Providers sync loop', () => {
     mocks.sending = true
     await report(null)
     expect(mocks.reload).toHaveBeenCalledWith('/sign-in')
+  })
+
+  it('opens at once when this phone already holds the profile, however slow the server is', async () => {
+    mocks.lastProfile.mockResolvedValueOnce({ id: 'a', onboardingComplete: true })
+    mocks.pull.mockImplementationOnce(() => new Promise<undefined>(() => undefined))
+    await mount()
+    await report('a')
+    await vi.waitFor(() => expect(useAuthStore.getState().profileReady).toBe(true))
+  })
+
+  it('shows "This didn’t load" when the phone cannot be got ready', async () => {
+    mocks.claimDevice.mockRejectedValueOnce(new Error('storage refused'))
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    render(<ErrorBoundary><Providers>app</Providers></ErrorBoundary>)
+    await vi.waitFor(() => expect(mocks.listener).toBeDefined())
+    await report('a')
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeInTheDocument()
   })
 
   it('starts nothing when sign-out arrives while the device is still being claimed', async () => {

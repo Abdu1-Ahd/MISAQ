@@ -63,6 +63,8 @@ export function PersonSheet({ detail, person, details, uid, now, back = '/dashbo
   const from = useRef<number | null>(null)
   useEffect(() => {
     const arrows = (event: KeyboardEvent) => {
+      // Alt and an arrow is the browser's Back; an open question must keep asking about the same person.
+      if (event.altKey || document.querySelector('dialog[open]')) return
       if (event.key === 'ArrowLeft') step(-1)
       if (event.key === 'ArrowRight') step(1)
     }

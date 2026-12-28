@@ -201,6 +201,23 @@ describe('invite links', () => {
   })
 })
 
+describe('a Start the roster has moved past', () => {
+  it('says why, so the organiser knows to discard and start again', async () => {
+    const profile = (id: UserId) => ({ id, displayName: 'Someone', email: 'a@x.pk', phone: '+923001234567', onboardingComplete: true, createdAt: NOW, updatedAt: NOW })
+    const id = 'k1' as Kameti['id']
+    signIn(MANAGER)
+    await saveProfileRemote(profile(MANAGER))
+    await createKameti(stale({ memberIds: [MANAGER], memberCap: 3 }))
+    const token = await currentInvite(id, MANAGER)
+    signIn(ALI)
+    await saveProfileRemote(profile(ALI))
+    await openInvite(token, ALI)
+    await joinKameti(id, ALI, 'Ali')
+    signIn(MANAGER)
+    await expect(startKameti(id, [MANAGER], NOW, 1)).rejects.toThrow('Someone joined or left')
+  })
+})
+
 describe('every write the app makes', () => {
   it('is accepted by the Rules', async () => {
     const profile = (id: UserId) => ({ id, displayName: 'Someone', email: 'a@x.pk', phone: '+923001234567', onboardingComplete: true, createdAt: NOW, updatedAt: NOW })

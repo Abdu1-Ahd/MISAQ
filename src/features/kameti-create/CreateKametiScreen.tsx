@@ -15,7 +15,7 @@ import { useAuthStore } from '../auth/authStore'
 import { longDay } from '../dashboard/homeModel'
 import { cn } from '../../utils/cn'
 import { AmountPicker, PRESET_AMOUNTS, amountError } from './KametiFields'
-import { karachiMidnight, runningDates, shareOf } from './runningModel'
+import { isDay, karachiMidnight, runningDates, shareOf } from './runningModel'
 import type { FrequencyUnit, Kameti } from '../../types/kameti'
 import type { KametiId, UserId } from '../../types/common'
 import type { UserProfile } from '../../types/user'
@@ -197,7 +197,7 @@ export default function CreateKametiScreen() {
   )
   const dateFields = (
     <>
-      <Input label="First turn date" type="date" max={todayInPakistan()} value={day} onChange={(event) => event.target.value && setDay(event.target.value)} error={dates.error} />
+      <Input label="First turn date" type="date" max={todayInPakistan()} defaultValue={day} onChange={(event) => isDay(event.target.value) && setDay(event.target.value)} error={dates.error} />
       {!dates.error && (
         <p className="text-base text-ink-muted">
           Last turn: {longDay.format(new Date(dates.last))} {year.format(new Date(dates.last))}

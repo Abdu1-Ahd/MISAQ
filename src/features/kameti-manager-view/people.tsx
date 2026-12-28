@@ -1,5 +1,5 @@
 // Rows of people, and marking them paid, shared by the circle screen and the full list.
-import type { ReactNode } from 'react'
+import { useRef, type ReactNode } from 'react'
 import { Check } from 'lucide-react'
 import { Badge, useToast } from '../../components'
 import { Seat } from '../../components/circle/Seat'
@@ -55,10 +55,14 @@ export function PersonRow({ face, state, picture, name, line, late, onOpen, chil
 function useMarkPaid(detail: KametiDetail, period: Period | undefined, uid: string) {
   const showToast = useToast()
   const { kameti } = detail
+  const tappedAt = useRef(-Infinity)
   const set = async (member: UserId, status: PaymentStatus) => {
     if (period) await periodRepository.setPayment(kameti.id, period.id, member, status, kameti.version)
   }
   return async (member: UserId) => {
+    // A paid row leaves and the next slides under the finger: a double tap must not mark that one too.
+    if (performance.now() - tappedAt.current < 600) return
+    tappedAt.current = performance.now()
     const previous: PaymentStatus = period?.payments[member]?.status ?? 'pending'
     const next: PaymentStatus = previous === 'paid' ? 'pending' : 'paid'
     const name = nameIn(detail, member, uid)
@@ -67,7 +71,10 @@ function useMarkPaid(detail: KametiDetail, period: Period | undefined, uid: stri
       showToast({
         message: next === 'paid' ? `✓ ${name} paid` : `${name} marked Pending`,
         tone: 'info',
-        action: { label: 'Undo', onClick: () => void set(member, previous).catch(() => showToast({ message: 'Not undone. Try again.', tone: 'error' })) },
+        action: { label: 'Undo', onClick: () => {
+          tappedAt.current = -Infinity // after Undo, the next tap is meant
+          void set(member, previous).catch(() => showToast({ message: 'Not undone. Try again.', tone: 'error' }))
+        } },
       })
     } catch {
       showToast({ message: 'Not saved. Try again.', tone: 'error' })

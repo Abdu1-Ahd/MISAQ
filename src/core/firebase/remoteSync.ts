@@ -4,6 +4,7 @@ import { useSyncStore } from '../sync/syncStore'
 import { kametiConverter, periodConverter, userConverter } from './converters'
 import { firestore } from './firestore'
 import { addContact } from './contacts'
+import { ANSWERED_KEY } from '../repository/deviceOwner'
 import type { Kameti, Period } from '../../types/kameti'
 import type { UserProfile } from '../../types/user'
 
@@ -81,10 +82,23 @@ export function startRemoteSync(uid: string): () => void {
     for (const id of ids) known.add(id)
   })
 
-  const applyPeriods = async (kametiId: string) => {
-    const periods = periodCopies.get(kametiId)
-    if (periods?.length && !(await hasPendingOps(kametiId))) await database.periods.bulkPut(periods)
+  // One update at a time, so an older copy cannot finish after a newer one.
+  let queue: Promise<unknown> = Promise.resolve()
+  const inTurn = (task: () => Promise<unknown>) => {
+    queue = queue.then(task).catch((error: unknown) => console.warn('Server copy not saved', error))
   }
+
+  // The screens may say "not there" once the server has answered, or has had long enough.
+  const answeredOrGivenUp = () => useSyncStore.setState({ awaitingServer: false })
+  useSyncStore.setState({ awaitingServer: globalThis.localStorage?.getItem(ANSWERED_KEY) !== uid })
+  let patience = setTimeout(answeredOrGivenUp, 10_000)
+
+  const applyPeriods = (kametiId: string) =>
+    // The check and the save are one step: a tap made in between must not be written over.
+    database.transaction('rw', database.periods, database.syncOperations, async () => {
+      const periods = periodCopies.get(kametiId)
+      if (periods?.length && !(await hasPendingOps(kametiId))) await database.periods.bulkPut(periods)
+    })
 
   const watchPeriods = (kameti: Kameti) => {
     if (periodListeners.has(kameti.id)) return
@@ -98,7 +112,7 @@ export function startRemoteSync(uid: string): () => void {
           // An empty cache-only snapshot (offline start) must never be mistaken for "nothing exists".
           if (snapshot.metadata.fromCache) return
           periodCopies.set(kameti.id, snapshot.docs.map((entry) => parse<Period>(periodConverter.fromFirestore, entry)).filter((period) => period !== undefined))
-          await applyPeriods(kameti.id)
+          inTurn(() => applyPeriods(kameti.id))
         },
         (error) => {
           console.warn(`Period listener for ${kameti.id} stopped`, error)
@@ -125,7 +139,9 @@ export function startRemoteSync(uid: string): () => void {
       if (kameti?.deleted) continue
       liveIds.add(id)
       if (!kameti) continue // unreadable: keep what we have rather than treating it as gone
-      if (!(await hasPendingOps(id))) await database.kametis.put(normalize(kameti))
+      await database.transaction('rw', database.kametis, database.syncOperations, async () => {
+        if (!(await hasPendingOps(id))) await database.kametis.put(normalize(kameti))
+      })
       watchPeriods(kameti)
       void addMyNumber(id).catch((error: unknown) => console.warn(`Number not added to ${id}`, error))
     }
@@ -143,6 +159,10 @@ export function startRemoteSync(uid: string): () => void {
       else await removeKameti(id)
     }
     known = liveIds
+    // A moment for the screens to read what was just saved.
+    clearTimeout(patience)
+    patience = setTimeout(answeredOrGivenUp, 300)
+    globalThis.localStorage?.setItem(ANSWERED_KEY, uid)
   }
 
   const watch = (target: Map<string, Kameti | null>, filter: ReturnType<typeof where>) =>
@@ -155,9 +175,12 @@ export function startRemoteSync(uid: string): () => void {
         target.clear()
         for (const entry of snapshot.docs) target.set(entry.id, parse<Kameti>(kametiConverter.fromFirestore, entry) ?? null)
         answered.add(target)
-        void apply()
+        inTurn(apply)
       },
-      (error) => console.warn('Kameti listener stopped; serving local data', error),
+      (error) => {
+        console.warn('Kameti listener stopped; serving local data', error)
+        answeredOrGivenUp()
+      },
     )
 
   unsubscribers.push(watch(managed, where('managerId', '==', uid)), watch(joined, where('memberIds', 'array-contains', uid)))
@@ -169,11 +192,16 @@ export function startRemoteSync(uid: string): () => void {
     useSyncStore.subscribe((state) => {
       const wasBusy = busy
       busy = isBusy(state)
-      if (wasBusy && !busy) void apply().then(() => Promise.all([...periodCopies.keys()].map(applyPeriods)))
+      if (wasBusy && !busy) {
+        inTurn(apply)
+        inTurn(() => Promise.all([...periodCopies.keys()].map(applyPeriods)))
+      }
     }),
   )
   return () => {
     for (const unsubscribe of [...unsubscribers, ...periodListeners.values()]) unsubscribe()
     periodListeners.clear()
+    clearTimeout(patience)
+    answeredOrGivenUp()
   }
 }

@@ -6,7 +6,9 @@ import { ButtonLink, LoadingState } from '../../components'
 import { Circle } from '../../components/circle/Circle'
 import { CircleScreen } from '../../components/circle/CircleScreen'
 import { Seat } from '../../components/circle/Seat'
+import { useAwaitingServer } from '../../core/repository/serverAnswer'
 import { useIsDesktop } from '../../hooks/useIsDesktop'
+import { useOnlineStatus } from '../../hooks/useOnlineStatus'
 import { cn } from '../../utils/cn'
 import { KametiRow } from './KametiRow'
 import { PersonSheet } from './PersonSheet'
@@ -19,7 +21,10 @@ type Home = ReturnType<typeof useDashboard>
 export default function HomeScreen() {
   const home = useDashboard()
   const [params] = useSearchParams()
-  if (!home.details) return <LoadingState />
+  const awaiting = useAwaitingServer()
+  const online = useOnlineStatus()
+  // Nothing on this phone and no word from the server yet is not "you have no Kameti".
+  if (!home.details || (awaiting && online && !home.details.length)) return <LoadingState />
 
   const person = params.get('person')
   const picked = person ? home.details.find(({ kameti }) => kameti.id === params.get('kameti')) : undefined
@@ -193,12 +198,14 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 /** N2: nothing open yet. */
 function Welcome({ home }: { home: Home }) {
   const desktop = useIsDesktop()
+  // Only reached while waiting if offline: whatever is saved online is not here yet.
+  const awaiting = useAwaitingServer()
   const name =home.name?.split(' ')[0]
   const seats = Array.from({ length: 7 }, (_, index) => ({ id: `open-${index}`, state: 'open' as const }))
   const words = (
     <div className="text-center">
       <h1 className="text-2xl font-extrabold">Welcome{name && `, ${name}`}</h1>
-      <p className={cn('text-base', desktop ? 'text-ink-muted' : 'text-on-primary-soft')}>Your circle starts here</p>
+      <p className={cn('text-base', desktop ? 'text-ink-muted' : 'text-on-primary-soft')}>{awaiting ? 'You’re offline. Saved Kametis show when you’re back online.' : 'Your circle starts here'}</p>
     </div>
   )
   return (

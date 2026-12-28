@@ -28,3 +28,5 @@
 | D22 | Email and password as well as Google | Not everyone wants to use a Google account |
 | D23 | Pictures are a fixed set of twelve names | No uploads or storage, and Rules can check the value |
 | D24 | Motion uses the Web Animations API, no library | A few moves do not justify the download |
+| D25 | A new Kameti’s first turn is at most a year ahead | A Start cannot be undone, and a wrong year was accepted |
+| D26 | A second tap on "Got it" within 600 ms is ignored | A paid row leaves and the next one slides under the finger |

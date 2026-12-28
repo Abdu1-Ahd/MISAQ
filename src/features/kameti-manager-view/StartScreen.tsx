@@ -8,14 +8,16 @@ import { formatCurrency } from '../../core/currency/formatCurrency'
 import { todayInPakistan } from '../../core/dates/dateUtils'
 import { gate } from '../kameti-shared/gate'
 import { formatDayMonth, turnLabel, useKameti } from '../kameti-shared/useKameti'
-import { karachiMidnight, runningDates } from '../kameti-create/runningModel'
-import { longDay } from '../dashboard/homeModel'
+import { isDay, karachiMidnight, runningDates } from '../kameti-create/runningModel'
+import { APP_TIMEZONE } from '../../core/config/constants'
 import { MonthPeople, PastMonths } from './PastTurns'
 import { KametiFrame, SyncNote } from './KametiFrame'
 import { draw } from './managerModel'
 import type { UserId } from '../../types/common'
 
 const every = { days: 'day', weeks: 'week', months: 'month' }
+// With the year: a Start cannot be undone, and a wrong year must show.
+const fullDay = new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeZone: APP_TIMEZONE })
 
 /** The unsaved turn order stays on this phone, so Back or a reload does not lose it. */
 const orderKey = (id: string | undefined) => `misaq:turn-order:${id}`
@@ -33,7 +35,7 @@ const marksKey = (id: string | undefined) => `misaq:running:${id}`
 function savedMarks(id: string | undefined): { day?: string; changed: Record<number, UserId[]> } {
   try {
     const saved = JSON.parse(localStorage.getItem(marksKey(id)) ?? 'null') as { day?: string; changed?: Record<number, UserId[]> } | null
-    return { day: saved?.day, changed: saved?.changed ?? {} }
+    return { day: isDay(saved?.day) ? saved.day : undefined, changed: saved?.changed ?? {} }
   } catch {
     return { changed: {} }
   }
@@ -64,10 +66,13 @@ export default function StartScreen() {
   const running = Boolean(kameti.firstTurnDate)
   const day = marks.day ?? (kameti.firstTurnDate ? todayInPakistan(new Date(kameti.firstTurnDate)) : todayInPakistan())
   const firstTurnDate = karachiMidnight(day)
+  const today = todayInPakistan()
+  const yearAhead = `${Number(today.slice(0, 4)) + 1}${today.slice(4)}`
   // A typed date can ignore the field's limits, and a Start cannot be undone.
   const dateError = running
     ? runningDates(day, kameti.memberOrder.length, kameti.frequencyUnit === 'weeks' ? 'weeks' : 'months').error
-    : day < todayInPakistan() ? 'The first turn cannot be in the past. Pick today or later.' : undefined
+    : day < today ? 'The first turn cannot be in the past. Pick today or later.'
+    : day > yearAhead ? 'Pick a first turn within a year from today.' : undefined
   const full = kameti.memberIds.length >= kameti.memberCap
   // The Manager's order, kept right if someone joins or leaves while this screen is open.
   const order = [...picked.filter((member) => kameti.memberOrder.includes(member)), ...kameti.memberOrder.filter((member) => !picked.includes(member))]
@@ -109,8 +114,7 @@ export default function StartScreen() {
       : undefined
     try {
       await periodRepository.start(started, paid)
-      localStorage.removeItem(orderKey(id))
-      localStorage.removeItem(marksKey(id))
+      // The order and ticks stay on the phone: the server may yet refuse this Start, and they are not read once it is running.
       navigate(`/kameti/${kameti.id}/manager`, { replace: true })
     } catch {
       setError('Not saved. Try again.')
@@ -128,7 +132,7 @@ export default function StartScreen() {
     <ConfirmDialog
       open={confirming}
       title={running ? 'Add this Kameti?' : early ? `${order.length} × ${kameti.amount.toLocaleString('en-IN')} = ${sum(order.length)}` : 'Start the Kameti?'}
-      message={running ? `${order.length} members. The order and members are locked.` : early ? `With ${kameti.memberCap} people it is ${sum(kameti.memberCap)}. The order and members are locked.` : `Start with ${order.length} members? The order and members are locked.`}
+      message={`First turn ${fullDay.format(new Date(firstTurnDate))}. ` + (running ? `${order.length} members. The order and members are locked.` : early ? `With ${kameti.memberCap} people it is ${sum(kameti.memberCap)}. The order and members are locked.` : `Start with ${order.length} members? The order and members are locked.`)}
       confirmLabel={running ? 'Add Kameti' : early ? `Start with ${order.length}` : 'Start'}
       cancelLabel={early ? 'Wait' : 'Cancel'}
       loading={saving}
@@ -221,7 +225,7 @@ export default function StartScreen() {
         <div className="min-w-0 flex-1">
           <p className="text-base text-ink-muted">First turn</p>
           <p className="text-base font-bold">
-            {longDay.format(new Date(firstTurnDate))}, then every {kameti.frequencyValue > 1 ? `${kameti.frequencyValue} ${kameti.frequencyUnit}` : every[kameti.frequencyUnit]}
+            {fullDay.format(new Date(firstTurnDate))}, then every {kameti.frequencyValue > 1 ? `${kameti.frequencyValue} ${kameti.frequencyUnit}` : every[kameti.frequencyUnit]}
           </p>
         </div>
         <label className="touch-target relative inline-flex cursor-pointer items-center justify-center rounded-full text-primary has-focus-visible:outline-3 has-focus-visible:outline-focus-ring">
@@ -230,11 +234,12 @@ export default function StartScreen() {
           <input
             ref={dateRef}
             type="date"
-            min={running ? undefined : todayInPakistan()}
-            max={running ? todayInPakistan() : undefined}
-            value={day}
+            min={running ? undefined : today}
+            max={running ? today : yearAhead}
+            // Not `value`: resetting it while a date is being typed saves the wrong day.
+            defaultValue={day}
             // Other months, so what was ticked no longer means the same.
-            onChange={(event) => event.target.value && keepMarks({ day: event.target.value, changed: {} })}
+            onChange={(event) => isDay(event.target.value) && keepMarks({ day: event.target.value, changed: {} })}
             onClick={() => dateRef.current?.showPicker?.()}
             className="absolute inset-0 cursor-pointer opacity-0"
           />

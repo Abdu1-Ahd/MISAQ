@@ -1,5 +1,5 @@
 // Add a Kameti: New and Running, then the turn order and past months.
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
@@ -118,4 +118,23 @@ it('Running: turn order, past turns, this turn, then Start with who had paid', a
   const periods = await database.periods.orderBy('periodIndex').toArray()
   expect(periods.map((period) => Object.entries(period.payments).filter(([, record]) => record.status === 'paid').map(([uid]) => uid).sort())).toEqual([['me', 'sara'], ['sara']])
   expect((await database.kametis.get('run' as Kameti['id']))?.status).toBe('active')
+})
+
+const fresh = (): Kameti => ({ ...full(), firstTurnDate: undefined })
+
+it('Start: a first turn over a year away is refused, and the year is shown', async () => {
+  await database.kametis.put(fresh())
+  open('/kameti/run/start')
+  const field = await screen.findByLabelText('Change first turn date')
+  fireEvent.change(field, { target: { value: `${new Date().getFullYear() + 3}-01-05` } })
+  expect(screen.getByText(/within a year/)).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Start' })).toBeDisabled()
+  expect(screen.getByText(new RegExp(`5 January ${new Date().getFullYear() + 3}, then every`))).toBeInTheDocument()
+})
+
+it('Start: a damaged saved date is dropped, not a crash', async () => {
+  await database.kametis.put(fresh())
+  localStorage.setItem('misaq:running:run', JSON.stringify({ day: '20245-01-01', changed: {} }))
+  open('/kameti/run/start')
+  expect(await screen.findByRole('button', { name: 'Start' })).toBeEnabled()
 })

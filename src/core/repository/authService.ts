@@ -5,7 +5,7 @@ import { database } from '../db/database'
 import { isComplete } from '../engine/kametiEngine'
 import { exclusively } from '../sync/syncEngine'
 import { AppError } from '../errors/AppError'
-import { OWNER_KEY } from './deviceOwner'
+import { ANSWERED_KEY, OWNER_KEY } from './deviceOwner'
 import type { UserId } from '../../types/common'
 
 
@@ -61,6 +61,7 @@ export const unsentCount = (): Promise<number> => database.syncOperations.where(
 /** Drops this device's copy of the data, unsent changes included — the Profile screen warns about those first. */
 export async function clearLocalData(): Promise<void> {
   await Promise.all([database.kametis.clear(), database.periods.clear(), database.users.clear(), database.syncOperations.clear(), database.contacts.clear()])
+  globalThis.localStorage?.removeItem?.(ANSWERED_KEY)
 }
 
 /** A session can end without Sign out; if someone else then signs in here, nothing of the last person's stays or gets sent. */
