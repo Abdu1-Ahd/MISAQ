@@ -27,11 +27,12 @@ export default function TurnsScreen() {
 
   return (
     <CircleScreen
+      scope={kameti.id}
       back={from ?? `/kameti/${kameti.id}/${data.isManager ? 'manager' : 'contributor'}`}
       title={kameti.name}
       subtitle={waiting ? 'Who has joined' : 'All turns'}
       circleClassName="h-36 flex-none lg:h-auto lg:flex-1"
-      socket={desktop && <Seat state="member" size={72} picture={me.picture} name={me.name} />}
+      socket={desktop && <Seat face={uid} state="member" size={72} picture={me.picture} name={me.name} />}
       footer={!waiting && <ButtonLink to={`/kameti/${kameti.id}/history`} variant="tonal" className="w-full">History</ButtonLink>}
       circle={
         desktop && (

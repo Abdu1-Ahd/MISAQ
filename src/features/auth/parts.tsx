@@ -8,7 +8,7 @@ import { cn } from '../../utils/cn'
 
 export function AuthScreen({ title, socket, tall, withMark, children }: { title: string; socket: ReactNode; tall?: boolean; withMark?: boolean; children: ReactNode }) {
   return (
-    <CircleScreen circle={<FacesCircle withMark={withMark && !tall} />} socket={socket} circleClassName={tall ? 'min-h-44' : undefined}>
+    <CircleScreen scope="seat" circle={<FacesCircle withMark={withMark && !tall} />} socket={<span data-face="me">{socket}</span>} circleClassName={tall ? 'min-h-44' : undefined}>
       <h1 className="text-center text-[26px] leading-8 font-extrabold text-ink">{title}</h1>
       {children}
     </CircleScreen>

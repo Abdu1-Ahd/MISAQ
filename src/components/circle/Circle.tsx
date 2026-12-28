@@ -37,13 +37,13 @@ export function Circle({ seats, wide, mini, front, onPick, onMore, children, cla
   // With "+N", the places after it show the last people, so those just before the front stay in sight.
   const seatAt = (index: number) => seats[more && index >= more.at ? seats.length - (slots.length - index) : index]!
   return (
-    <div className={cn('absolute', mini ? 'top-8 right-6 bottom-6 w-40' : 'inset-x-11 bottom-[42px] h-[min(var(--orbit-h,270px),calc(100%-4rem))] lg:top-[15%] lg:right-0 lg:bottom-[5%] lg:left-24 lg:h-auto', className)}>
+    <div data-orbit className={cn('absolute', mini ? 'top-8 right-6 bottom-6 w-40' : 'inset-x-11 bottom-[42px] h-[min(var(--orbit-h,270px),calc(100%-4rem))] lg:top-[15%] lg:right-0 lg:bottom-[5%] lg:left-24 lg:h-auto', className)}>
       {!mini && <div aria-hidden className="pointer-events-none absolute -inset-x-[19%] -inset-y-[19%] rounded-[50%] border border-white/5" />}
-      <div aria-hidden className="pointer-events-none absolute inset-0 rounded-[50%] border border-dashed border-mint-border/70 bg-radial from-white/12 to-transparent to-70%" />
+      <div data-ring aria-hidden className="pointer-events-none absolute inset-0 rounded-[50%] border border-dashed border-mint-border/70 bg-radial from-white/12 to-transparent to-70%" />
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center">{children}</div>
       {slots.map((slot, index) => {
         const seat = seatAt(index)
-        const body = <Seat state={seat.state} size={Math.round(slot.size * scale)} picture={seat.picture} name={seat.name} className="shadow-[0_6px_8px_rgb(0_20_15/0.35)]" />
+        const body = <Seat face={seat.id} state={seat.state} size={Math.round(slot.size * scale)} picture={seat.picture} name={seat.name} className="shadow-[0_6px_8px_rgb(0_20_15/0.35)]" />
         return (
           <div key={seat.id} className={atPlace} style={place(slot)}>
             {onPick && seat.state !== 'open' ? (
@@ -61,9 +61,9 @@ export function Circle({ seats, wide, mini, front, onPick, onMore, children, cla
       })}
       {more &&
         (mini || !onMore ? (
-          <span className={cn(atPlace, 'rounded-full bg-card px-1 font-bold text-primary', mini ? 'text-xs' : 'px-3 py-2 text-sm')} style={place(more)}>+{more.count}</span>
+          <span data-more className={cn(atPlace, 'rounded-full bg-card px-1 font-bold text-primary', mini ? 'text-xs' : 'px-3 py-2 text-sm')} style={place(more)}>+{more.count}</span>
         ) : (
-          <button type="button" onClick={onMore} aria-label={`${more.count} more people`} className={cn(atPlace, 'touch-target justify-center rounded-full')} style={place(more)}>
+          <button data-more type="button" onClick={onMore} aria-label={`${more.count} more people`} className={cn(atPlace, 'touch-target justify-center rounded-full')} style={place(more)}>
             <span style={{ width: more.size, height: more.size }} className="flex items-center justify-center rounded-full bg-card text-sm font-bold text-primary">
               +{more.count}
             </span>
@@ -71,7 +71,7 @@ export function Circle({ seats, wide, mini, front, onPick, onMore, children, cla
         ))}
       {front && (
         <div className={atPlace} style={place({ x: 0, y: 1, size: 0, opacity: 1 })}>
-          <Seat state={front.state} size={Math.round(67 * scale)} picture={front.picture} name={front.name} />
+          <Seat face={front.id} state={front.state} size={Math.round(67 * scale)} picture={front.picture} name={front.name} />
         </div>
       )}
     </div>

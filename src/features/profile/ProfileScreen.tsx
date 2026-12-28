@@ -36,6 +36,8 @@ export default function ProfileScreen() {
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
   const [picture, setPicture] = useState<PictureName>()
+  /** A face lands in the seat only when one was tapped, not when the profile arrives. */
+  const [tapped, setTapped] = useState(false)
   /** What is ringed on Change picture; dropped unless saved. */
   const [choice, setChoice] = useState<PictureName>()
   const [saving, setSaving] = useState(false)
@@ -126,7 +128,7 @@ export default function ProfileScreen() {
   }
 
   const shown = picking ? choice : picture
-  const seat = <Seat state="member" size={72} name={profile?.displayName} picture={shown && AVATARS[shown]} />
+  const seat = <Seat key={shown} className={tapped ? 'animate-land' : undefined} state="member" size={72} name={profile?.displayName} picture={shown && AVATARS[shown]} />
   const firstName = desktop && <span className="max-w-24 truncate text-sm font-bold">{profile?.displayName.split(/\s+/)[0]}</span>
   const failed = error && <InlineError message="Not saved. Try again." />
   const title = picking ? 'Change picture' : 'Profile'
@@ -158,7 +160,7 @@ export default function ProfileScreen() {
       {desktop ? <h1 className="text-2xl font-extrabold">{title}</h1> : picking && <h2 className="text-center text-2xl font-extrabold">{title}</h2>}
       {picking ? (
         <>
-          <PicturePicker value={choice} onChange={setChoice} />
+          <PicturePicker value={choice} onChange={(name) => { setTapped(true); setChoice(name) }} />
           {failed}
           <Button loading={saving} disabled={!choice} onClick={() => void savePicture()} className="mt-2 min-h-14 w-full">
             Save picture
@@ -167,7 +169,7 @@ export default function ProfileScreen() {
       ) : (
         <>
           <form onSubmit={save} noValidate className="flex flex-col gap-2">
-            <PicturePicker row value={picture} onChange={setPicture} />
+            <PicturePicker row value={picture} onChange={(name) => { setTapped(true); setPicture(name) }} />
             <Input label="Name" maxLength={80} autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} error={profile && name ? nameError : undefined} />
             <Input
               label="Mobile"

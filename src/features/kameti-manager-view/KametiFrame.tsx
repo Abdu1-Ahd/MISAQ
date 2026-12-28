@@ -25,7 +25,7 @@ export function SheetSeat({ detail, id, data }: { detail: KametiDetail; id: stri
   const who = personIn(detail, id, data.uid!, data.now)
   return (
     <button type="button" onClick={() => setParams({ person: id })} aria-label={who.name} className="flex flex-col items-center rounded-full text-ink">
-      <Seat state={who.state} size={60} picture={who.picture} name={who.name} />
+      <Seat face={id} state={who.state} size={60} picture={who.picture} name={who.name} />
       <span className="text-sm font-bold">{who.name}</span>
     </button>
   )
@@ -91,6 +91,7 @@ export function KametiFrame({ data, tab, title, subtitle, back, actions, circle,
   if (!desktop) {
     return (
       <CircleScreen
+        scope={kameti.id}
         back={back}
         title={title}
         subtitle={subtitle}
@@ -110,6 +111,7 @@ export function KametiFrame({ data, tab, title, subtitle, back, actions, circle,
   const tabs = tab && kameti.status !== 'processing'
   return (
     <CircleScreen
+      scope={kameti.id}
       top
       socket={socket ?? <SheetSeat detail={detail} id={front} data={data} />}
       circle={

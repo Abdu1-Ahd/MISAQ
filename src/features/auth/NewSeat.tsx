@@ -16,11 +16,11 @@ export function Welcome({ name, onDone }: { name: string; onDone: () => void }) 
     return () => clearTimeout(timer)
   }, [onDone])
   return (
-    <main className="relative flex min-h-dvh overflow-x-clip flex-col justify-center bg-primary text-on-primary lg:h-dvh lg:flex-row lg:overflow-clip">
+    <main data-circle="seat" data-arrive className="relative flex min-h-dvh overflow-x-clip flex-col justify-center bg-primary text-on-primary lg:h-dvh lg:flex-row lg:overflow-clip">
       <div className="relative mx-auto h-[26rem] w-full max-w-(--app-col) lg:mx-0 lg:h-auto lg:w-[52%] lg:max-w-none">
         <FacesCircle />
         <div className="absolute bottom-1.5 left-1/2 -translate-x-1/2 lg:top-[55%] lg:right-0 lg:bottom-auto lg:left-auto lg:translate-x-1/2 lg:-translate-y-1/2">
-          <Seat state="me" size={72} name={name} />
+          <Seat face="me" state="me" size={72} name={name} />
         </div>
       </div>
       <div className="px-4 pt-10 text-center lg:flex lg:flex-1 lg:flex-col lg:justify-center lg:pt-[10vh] lg:pl-16 lg:text-left">
@@ -52,7 +52,7 @@ export function ChoosePicture({ profile, onDone }: { profile: UserProfile; onDon
   }
 
   return (
-    <AuthScreen title="Choose your picture" withMark={false} socket={<Seat state="me" size={72} name={profile.displayName} picture={picture && AVATARS[picture]} />}>
+    <AuthScreen title="Choose your picture" withMark={false} socket={<Seat key={picture} className={picture && 'animate-land'} state="me" size={72} name={profile.displayName} picture={picture && AVATARS[picture]} />}>
       <PicturePicker value={picture} onChange={setPicture} />
       {error && <InlineError message="Not saved. Try again." />}
       <Button loading={saving} onClick={() => void finish()} className="mt-2 min-h-14 w-full">

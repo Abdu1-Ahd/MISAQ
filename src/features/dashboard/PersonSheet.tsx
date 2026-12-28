@@ -72,9 +72,10 @@ export function PersonSheet({ detail, person, details, uid, now, back = '/dashbo
 
   return (
     <CircleScreen
+      scope={kameti.id}
       back={back}
       title={kameti.name}
-      socket={<Seat state={who.state === 'member' ? 'member' : who.state} size={72} picture={who.picture} name={who.name} />}
+      socket={<Seat face={person} state={who.state === 'member' ? 'member' : who.state} size={72} picture={who.picture} name={who.name} />}
       circle={
         // A swipe turns the circle, as the arrow keys do; every face is also a button.
         <div

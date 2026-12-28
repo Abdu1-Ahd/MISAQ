@@ -21,6 +21,8 @@ test('email: sign up from an invite, sign out and back in, ask for a reset, dele
   await page.getByLabel('Mobile number').fill('0300 1234567')
   await fillEmail()
   await page.getByRole('button', { name: 'Create account' }).click()
+  // Your seat leaves the sheet's edge and takes its place on Welcome.
+  await expect(page.locator('[data-flight="me"]')).toBeAttached()
   await page.getByRole('button', { name: 'Picture 2' }).click()
   await page.getByRole('button', { name: 'Done' }).click()
   await expect(page, 'returns to the invite').toHaveURL(new RegExp(`${link}$`))

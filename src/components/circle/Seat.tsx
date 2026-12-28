@@ -26,12 +26,13 @@ const marks: Partial<Record<SeatState, { className: string; icon: React.ReactNod
 
 const signs: Partial<Record<SeatState, string>> = { open: '+', alert: '!', you: 'You' }
 
-export function Seat({ state, size, picture, name, className }: { state: SeatState; size: number; picture?: string; name?: string; className?: string }) {
+export function Seat({ state, size, picture, name, className, face }: { state: SeatState; size: number; picture?: string; name?: string; className?: string; /** Who this is, so motion can follow them. */ face?: string }) {
   const mark = marks[state]
   const markSize = Math.max(size < 32 ? 10 : 16, Math.round(size * 0.32))
   return (
     <span
       aria-hidden
+      data-face={face}
       style={{ width: size, height: size, fontSize: state === 'you' ? 14 : Math.max(11, Math.round(size * 0.375)) }}
       className={cn('relative flex shrink-0 items-center justify-center rounded-full font-semibold', size < 44 ? 'border-2' : 'border-3', rings[state], className)}
     >

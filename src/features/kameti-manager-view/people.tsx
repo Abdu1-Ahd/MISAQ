@@ -18,7 +18,8 @@ import type { UserId } from '../../types/common'
 import type { SeatState } from '../../components/circle/Seat'
 
 /** A face, a name with a line under it, and something at the end. */
-export function PersonRow({ state, picture, name, line, late, onOpen, children }: {
+export function PersonRow({ face, state, picture, name, line, late, onOpen, children }: {
+  face?: string
   state: SeatState
   picture?: string
   name: string
@@ -29,7 +30,7 @@ export function PersonRow({ state, picture, name, line, late, onOpen, children }
 }) {
   const body = (
     <>
-      <Seat state={state} size={40} picture={picture} name={name} />
+      <Seat face={face} state={state} size={40} picture={picture} name={name} />
       <span className="flex min-w-0 flex-1 flex-col text-left">
         <span className="text-base font-bold wrap-anywhere">{name}</span>
         {line && <span className={cn('tnum text-base', late ? 'text-danger-dark' : 'text-ink-muted')}>{line}</span>}
@@ -99,6 +100,7 @@ export function PaymentRows({ detail, period, uid, now, limit, withPaid, onOpen 
         return (
           <PersonRow
             key={member}
+            face={member}
             state={paid ? 'paid' : overdue ? 'late' : 'due'}
             picture={pictureIn(detail, member)}
             name={name}

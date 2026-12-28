@@ -58,12 +58,13 @@ function Circles({ home, featured }: { home: Home; featured: KametiDetail }) {
 
   return (
     <CircleScreen
+      scope={kameti.id}
       circleClassName={open ? 'h-50 flex-none' : undefined}
       footer={<Actions />}
       socket={
         open ? undefined : (
           <Link to="/profile" aria-label="Profile" className="flex flex-col items-center rounded-full text-ink">
-            <Seat state={me.state === 'turn' ? 'me' : 'member'} size={60} picture={me.picture} name={me.name} />
+            <Seat face={uid} state={me.state === 'turn' ? 'me' : 'member'} size={60} picture={me.picture} name={me.name} />
             <span className="text-sm font-bold">You</span>
           </Link>
         )

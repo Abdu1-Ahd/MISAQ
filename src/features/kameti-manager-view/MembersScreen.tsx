@@ -49,6 +49,7 @@ export default function MembersScreen() {
             return (
               <PersonRow
                 key={member}
+                face={member}
                 state={who.state}
                 picture={who.picture}
                 name={who.name}
@@ -128,7 +129,7 @@ export default function MembersScreen() {
         <ul>
           {kameti.memberOrder.map((member) => {
             const who = personIn(detail, member, data.uid!, data.now)
-            return <PersonRow key={member} state={who.state} picture={who.picture} name={who.name} onOpen={data.isManager ? () => setParams({ person: member }) : undefined} />
+            return <PersonRow key={member} face={member} state={who.state} picture={who.picture} name={who.name} onOpen={data.isManager ? () => setParams({ person: member }) : undefined} />
           })}
         </ul>
       )}

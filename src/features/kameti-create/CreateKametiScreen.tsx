@@ -221,7 +221,7 @@ export default function CreateKametiScreen() {
           : [formatCurrency(each * cap), 'goes to one person each turn']
   const me = <Seat state="member" size={60} picture={profile?.picture} name={profile?.displayName} />
   const circle: ReactNode = middle ? (
-    <Circle wide={desktop} className="[--orbit-h:11rem]" seats={Array.from({ length: cap - (isMember ? 1 : 0) }, (_, index) => ({ id: String(index), state: 'open' as const }))}>
+    <Circle wide={desktop} className="[--orbit-h:11rem]" seats={Array.from({ length: cap - (isMember ? 1 : 0) }, (_, index) => ({ id: `seat-${(index + step) % cap}`, state: 'open' as const }))}>
       <p className="text-[min(2.25rem,10vw)] leading-tight font-extrabold lg:text-4xl">{middle[0]}</p>
       <p className="max-w-44 text-base leading-snug">{middle[1]}</p>
     </Circle>
@@ -246,6 +246,7 @@ export default function CreateKametiScreen() {
 
   return (
     <CircleScreen
+      scope="new"
       title={desktop ? undefined : titles[step]}
       subtitle={desktop ? undefined : `Step ${step + 1} of ${running ? 6 : 3}`}
       back={step === 0 ? '/dashboard' : undefined}
