@@ -105,7 +105,9 @@ it('before the start it counts open seats, and Delete asks first', async () => {
 it('before the server has answered, a Kameti not on this phone yet is loading, not "no seat"', async () => {
   useSyncStore.setState({ awaitingServer: true })
   app('/kameti/not-here-yet/manager')
-  expect(await screen.findByText('Opening your Kametis')).toBeInTheDocument()
+  // Past the phone's own read. The loading screen is swapped for another on the way, so it is looked up afresh.
+  await new Promise((done) => setTimeout(done, 150))
+  expect(screen.getByText('Opening your Kametis')).toBeInTheDocument()
   expect(screen.queryByText('You don’t have a seat here')).toBeNull()
   act(() => useSyncStore.setState({ awaitingServer: false }))
   expect(await screen.findByText('You don’t have a seat here')).toBeInTheDocument()
