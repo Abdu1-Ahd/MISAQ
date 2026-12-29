@@ -1,5 +1,7 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { X } from 'lucide-react'
+import { usePull } from '../../hooks/usePull'
+import { useSlidingDialog } from '../../hooks/useSlidingDialog'
 
 export interface BottomSheetProps {
   open: boolean
@@ -10,17 +12,18 @@ export interface BottomSheetProps {
 
 /** Modal bottom sheet (DESIGN.md Level 2 overlay): 24px top curves. Native <dialog> gives the focus trap and Esc. */
 export function BottomSheet({ open, onClose, title, children }: BottomSheetProps) {
-  const ref = useRef<HTMLDialogElement>(null)
+  const { ref, shown } = useSlidingDialog(open, children)
+  const { handlers } = usePull(
+    (handle) => handle.closest('dialog'),
+    (dy) => Math.max(0, dy),
+    (dy) => {
+      if (dy < 80) return false
+      onClose()
+      return true
+    },
+  )
 
-  // Depends on `open` only, so a parent re-render never moves the focus.
-  useEffect(() => {
-    if (!open) return
-    const previouslyFocused = document.activeElement as HTMLElement | null
-    ref.current?.showModal?.()
-    return () => previouslyFocused?.focus()
-  }, [open])
-
-  if (!open) return null
+  if (!open && !shown) return null
 
   return (
     // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions
@@ -36,6 +39,10 @@ export function BottomSheet({ open, onClose, title, children }: BottomSheetProps
       className="mx-auto mt-auto mb-0 max-h-[85vh] w-full max-w-(--app-col) overflow-y-auto rounded-t-sheet bg-card p-0 shadow-overlay backdrop:bg-ink/40"
     >
       <div className="p-4" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 1rem)' }}>
+        {/* Drag down to put it away. The close button does the same for everyone else. */}
+        <div aria-hidden data-pull {...handlers} className="-mt-4 flex h-7 w-full touch-none items-center justify-center">
+          <span className="h-1.5 w-12 rounded-full bg-border-cool" />
+        </div>
         <div className="mb-3 flex items-center justify-between gap-2">
           <h2 className="text-base font-bold text-ink">{title}</h2>
           <button
@@ -47,7 +54,7 @@ export function BottomSheet({ open, onClose, title, children }: BottomSheetProps
             <X className="size-5" />
           </button>
         </div>
-        {children}
+        {shown}
       </div>
     </dialog>
   )

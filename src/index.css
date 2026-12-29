@@ -68,6 +68,13 @@
   /* A picked face lands in the seat (Figma Motion, 350 ms). */
   --animate-land: land 350ms cubic-bezier(0.3, 1.4, 0.5, 1);
   --animate-late: fade 150ms 300ms backwards;
+  /* A new screen: the words fade in. Only the title also lifts, as it has no faces for motion.ts to measure. */
+  --animate-enter: fade 220ms ease-out;
+  --animate-rise: rise 220ms ease-out;
+
+  @keyframes rise {
+    from { opacity: 0; translate: 0 0.5rem; }
+  }
 
   @keyframes land {
     from { transform: translateY(-1.5rem) scale(1.25); opacity: 0; }
@@ -86,6 +93,8 @@
     font-synthesis: none;
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
+    /* Lets a height ease to "auto" (History rows). */
+    interpolate-size: allow-keywords;
     /* Single app column: phone width, a little wider on tablets (640–1023px). Desktop (≥1024) uses panes instead. */
     --app-col: 480px;
     @media (width >= 40rem) {
@@ -126,9 +135,80 @@
 
 
 
+  /* A pressed control answers at once. It dims, not shrinks: a face must not move under motion.ts. */
+  :where(button, a, summary) {
+    -webkit-tap-highlight-color: transparent;
+    transition: filter 120ms;
+  }
+  :where(button, a, summary):active:not(:disabled) {
+    filter: opacity(0.7);
+  }
+
+  /* A row passing another covers it, instead of the two being read at once. */
+  [data-sheet] li[data-row] {
+    background-color: var(--color-card);
+  }
+
+  /* A History row eases open. Browsers without this just open it. */
+  details::details-content {
+    block-size: 0;
+    overflow: clip;
+    transition: block-size 300ms ease-in-out, content-visibility 300ms allow-discrete;
+  }
+  details[open]::details-content {
+    block-size: auto;
+  }
+  /* On its own: the rule for everything else does not reach this part of a row. */
+  @media (prefers-reduced-motion: reduce) {
+    details::details-content {
+      transition: none;
+    }
+  }
+
   /* Financial numerals — tabular figures prevent UI jitter (DESIGN.md) */
   html {
     scrollbar-gutter: stable;
+  }
+}
+
+/*
+ * Rolling text (components/ui/Roll). The real text stays in the page, unseen, while the
+ * characters are drawn again from `data-g`, so nothing is read or found twice.
+ */
+@layer components {
+  .roll {
+    font-variant-numeric: tabular-nums;
+  }
+  .roll-rolling {
+    position: relative;
+  }
+  .roll-rolling .roll-text {
+    color: transparent;
+  }
+  .roll-ink {
+    position: absolute;
+    top: 0;
+    left: 0;
+    pointer-events: none;
+    user-select: none;
+  }
+  .roll-ink i {
+    display: block;
+    position: absolute;
+    font-style: normal;
+    white-space: pre;
+    text-align: left;
+  }
+  .roll-ink i i {
+    position: static;
+  }
+  .roll-ink i i::before {
+    content: attr(data-g);
+  }
+  /* A wheel shows one digit, soft above and below. */
+  .roll-wheel {
+    overflow: hidden;
+    mask-image: linear-gradient(transparent, black 12%, black 88%, transparent);
   }
 }
 

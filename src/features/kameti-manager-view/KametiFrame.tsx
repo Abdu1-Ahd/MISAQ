@@ -1,9 +1,10 @@
 // The frame round the organiser's screens: circle and sheet on a phone, the same side by side on a computer.
-import type { ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, CloudOff, Plus, UserPlus } from 'lucide-react'
 import { ButtonLink } from '../../components'
 import { Circle } from '../../components/circle/Circle'
+import { Roll } from '../../components/ui/Roll'
 import { CircleScreen } from '../../components/circle/CircleScreen'
 import { Seat } from '../../components/circle/Seat'
 import { CornerCircle } from '../../components/circle/states'
@@ -34,7 +35,18 @@ export function SheetSeat({ detail, id, data }: { detail: KametiDetail; id: stri
 /** "Saved offline" or "Not synced"; nothing while all is well. */
 export function SyncNote() {
   const { online, pendingCount, failedCount } = useShell()
-  if (!failedCount && online && !pendingCount) return null
+  // Most saves are sent at once. Saying so would only nudge the sheet up and down.
+  const sending = online && pendingCount > 0
+  const [slow, setSlow] = useState(false)
+  useEffect(() => {
+    if (!sending) return
+    const timer = setTimeout(() => setSlow(true), 1000)
+    return () => {
+      clearTimeout(timer)
+      setSlow(false)
+    }
+  }, [sending])
+  if (!failedCount && online && !slow) return null
   return (
     <p role="status" className={cn('flex items-center justify-center gap-2 rounded-xl px-3 py-3 text-base font-semibold', failedCount ? 'bg-danger-light text-danger-dark' : 'bg-ink text-white')}>
       <CloudOff className="size-5 shrink-0" />
@@ -47,7 +59,7 @@ export function SyncNote() {
 function Pills({ current, back }: { current: string; back: string }) {
   const { pathname } = useLocation()
   const { managed = [], contributing = [] } = useDashboard()
-  const pill = 'touch-target inline-flex max-w-52 shrink-0 items-center rounded-full border border-mint-border/60 px-4 text-base font-semibold'
+  const pill = 'touch-target relative inline-flex max-w-52 shrink-0 items-center rounded-full border border-mint-border/60 px-4 text-base font-semibold transition-colors duration-[400ms]'
   return (
     <nav aria-label="Your Kametis" className="absolute inset-x-0 top-0 z-10 flex items-center gap-2 overflow-x-auto px-4 pt-5 pb-2 [scrollbar-width:none]">
       <Link to={back} aria-label="Back" className="touch-target flex shrink-0 items-center justify-center rounded-full">
@@ -58,8 +70,9 @@ function Pills({ current, back }: { current: string; back: string }) {
           key={kameti.id}
           to={`/kameti/${kameti.id}/${kameti.managerId === current ? 'manager' : 'contributor'}`}
           aria-current={pathname.includes(`/${kameti.id}/`) ? 'page' : undefined}
-          className={cn(pill, 'aria-[current=page]:bg-card aria-[current=page]:text-ink')}
+          className={cn(pill, 'aria-[current=page]:text-ink')}
         >
+          {pathname.includes(`/${kameti.id}/`) && <span data-thumb="kametis" aria-hidden className="absolute inset-0 -z-10 rounded-[inherit] bg-card" />}
           <span className="truncate">{kameti.name}</span>
         </Link>
       ))}
@@ -142,14 +155,15 @@ export function KametiFrame({ data, tab, title, subtitle, back, actions, circle,
         {actions && <div className="flex">{actions}</div>}
       </div>
       {tabs && (
-        <nav aria-label="Kameti sections" className="flex rounded-2xl bg-mint-subtle p-1">
+        <nav aria-label="Kameti sections" className="isolate flex rounded-2xl bg-mint-subtle p-1">
           {TABS.map(([path, label]) => (
             <Link
               key={path}
               to={`/kameti/${kameti.id}/${path}`}
               aria-current={path === tab ? 'page' : undefined}
-              className="touch-target flex flex-auto items-center justify-center rounded-xl px-2 text-base font-semibold text-ink-muted aria-[current=page]:bg-card aria-[current=page]:text-ink"
+              className="touch-target relative flex flex-auto items-center justify-center rounded-xl px-2 text-base font-semibold text-ink-muted transition-colors duration-[400ms] aria-[current=page]:text-ink"
             >
+              {path === tab && <span data-thumb="tabs" aria-hidden className="absolute inset-0 -z-10 rounded-[inherit] bg-card" />}
               {label}
             </Link>
           ))}
@@ -171,8 +185,8 @@ export function BigCircle({ data, front, onMore, middle }: { data: KametiData; f
   const seats = front === OPEN_FRONT ? circleOf(detail, front, data.uid!, data.now).slice(0, -1) : circleOf(detail, front, data.uid!, data.now)
   return (
     <Circle wide={desktop} seats={seats} onPick={(person) => setParams({ person })} onMore={onMore}>
-      <p className="text-[min(2.25rem,12vw)] leading-tight font-extrabold lg:text-4xl">{words.big}</p>
-      <p className="text-[min(1rem,5.5vw)] leading-snug lg:text-base">{words.small}</p>
+      <p className="text-[min(2.25rem,12vw)] leading-tight font-extrabold lg:text-4xl"><Roll id={`kameti:${data.detail!.kameti.id}:big`}>{words.big}</Roll></p>
+      <p className="text-[min(1rem,5.5vw)] leading-snug lg:text-base"><Roll id={`kameti:${data.detail!.kameti.id}:small`}>{words.small}</Roll></p>
     </Circle>
   )
 }

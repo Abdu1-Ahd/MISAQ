@@ -60,7 +60,7 @@ Radius: fields 14px, buttons 16px, sheet 32px, seats and pills round.
 
 ## 6. Motion
 
-Motion shows where someone went, and only follows a tap, a swipe or Back.
+Motion shows where something went or what changed. Faces only follow a tap, a swipe or Back. Numbers, rows, messages and the sheet also follow live data.
 
 | Move | Time |
 |---|---|
@@ -68,8 +68,17 @@ Motion shows where someone went, and only follows a tap, a swipe or Back.
 | "+N" unrolls into the list / curls back | 700 / 650 ms |
 | You take your seat | 800 ms |
 | A picked picture lands | 350 ms |
+| A number rolls, a ring sweeps (slow, fast, slow) | 700 ms |
+| The sheet, rows and the chosen-option highlight glide | 400 ms |
+| A Kameti opens out of its row, and closes back into it | 400 ms |
+| A pop-up slides up / away | 250 / 180 ms |
+| Something new fades, something gone leaves | 200 ms |
+| A press dims | 120 ms |
 
-With "reduce motion" on, faces fade in for 150 ms instead of travelling.
+- Numbers never count up from zero. Typed fields, phone numbers and invite codes never roll. Screen titles never roll.
+- The Home sheet and pop-ups follow the finger, and spring back if let go early.
+- With "reduce motion" on, faces fade in for 150 ms and everything else changes at once.
+- Screens mark what moves (`data-face`, `data-sheet`, `data-row`, `data-thumb`, `data-morph`, `data-pop`, `data-open`). The engines are `components/circle/motion.ts`, `components/circle/follow.ts` and `components/ui/Roll.tsx`. Timings live in `utils/motion.ts`.
 
 ## 7. Checks
 

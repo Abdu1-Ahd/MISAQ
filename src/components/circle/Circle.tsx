@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { cn } from '../../utils/cn'
+import { Roll } from '../ui/Roll'
 import { circleLayout, type Slot } from './geometry'
 import { Seat, type SeatState } from './Seat'
 
@@ -45,7 +46,7 @@ export function Circle({ seats, wide, mini, front, onPick, onMore, children, cla
         const seat = seatAt(index)
         const body = <Seat face={seat.id} state={seat.state} size={Math.round(slot.size * scale)} picture={seat.picture} name={seat.name} className="shadow-[0_6px_8px_rgb(0_20_15/0.35)]" />
         return (
-          <div key={seat.id} className={atPlace} style={place(slot)}>
+          <div key={seat.id} data-pop className={atPlace} style={place(slot)}>
             {onPick && seat.state !== 'open' ? (
               <button type="button" onClick={() => onPick(seat.id)} aria-label={seat.name} className="touch-target flex items-center justify-center rounded-full">
                 {body}
@@ -61,11 +62,11 @@ export function Circle({ seats, wide, mini, front, onPick, onMore, children, cla
       })}
       {more &&
         (mini || !onMore ? (
-          <span data-more className={cn(atPlace, 'rounded-full bg-card px-1 font-bold text-primary', mini ? 'text-sm' : 'px-3 py-2 text-sm')} style={place(more)}>+{more.count}</span>
+          <span data-more className={cn(atPlace, 'rounded-full bg-card px-1 font-bold text-primary', mini ? 'text-sm' : 'px-3 py-2 text-sm')} style={place(more)}><Roll>{`+${more.count}`}</Roll></span>
         ) : (
           <button data-more type="button" onClick={onMore} aria-label={`${more.count} more people`} className={cn(atPlace, 'touch-target justify-center rounded-full')} style={place(more)}>
             <span style={{ width: more.size, height: more.size }} className="flex items-center justify-center rounded-full bg-card text-sm font-bold text-primary">
-              +{more.count}
+              <Roll>{`+${more.count}`}</Roll>
             </span>
           </button>
         ))}

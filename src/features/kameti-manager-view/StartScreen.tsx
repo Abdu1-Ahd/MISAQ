@@ -11,6 +11,7 @@ import { formatDayMonth, turnLabel, useKameti } from '../kameti-shared/useKameti
 import { isDay, karachiMidnight, runningDates } from '../kameti-create/runningModel'
 import { APP_TIMEZONE } from '../../core/config/constants'
 import { MonthPeople, PastMonths } from './PastTurns'
+import { Roll } from '../../components/ui/Roll'
 import { KametiFrame, SyncNote } from './KametiFrame'
 import { draw } from './managerModel'
 import type { UserId } from '../../types/common'
@@ -247,7 +248,7 @@ export default function StartScreen() {
       </div>
       <ol>
         {turns.map((turn, index) => (
-          <li key={turn.userId} className="flex min-h-14 items-center gap-2 border-b border-border-subtle last:border-b-0">
+          <li key={turn.userId} data-row className="flex min-h-14 items-center gap-2 border-b border-border-subtle last:border-b-0">
             {/* Tapping the number jumps to any place, which 40 people need. */}
             <select
               aria-label={`Position of ${data.nameOf(turn.userId)}`}
@@ -269,7 +270,7 @@ export default function StartScreen() {
                   <Check aria-hidden className="size-4" /> Got it
                 </span>
               ) : (
-                <span className="tnum text-base text-ink-muted">{formatDayMonth(turn.startDate)}</span>
+                <span className="tnum text-base text-ink-muted"><Roll>{formatDayMonth(turn.startDate)}</Roll></span>
               )}
             </span>
             <span className="flex shrink-0">

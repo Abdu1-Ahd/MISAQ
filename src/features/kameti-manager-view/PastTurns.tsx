@@ -1,4 +1,5 @@
 // A Kameti already running: who had paid each past month (Figma A6) and this one (A7).
+import { Roll } from '../../components/ui/Roll'
 import { ChevronRight } from 'lucide-react'
 import { Badge } from '../../components'
 import { personIn } from '../dashboard/homeModel'
@@ -23,10 +24,10 @@ export function PastMonths({ detail, turns, paidCount, nameOf, onOpen }: {
       {[...turns].reverse().map((turn) => {
         const holder = nameOf(turn.userId)
         return (
-          <li key={turn.periodIndex} className="border-b border-border-subtle last:border-b-0">
+          <li key={turn.periodIndex} data-row className="border-b border-border-subtle last:border-b-0">
             <button type="button" onClick={() => onOpen(turn)} className="flex min-h-16 w-full items-center gap-3 py-2 text-left">
               <span className="tnum flex size-12 shrink-0 items-center justify-center rounded-full border-3 border-primary text-sm font-bold">
-                {paidCount(turn)}/{total}
+                <Roll id={`past:${detail.kameti.id}:${turn.periodIndex}`}>{`${paidCount(turn)}/${total}`}</Roll>
               </span>
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="text-base font-bold">{turnLabel(detail.kameti, turn.startDate)}</span>

@@ -7,6 +7,7 @@ import { gate } from '../kameti-shared/gate'
 import { isFinished, useKameti } from '../kameti-shared/useKameti'
 import { PersonView } from './PersonView'
 import { BigCircle, KametiFrame, SheetSeat, SyncNote } from './KametiFrame'
+import { Roll } from '../../components/ui/Roll'
 import { PaymentRows, Remind } from './people'
 import { useOpenPerson } from './useOpenPerson'
 import { frontOf, turnWords } from './managerModel'
@@ -55,7 +56,7 @@ export default function ManagerKametiScreen() {
       socket={<SheetSeat detail={detail} id={front} data={data} />}
     >
       <div className="text-center">
-        <p className="tnum text-2xl font-extrabold">{words.amount}</p>
+        <p className="tnum text-2xl font-extrabold"><Roll id={`amount:${detail.kameti.id}`}>{words.amount}</Roll></p>
         <p className="flex items-center justify-center gap-2 text-base text-ink-muted">
           <CalendarDays className="size-5 shrink-0" /> {words.who}
         </p>
@@ -65,7 +66,7 @@ export default function ManagerKametiScreen() {
       <SyncNote />
       {data.period && <Remind detail={detail} period={data.period} now={data.now} />}
       <Link to={`${base}/payments`} className="touch-target flex items-center justify-center gap-2 rounded-button text-base font-bold text-primary">
-        <Users className="size-5" /> All {kameti.memberOrder.length}
+        <Users className="size-5" /> <Roll>{`All ${kameti.memberOrder.length}`}</Roll>
       </Link>
 
       <BottomSheet open={menuOpen} onClose={() => setMenuOpen(false)} title={kameti.name}>

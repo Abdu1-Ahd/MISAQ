@@ -17,7 +17,7 @@ export function AppShell() {
     <>
       <div className="sticky top-0 z-40">
         {!online && (
-          <p role="status" className="bg-amber-light px-4 py-1.5 text-center text-sm font-semibold text-amber-dark">
+          <p role="status" data-row className="animate-enter bg-amber-light px-4 py-1.5 text-center text-sm font-semibold text-amber-dark">
             Offline. Changes are saved and will sync later.
           </p>
         )}

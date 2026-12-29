@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { arc, play, snapshot } from '../../src/components/circle/motion'
+import { arc, play, retarget, snapshot } from '../../src/components/circle/motion'
 
 const orbit = { x: 100, y: 100, w: 200, h: 100 }
 const flown: Keyframe[][] = []
@@ -44,6 +44,32 @@ describe('motion', () => {
     screenOf('k1', face('ali', 150, 50) + face('sara', 90, 200))
     expect(play()).toBe(true)
     expect(flown.map((frames) => frames[0]!.transform)).toEqual(['translate(-100px, 0px) scale(1)', 'translate(210px, -140px) scale(1)'])
+  })
+
+  it('aims a flying face again when its place moves under it', () => {
+    const setKeyframes = vi.fn()
+    Element.prototype.animate = vi.fn(() => ({ cancel() {}, effect: { setKeyframes } }) as unknown as Animation)
+    screenOf('k1', face('ali', 50, 50))
+    snapshot()
+    screenOf('k1', face('ali', 150, 50))
+    play()
+    retarget()
+    expect(setKeyframes).not.toHaveBeenCalled()
+    document.querySelector('main [data-face]')!.setAttribute('data-at', '150,10')
+    retarget()
+    const frames = setKeyframes.mock.lastCall![0] as Keyframe[]
+    expect(frames.at(-1)!.transform).toBe('translate(0px, -40px) scale(1)')
+    expect(frames[0]!.transform).toBe('translate(-100px, 0px) scale(1)')
+  })
+
+  it('leaves a face to its row when both only shift a little', () => {
+    screenOf('k1', `<ul><li data-row>${face('ali', 50, 50)}</li></ul>`)
+    snapshot()
+    const ali = document.querySelector('[data-face]')!
+    ali.setAttribute('data-at', '50,110')
+    expect(play()).toBe(false)
+    ali.setAttribute('data-at', '50,400')
+    expect(play()).toBe(true)
   })
 
   it('does nothing between two Kametis, or without a recent tap', () => {

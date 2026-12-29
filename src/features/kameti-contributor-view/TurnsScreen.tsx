@@ -1,6 +1,7 @@
 import { useLocation, useParams } from 'react-router-dom'
 import { ButtonLink } from '../../components'
 import { Circle } from '../../components/circle/Circle'
+import { Roll } from '../../components/ui/Roll'
 import { CircleScreen } from '../../components/circle/CircleScreen'
 import { Seat } from '../../components/circle/Seat'
 import { useIsDesktop } from '../../hooks/useIsDesktop'
@@ -37,8 +38,8 @@ export default function TurnsScreen() {
       circle={
         desktop && (
           <Circle wide seats={circleOf(detail, uid, uid, data.now)}>
-            <p className="text-[min(2.25rem,12vw)] leading-tight font-extrabold lg:text-4xl">{words.big}</p>
-            <p className="text-[min(1rem,5.5vw)] leading-snug lg:text-base">{words.small}</p>
+            <p className="text-[min(2.25rem,12vw)] leading-tight font-extrabold lg:text-4xl"><Roll id={`turns:${data.detail!.kameti.id}:big`}>{words.big}</Roll></p>
+            <p className="text-[min(1rem,5.5vw)] leading-snug lg:text-base"><Roll id={`turns:${data.detail!.kameti.id}:small`}>{words.small}</Roll></p>
           </Circle>
         )
       }

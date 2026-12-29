@@ -7,6 +7,7 @@ import { nameIn, personIn } from '../dashboard/homeModel'
 import { gate } from '../kameti-shared/gate'
 import { useKameti } from '../kameti-shared/useKameti'
 import { BigCircle, KametiFrame, type KametiData } from '../kameti-manager-view/KametiFrame'
+import { Roll } from '../../components/ui/Roll'
 import { frontOf } from '../kameti-manager-view/managerModel'
 import { PersonView } from '../kameti-manager-view/PersonView'
 import { memberWords, type MemberWords } from './memberModel'
@@ -98,7 +99,7 @@ function Payment({ data, payment }: { data: KametiData; payment: NonNullable<Mem
   return (
     <section aria-label="Your payment" className="flex flex-col items-center gap-3 text-center">
       <div>
-        <h2 className="text-xl font-extrabold">Pay {payment.amount}</h2>
+        <h2 className="text-xl font-extrabold"><Roll>{`Pay ${payment.amount}`}</Roll></h2>
         <p className="text-base font-bold text-amber-dark">{payment.late}</p>
       </div>
       <ul className="flex items-start justify-center gap-2">

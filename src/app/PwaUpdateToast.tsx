@@ -18,7 +18,7 @@ export function PwaUpdateToast() {
 
   if (!updateReady) return null
   return (
-    <div className="fixed inset-x-0 bottom-20 z-50 flex justify-center px-4">
+    <div data-row className="animate-rise fixed inset-x-0 bottom-20 z-50 flex justify-center px-4">
       <Card variant="tinted" className="flex items-center justify-between gap-3 shadow-overlay">
         <p className="text-sm font-semibold text-on-primary-container">Update available</p>
         <div className="flex gap-1">
