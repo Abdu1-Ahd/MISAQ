@@ -13,8 +13,9 @@ export function PicturePicker({ value, onChange, row }: { value?: PictureName; o
           aria-label={`Picture ${index + 1}`}
           aria-pressed={option === value}
           onClick={() => onChange(option)}
-          className={cn('shrink-0 rounded-full border-3', row ? 'size-12' : 'size-17 lg:size-12', option === value ? 'border-turn' : 'border-transparent')}
+          className={cn('relative shrink-0 rounded-full border-3 border-transparent', row ? 'size-12' : 'size-17 lg:size-12')}
         >
+          {option === value && <span data-thumb="picture" aria-hidden className="absolute -inset-[3px] rounded-full border-3 border-turn" />}
           <img src={AVATARS[option]} alt="" className="size-full rounded-full" />
         </button>
       ))}

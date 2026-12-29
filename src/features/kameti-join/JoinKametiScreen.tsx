@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { Button, ButtonLink, InlineError, LoadingState, StatusScreen } from '../../components'
 import { Circle } from '../../components/circle/Circle'
+import { Roll } from '../../components/ui/Roll'
 import { CircleScreen } from '../../components/circle/CircleScreen'
 import { Seat } from '../../components/circle/Seat'
 import { fetchInvite, joinInvite, type OpenedInvite } from '../../core/repository/inviteService'
@@ -34,7 +35,7 @@ function InviteCircle({ kameti, uid }: { kameti: Kameti; uid: string }) {
   const full = kameti.memberIds.length >= kameti.memberCap
   return (
     <Circle wide={desktop} seats={full ? seats : seats.slice(0, -1)}>
-      <p className="text-[min(2.25rem,12vw)] leading-tight font-extrabold lg:text-4xl">{kameti.memberIds.length}/{kameti.memberCap}</p>
+      <p className="text-[min(2.25rem,12vw)] leading-tight font-extrabold lg:text-4xl"><Roll id={`join:${kameti.id}`}>{`${kameti.memberIds.length}/${kameti.memberCap}`}</Roll></p>
       <p className="text-[min(1rem,5.5vw)] leading-snug lg:text-base">joined</p>
     </Circle>
   )

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import { kametiRepository, type KametiDetail } from '../../core/repository/kametiRepository'
 import { periodRepository } from '../../core/repository/periodRepository'
+import { lastSeen } from '../../core/repository/lastSeen'
 import { getOwnTurn, getTurnTimeline, isComplete, periodRoster } from '../../core/engine/kametiEngine'
 import { APP_TIMEZONE } from '../../core/config/constants'
 import { dayOfMonth, shortMonth, todayInPakistan } from '../../core/dates/dateUtils'
@@ -58,13 +59,20 @@ export const turnAmount = (kameti: Pick<Kameti, 'amount'>, period: Period | unde
 export function useKameti(id: string | undefined) {
   const uid = useAuthStore((state) => state.uid) as UserId | null
   const now = useNow()
-  const [state, setState] = useState<{ loading: boolean; detail?: KametiDetail }>({ loading: true })
+  const key = `kameti:${uid}:${id}`
+  const [state, setState] = useState<{ loading: boolean; detail?: KametiDetail }>(() => {
+    const detail = lastSeen.get(key) as KametiDetail | undefined
+    return { loading: !detail, detail }
+  })
 
   useEffect(() => {
     if (!id) return
-    const subscription = kametiRepository.observeDetail(id as KametiId).subscribe((detail) => setState({ loading: false, detail }))
+    const subscription = kametiRepository.observeDetail(id as KametiId).subscribe((detail) => {
+      lastSeen.set(key, detail)
+      setState({ loading: false, detail })
+    })
     return () => subscription.unsubscribe()
-  }, [id])
+  }, [id, key])
 
   const kameti = state.detail?.kameti
   // Re-check only when the Kameti changes or a new day starts in Pakistan — not every clock tick.

@@ -12,7 +12,7 @@ export function SyncFailedBanner({ online }: { online: boolean }) {
   const action = 'min-h-11 px-2 font-bold underline disabled:opacity-50'
   return (
     <>
-      <div role="alert" className="flex flex-wrap items-center justify-center gap-x-3 bg-danger-light px-4 text-sm font-semibold text-danger-dark">
+      <div role="alert" data-row className="animate-enter flex flex-wrap items-center justify-center gap-x-3 bg-danger-light px-4 text-sm font-semibold text-danger-dark">
         <span>{reason ?? `${failed === 1 ? '1 change' : `${failed} changes`} not synced`}</span>
         <button type="button" className={action} disabled={!online} onClick={() => void retryFailed()}>
           Try again

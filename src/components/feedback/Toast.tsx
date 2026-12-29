@@ -50,8 +50,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         {toasts.map((toast) => (
           <div
             key={toast.id}
+            data-row
             role={toast.tone === 'error' ? 'alert' : 'status'}
-            className={cn('pointer-events-auto max-w-[480px] rounded-field px-4 py-3 text-base font-semibold shadow-overlay', toneClasses[toast.tone])}
+            className={cn('animate-rise pointer-events-auto max-w-[480px] rounded-field px-4 py-3 text-base font-semibold shadow-overlay', toneClasses[toast.tone])}
           >
             <div className="flex items-center justify-between gap-3">
               {/* A tap puts it away: it can sit over a button. */}

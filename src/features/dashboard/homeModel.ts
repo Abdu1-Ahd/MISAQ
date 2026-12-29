@@ -16,12 +16,13 @@ import type { SeatState } from '../../components/circle/Seat'
 import type { PictureName } from '../../core/config/constants'
 import type { BadgeTone } from '../../components'
 import type { UserId } from '../../types/common'
+import { lastSeen } from '../../core/repository/lastSeen'
 
 /** Every Kameti this person runs or is in, live, split the way Home lists them. */
 export function useDashboard() {
   const uid = useAuthStore((state) => state.uid) as UserId | null
   const now = useNow()
-  const [details, setDetails] = useState<KametiDetail[] | null>(null)
+  const [details, setDetails] = useState<KametiDetail[] | null>(() => (lastSeen.get(`home:${uid}`) as KametiDetail[] | undefined) ?? null)
   const [me, setMe] = useState<UserProfile>()
 
   useEffect(() => {
@@ -30,7 +31,12 @@ export function useDashboard() {
 
   useEffect(() => {
     if (!uid) return
-    const subscription = kametiRepository.observeDashboardDetails(uid).subscribe(setDetails)
+    const subscription = kametiRepository.observeDashboardDetails(uid).subscribe((next) => {
+      lastSeen.set(`home:${uid}`, next)
+      // Home already holds each Kameti, so even its first open draws at once.
+      for (const detail of next) lastSeen.set(`kameti:${uid}:${detail.kameti.id}`, detail)
+      setDetails(next)
+    })
     return () => subscription.unsubscribe()
   }, [uid])
 

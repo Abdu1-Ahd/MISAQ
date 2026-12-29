@@ -1,4 +1,4 @@
-import { useRef, useState, type PointerEvent, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { ChevronDown, ChevronUp, Plus, ScanLine, UserPlus } from 'lucide-react'
 import mark from '../../assets/app-icon.webp'
@@ -6,9 +6,11 @@ import { ButtonLink, LoadingState } from '../../components'
 import { Circle } from '../../components/circle/Circle'
 import { CircleScreen } from '../../components/circle/CircleScreen'
 import { Seat } from '../../components/circle/Seat'
+import { Roll } from '../../components/ui/Roll'
 import { useAwaitingServer } from '../../core/repository/serverAnswer'
 import { useIsDesktop } from '../../hooks/useIsDesktop'
 import { useOnlineStatus } from '../../hooks/useOnlineStatus'
+import { usePull } from '../../hooks/usePull'
 import { cn } from '../../utils/cn'
 import { KametiRow } from './KametiRow'
 import { PersonSheet } from './PersonSheet'
@@ -78,16 +80,16 @@ function Circles({ home, featured }: { home: Home; featured: KametiDetail }) {
         open ? (
           <>
             <div className="relative z-10 mt-auto mb-auto w-1/2 px-4">
-              <p className="text-[min(2.25rem,12vw)] leading-tight font-extrabold lg:text-4xl">{words.big}</p>
-              <p className="text-[min(1rem,5.5vw)] leading-snug lg:text-base">{words.small}</p>
+              <p className="text-[min(2.25rem,12vw)] leading-tight font-extrabold lg:text-4xl"><Roll id={`home:${kameti.id}:big`}>{words.big}</Roll></p>
+              <p className="text-[min(1rem,5.5vw)] leading-snug lg:text-base"><Roll id={`home:${kameti.id}:small`}>{words.small}</Roll></p>
               <p className="text-base text-on-primary-soft">{kameti.name}</p>
             </div>
             <Circle mini wide={false} seats={others} front={me} />
           </>
         ) : (
           <Circle wide={desktop} seats={others} onPick={look} onMore={() => navigate(`/kameti/${kameti.id}/turns`, { state: { from: '/dashboard' } })}>
-            <p className="text-[min(2.25rem,12vw)] leading-tight font-extrabold lg:text-4xl">{words.big}</p>
-            <p className="text-[min(1rem,5.5vw)] leading-snug lg:text-base">{words.small}</p>
+            <p className="text-[min(2.25rem,12vw)] leading-tight font-extrabold lg:text-4xl"><Roll id={`home:${kameti.id}:big`}>{words.big}</Roll></p>
+            <p className="text-[min(1rem,5.5vw)] leading-snug lg:text-base"><Roll id={`home:${kameti.id}:small`}>{words.small}</Roll></p>
           </Circle>
         )
       }
@@ -97,7 +99,7 @@ function Circles({ home, featured }: { home: Home; featured: KametiDetail }) {
       {!open && (
         <div className="flex flex-col items-center text-center lg:items-start lg:text-left">
           <h2 className="line-clamp-2 text-xl font-extrabold wrap-anywhere">{kameti.name}</h2>
-          <p className="text-base text-ink-muted">{words.line}</p>
+          <p className="text-base text-ink-muted"><Roll>{words.line}</Roll></p>
         </div>
       )}
       <Lists home={home} />
@@ -107,26 +109,27 @@ function Circles({ home, featured }: { home: Home; featured: KametiDetail }) {
 
 /** Tap, or pull up and down, to swap between the circle and the whole list. */
 function Handle({ open, onChange }: { open: boolean; onChange: (open: boolean) => void }) {
-  const from = useRef<number | null>(null)
-  const pulled = useRef(false)
-  const release = (event: PointerEvent) => {
-    const moved = from.current === null ? 0 : event.clientY - from.current
-    from.current = null
-    pulled.current = Math.abs(moved) > 30
-    if (pulled.current) onChange(moved < 0)
-  }
+  const { endedPull, handlers } = usePull(
+    (handle) => handle.closest<HTMLElement>('[data-sheet]'),
+    (dy) => {
+      // Freely the way it can go, stiffly the other.
+      const can = open ? dy > 0 : dy < 0
+      return Math.sign(dy) * Math.min(can ? 90 : 20, Math.abs(dy) * (can ? 0.5 : 0.2))
+    },
+    (dy) => {
+      if (Math.abs(dy) <= 30 || dy < 0 === open) return false
+      onChange(dy < 0)
+      return true
+    },
+  )
   return (
     <button
       type="button"
       aria-expanded={open}
       aria-label={open ? 'Show the circle' : 'Show the whole list'}
-      onPointerDown={(event) => {
-        from.current = event.clientY
-        event.currentTarget.setPointerCapture?.(event.pointerId)
-      }}
-      onPointerUp={release}
+      {...handlers}
       // A pull also ends in a click; that one must not undo it.
-      onClick={() => (pulled.current ? (pulled.current = false) : onChange(!open))}
+      onClick={() => endedPull() || onChange(!open)}
       className="-mt-5 -mb-3 flex h-12 w-full shrink-0 touch-none items-center justify-center lg:hidden"
     >
       <span className="h-1.5 w-12 rounded-full bg-border-cool" />
@@ -156,7 +159,7 @@ function Lists({ home: { managed, contributing, finished, uid, now } }: { home: 
       {finished.length > 0 && (
         <section>
           <button type="button" aria-expanded={archive} onClick={() => setParams(archive ? {} : { archive: '1' }, { replace: true })} className="flex min-h-13 w-full items-center justify-between rounded-2xl bg-mint-subtle px-3 text-base font-bold">
-            Archive ({finished.length}){archive ? <ChevronUp className="size-5 text-primary" /> : <ChevronDown className="size-5 text-primary" />}
+            <Roll id="home:archive">{`Archive (${finished.length})`}</Roll>{archive ? <ChevronUp className="size-5 text-primary" /> : <ChevronDown className="size-5 text-primary" />}
           </button>
           {archive && (
             <ul>
@@ -164,6 +167,7 @@ function Lists({ home: { managed, contributing, finished, uid, now } }: { home: 
                 <KametiRow
                   key={kameti.id}
                   row={{
+                    id: kameti.id,
                     to: `/kameti/${kameti.id}/${kameti.managerId === uid ? 'manager' : 'contributor'}`,
                     name: kameti.name,
                     subtitle: 'Finished',

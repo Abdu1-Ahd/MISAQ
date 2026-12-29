@@ -38,7 +38,7 @@ export function PersonRow({ face, state, picture, name, line, late, onOpen, chil
     </>
   )
   return (
-    <li className="flex flex-wrap items-center gap-x-3 border-b border-border-subtle py-2 last:border-b-0">
+    <li data-row className="flex flex-wrap items-center gap-x-3 border-b border-border-subtle py-2 last:border-b-0">
       {onOpen ? (
         <button type="button" onClick={onOpen} className="flex min-h-12 min-w-0 flex-1 basis-40 items-center gap-3">
           {body}
@@ -116,11 +116,11 @@ export function PaymentRows({ detail, period, uid, now, limit, withPaid, onOpen 
             onOpen={onOpen && (() => onOpen(member))}
           >
             {paid ? (
-              <button type="button" onClick={() => void mark(member)} aria-label={`${name}, paid. Tap to mark Pending`} className="touch-target flex items-center rounded-full">
+              <button key="paid" data-morph={`paid:${member}`} type="button" onClick={() => void mark(member)} aria-label={`${name}, paid. Tap to mark Pending`} className="touch-target flex items-center rounded-full">
                 <Badge tone="paid">Paid</Badge>
               </button>
             ) : (
-              <button type="button" onClick={() => void mark(member)} aria-label={`${name}, pending. Got it`} className="touch-target flex items-center gap-2 rounded-button border border-mint-border bg-mint-subtle px-4 text-base font-bold text-primary">
+              <button key="due" data-morph={`paid:${member}`} type="button" onClick={() => void mark(member)} aria-label={`${name}, pending. Got it`} className="touch-target flex items-center gap-2 rounded-button border border-mint-border bg-mint-subtle px-4 text-base font-bold text-primary">
                 <Check className="size-5" /> Got it
               </button>
             )}

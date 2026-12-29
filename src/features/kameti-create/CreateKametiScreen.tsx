@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { Button, ButtonLink, ChoiceGroup, CurrencyInput, InlineError, Input, Stepper, SwitchRow } from '../../components'
 import { Circle } from '../../components/circle/Circle'
+import { Roll } from '../../components/ui/Roll'
 import { CircleScreen } from '../../components/circle/CircleScreen'
 import { Seat } from '../../components/circle/Seat'
 import { EmptyCircle } from '../../components/circle/states'
@@ -139,7 +140,7 @@ export default function CreateKametiScreen() {
   }
 
   const tiles = !previous && (
-    <div role="radiogroup" aria-label="New or running" className="flex gap-2">
+    <div role="radiogroup" aria-label="New or running" className="isolate flex gap-2">
       {[
         { value: false, title: 'New', line: 'Not started' },
         { value: true, title: 'Running', line: 'Already started' },
@@ -150,8 +151,9 @@ export default function CreateKametiScreen() {
           role="radio"
           aria-checked={running === tile.value}
           onClick={() => setRunning(tile.value)}
-          className={cn('flex min-h-18 flex-1 flex-col items-center justify-center rounded-2xl px-2', running === tile.value ? 'bg-primary text-on-primary' : 'bg-mint-subtle text-ink')}
+          className={cn('relative flex min-h-18 flex-1 flex-col items-center justify-center rounded-2xl px-2 transition-colors duration-[400ms]', running === tile.value ? 'text-on-primary' : 'text-ink before:absolute before:inset-0 before:-z-20 before:rounded-[inherit] before:bg-mint-subtle')}
         >
+          {running === tile.value && <span data-thumb="kind" aria-hidden className="absolute inset-0 -z-10 rounded-[inherit] bg-primary" />}
           <span className="text-base font-bold">{tile.title}</span>
           <span className="text-base">{tile.line}</span>
         </button>
@@ -200,7 +202,7 @@ export default function CreateKametiScreen() {
       <Input label="First turn date" type="date" max={todayInPakistan()} defaultValue={day} onChange={(event) => isDay(event.target.value) && setDay(event.target.value)} error={dates.error} />
       {!dates.error && (
         <p className="text-base text-ink-muted">
-          Last turn: {longDay.format(new Date(dates.last))} {year.format(new Date(dates.last))}
+          <Roll>{`Last turn: ${longDay.format(new Date(dates.last))} ${year.format(new Date(dates.last))}`}</Roll>
         </p>
       )}
     </>
@@ -222,8 +224,8 @@ export default function CreateKametiScreen() {
   const me = <Seat state="member" size={60} picture={profile?.picture} name={profile?.displayName} />
   const circle: ReactNode = middle ? (
     <Circle wide={desktop} className="[--orbit-h:11rem]" seats={Array.from({ length: cap - (isMember ? 1 : 0) }, (_, index) => ({ id: `seat-${(index + step) % cap}`, state: 'open' as const }))}>
-      <p className="text-[min(2.25rem,10vw)] leading-tight font-extrabold lg:text-4xl">{middle[0]}</p>
-      <p className="max-w-44 text-base leading-snug">{middle[1]}</p>
+      <p className="text-[min(2.25rem,10vw)] leading-tight font-extrabold lg:text-4xl"><Roll id="create:big">{middle[0]}</Roll></p>
+      <p className="max-w-44 text-base leading-snug"><Roll id="create:small">{middle[1]}</Roll></p>
     </Circle>
   ) : (
     <EmptyCircle />

@@ -19,7 +19,7 @@ export type Method = 'google' | 'email'
 
 export function MethodToggle({ value, onChange }: { value: Method; onChange: (value: Method) => void }) {
   return (
-    <div role="radiogroup" aria-label="Sign in with" className="flex rounded-button bg-primary-tint p-1">
+    <div role="radiogroup" aria-label="Sign in with" className="isolate flex rounded-button bg-primary-tint p-1">
       {(['google', 'email'] as const).map((method) => (
         <button
           key={method}
@@ -27,8 +27,9 @@ export function MethodToggle({ value, onChange }: { value: Method; onChange: (va
           role="radio"
           aria-checked={method === value}
           onClick={() => onChange(method)}
-          className={cn('touch-target flex-1 rounded-xl text-base font-semibold', method === value ? 'bg-primary text-on-primary' : 'text-primary')}
+          className={cn('touch-target relative flex-1 rounded-xl text-base font-semibold transition-colors duration-[400ms]', method === value ? 'text-on-primary' : 'text-primary')}
         >
+          {method === value && <span data-thumb="method" aria-hidden className="absolute inset-0 -z-10 rounded-[inherit] bg-primary" />}
           {method === 'google' ? 'Google' : 'Email'}
         </button>
       ))}

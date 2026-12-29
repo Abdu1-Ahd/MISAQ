@@ -8,6 +8,7 @@ import { gate } from '../kameti-shared/gate'
 import { formatDayMonth, useKameti } from '../kameti-shared/useKameti'
 import { personIn } from '../dashboard/homeModel'
 import { BigCircle, KametiFrame, SheetSeat, SyncNote } from './KametiFrame'
+import { Roll } from '../../components/ui/Roll'
 import { PersonRow } from './people'
 import { useOpenPerson } from './useOpenPerson'
 import { PersonView } from './PersonView'
@@ -107,7 +108,7 @@ export default function MembersScreen() {
             <SyncNote />
             {openSeats > 0 && (
               <ButtonLink to={`${base}/invite`} className="w-full">
-                <UserPlus className="size-5" /> Invite {openSeats}
+                <UserPlus className="size-5" /> <Roll>{`Invite ${openSeats}`}</Roll>
               </ButtonLink>
             )}
             {justMade && (
@@ -117,14 +118,14 @@ export default function MembersScreen() {
             )}
             {canSetUp && !justMade && (
               <ButtonLink to={`${base}/start`} variant={openSeats ? 'secondary-outline' : 'primary'} className={openSeats ? 'w-full bg-primary-tint' : 'w-full'}>
-                <Play className="size-5" /> {running ? 'Set the turns' : openSeats ? `Start with ${joined}` : 'Start'}
+                <Play className="size-5" /> <Roll>{running ? 'Set the turns' : openSeats ? `Start with ${joined}` : 'Start'}</Roll>
               </ButtonLink>
             )}
           </>
         )
       }
     >
-      <p className="text-center text-xl font-extrabold">{openSeats ? `${openSeats} ${openSeats === 1 ? 'seat is' : 'seats are'} open` : `All ${joined} joined`}</p>
+      <p className="text-center text-xl font-extrabold"><Roll>{openSeats ? `${openSeats} ${openSeats === 1 ? 'seat is' : 'seats are'} open` : `All ${joined} joined`}</Roll></p>
       {everyone && (
         <ul>
           {kameti.memberOrder.map((member) => {

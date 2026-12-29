@@ -39,6 +39,8 @@ export function Seat({ state, size, picture, name, className, face }: { state: S
       {signs[state] ?? (picture ? <img src={picture} alt="" className="size-full rounded-full" /> : state === 'blank' ? null : Array.from(name?.trim() ?? '')[0]?.toUpperCase())}
       {mark && (
         <span
+          key={state}
+          data-pop
           style={{ width: markSize, height: markSize, fontSize: markSize * 0.7 }}
           className={cn('absolute -top-1 -right-1 flex items-center justify-center rounded-full border-[1.5px] border-white leading-none font-extrabold text-white [&>svg]:size-[70%]', mark.className)}
         >

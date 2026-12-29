@@ -4,6 +4,7 @@ import { Phone } from 'lucide-react'
 import { Circle } from '../../components/circle/Circle'
 import { CircleScreen } from '../../components/circle/CircleScreen'
 import { Seat } from '../../components/circle/Seat'
+import { Roll } from '../../components/ui/Roll'
 import { contactRepository } from '../../core/repository/contactRepository'
 import { useIsDesktop } from '../../hooks/useIsDesktop'
 import { cn } from '../../utils/cn'
@@ -91,8 +92,8 @@ export function PersonSheet({ detail, person, details, uid, now, back = '/dashbo
           }}
         >
           <Circle wide={desktop} seats={circleOf(detail, person, uid, now)} onPick={look} onMore={more}>
-            <p className="text-[min(2.25rem,12vw)] leading-tight font-extrabold lg:text-4xl">{words.big}</p>
-            <p className="text-[min(1rem,5.5vw)] leading-snug lg:text-base">{words.small}</p>
+            <p className="text-[min(2.25rem,12vw)] leading-tight font-extrabold lg:text-4xl"><Roll id={`person:${detail.kameti.id}:big`}>{words.big}</Roll></p>
+            <p className="text-[min(1rem,5.5vw)] leading-snug lg:text-base"><Roll id={`person:${detail.kameti.id}:small`}>{words.small}</Roll></p>
           </Circle>
         </div>
       }

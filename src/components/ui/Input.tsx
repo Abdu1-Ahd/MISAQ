@@ -41,7 +41,7 @@ export function Input({ label, hint, error, hintClassName, prefix, trailing, cla
         />
       )}
       {error ? (
-        <p id={`${inputId}-error`} role="alert" className="text-sm font-medium text-red-600">
+        <p id={`${inputId}-error`} role="alert" className="animate-rise text-sm font-medium text-red-600">
           {error}
         </p>
       ) : hint ? (
@@ -88,7 +88,7 @@ export function CurrencyInput({ label, hint, error, currencyLabel = 'Rs.', class
         />
       </div>
       {error ? (
-        <p id={`${inputId}-error`} role="alert" className="text-sm font-medium text-red-600">
+        <p id={`${inputId}-error`} role="alert" className="animate-rise text-sm font-medium text-red-600">
           {error}
         </p>
       ) : hint ? (

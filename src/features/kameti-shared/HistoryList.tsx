@@ -31,7 +31,7 @@ export function HistoryList({ detail, now, nameOf, href }: HistoryListProps) {
           <li key={period.id} className="border-b border-border-subtle last:border-b-0">
             <details className="group">
               <summary className="flex min-h-16 cursor-pointer list-none items-center gap-3 py-2">
-                <Ring text={`${paid}/${total}`} share={total ? paid / total : 0} />
+                <Ring id={`history:${kameti.id}:${period.id}`} text={`${paid}/${total}`} share={total ? paid / total : 0} />
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="text-base font-bold">{label}</span>
                   <span className="text-base wrap-anywhere text-ink-muted">{holder === 'You' ? 'Your turn' : `${holder}’s turn`}</span>
@@ -39,7 +39,7 @@ export function HistoryList({ detail, now, nameOf, href }: HistoryListProps) {
                 <span className="sr-only">
                   {paid} of {total} paid
                 </span>
-                <ChevronRight aria-hidden className="size-5 shrink-0 text-primary group-open:rotate-90" />
+                <ChevronRight aria-hidden className="size-5 shrink-0 text-primary transition-transform duration-300 group-open:rotate-90" />
               </summary>
               <div className="mb-2 flex flex-col gap-3 rounded-2xl bg-mint-subtle p-3 text-base wrap-anywhere">
                 {[true, false].map((done) => {
