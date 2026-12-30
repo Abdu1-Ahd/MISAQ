@@ -12,7 +12,7 @@ export function KametiRow({ row, chevron, action }: { row: Row; chevron?: boolea
       <Link to={row.to} data-open={row.id} className="flex min-h-16 min-w-0 flex-1 flex-wrap items-center gap-x-3 py-2">
         <Ring id={`ring:${row.id}`} {...row.ring} />
         <span className="flex min-w-0 flex-1 basis-24 flex-col">
-          <span data-open-name className="line-clamp-2 text-base font-bold wrap-anywhere">{row.name}</span>
+          <span data-morph={`kameti:${row.id}`} className="line-clamp-2 text-base font-bold wrap-anywhere">{row.name}</span>
           <span className="text-base text-ink-muted"><Roll id={`row:${row.id}`}>{row.subtitle}</Roll></span>
         </span>
         {row.badge && <Badge tone={row.badge.tone}><Roll id={`badge:${row.id}`}>{row.badge.text}</Roll></Badge>}

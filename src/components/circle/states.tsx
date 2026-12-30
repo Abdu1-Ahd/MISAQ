@@ -12,7 +12,7 @@ export function CornerCircle() {
       {['top-0 left-1/2', 'top-1/2 left-0', 'bottom-3 left-6'].map((spot) => (
         <span key={spot} className={`absolute size-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-mint-border ${spot}`} />
       ))}
-      <img src={mark} alt="" className="absolute top-1/2 left-1/2 size-12 -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-mint-border" />
+      <img data-morph="mark" src={mark} alt="" className="absolute top-1/2 left-1/2 size-12 -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-mint-border" />
     </div>
   )
 }
@@ -22,7 +22,7 @@ export function EmptyCircle({ state = 'open' }: { state?: SeatState }) {
   const wide = useIsDesktop()
   return (
     <Circle wide={wide} className="[--orbit-h:13.5rem]" seats={Array.from({ length: 7 }, (_, index) => ({ id: String(index), state }))}>
-      <img src={mark} alt="" className="size-20 rounded-3xl border-2 border-mint-border" />
+      <img data-morph="mark" src={mark} alt="" className="size-20 rounded-3xl border-2 border-mint-border" />
     </Circle>
   )
 }

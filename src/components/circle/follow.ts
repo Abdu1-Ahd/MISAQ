@@ -3,13 +3,14 @@
 //   data-sheet, data-sheet-body, data-part  the sheet and its blocks
 //   data-row    a row: it slides, fades in, and fades out where it was
 //   data-thumb  the highlight behind the chosen option, one of each name
-//   data-morph  one of each name: a new element in its place grows out of the old one
+//   data-swap   one of each name: a new element in its place grows out of the old one
+//   data-flow   a box whose children glide, fade in and fade out
 //   data-pop    a face or its mark: it springs up when it is new on a screen already there
 // Every place is measured from the marked thing round it, so moves inside moves add up.
 
 import { canMove, EASE, EASE_IN_OUT, SHEET_MS, SMALL_MS } from '../../utils/motion'
 
-const FOLLOWED = 'main, [data-sheet], [data-sheet-body] > :not(dialog), [data-part], [data-row], [data-thumb], [data-morph], [data-pop], main [data-orbit]'
+const FOLLOWED = 'main, [data-sheet], [data-sheet-body] > :not(dialog), [data-part], [data-row], [data-thumb], [data-swap], [data-flow] > :not(dialog), [data-pop], main [data-orbit]'
 
 interface Note {
   node: HTMLElement
@@ -33,12 +34,12 @@ let stale = false
 const running = new Set<Animation>()
 
 const keyOf = (node: HTMLElement): unknown =>
-  node.dataset.thumb ? `thumb:${node.dataset.thumb}` : node.dataset.morph ? `morph:${node.dataset.morph}` : node.hasAttribute('data-sheet') ? 'sheet' : node.hasAttribute('data-orbit') ? 'orbit' : node
+  node.dataset.thumb ? `thumb:${node.dataset.thumb}` : node.dataset.swap ? `swap:${node.dataset.swap}` : node.hasAttribute('data-sheet') ? 'sheet' : node.hasAttribute('data-orbit') ? 'orbit' : node
 
 // The address, the Kameti and the title: a person or a step opened in place is another screen.
-const scopeNow = () => {
+export const scopeNow = () => {
   const main = document.querySelector<HTMLElement>('main')
-  return `${location.pathname}|${main?.dataset.circle ?? ''}|${main?.querySelector('h1')?.textContent ?? ''}`
+  return `${location.pathname}|${main?.dataset.circle ?? ''}|${main?.dataset.view ?? ''}|${main?.querySelector('h1')?.textContent ?? ''}`
 }
 
 function measure(): Notes {
@@ -77,14 +78,15 @@ function animate(node: Element, frames: Keyframe[], duration: number, easing: st
 function ghost(was: Note, to?: Note) {
   const copy = was.node.cloneNode(true) as HTMLElement
   for (const element of [copy, ...copy.querySelectorAll('*')]) {
-    for (const name of ['id', 'data-row', 'data-face', 'data-more', 'data-thumb', 'data-morph', 'data-pop', 'data-open']) element.removeAttribute(name)
+    for (const name of ['id', 'data-row', 'data-face', 'data-more', 'data-thumb', 'data-swap', 'data-morph', 'data-flow', 'data-pop', 'data-open']) element.removeAttribute(name)
   }
   copy.setAttribute('data-overlay', '')
   copy.setAttribute('aria-hidden', 'true')
   copy.inert = true
   Object.assign(copy.style, { position: 'fixed', left: `${was.left - window.scrollX}px`, top: `${was.top - window.scrollY}px`, width: `${was.w}px`, height: `${was.h}px`, margin: '0', zIndex: '30', pointerEvents: 'none', transformOrigin: '0 0', animation: 'none' })
   document.body.append(copy)
-  const end = to ? `translate(${to.left - was.left}px, ${to.top - was.top}px) scale(${to.w / was.w}, ${to.h / was.h})` : 'translateX(1.5rem)'
+  // A row leaves sideways; anything else fades where it was.
+  const end = to ? `translate(${to.left - was.left}px, ${to.top - was.top}px) scale(${to.w / was.w}, ${to.h / was.h})` : was.node.hasAttribute('data-row') ? 'translateX(1.5rem)' : 'none'
   copy.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: end }], { duration: SMALL_MS, easing: EASE_IN_OUT, fill: 'forwards' })
   setTimeout(() => copy.remove(), SMALL_MS)
 }
@@ -106,7 +108,8 @@ function glide(was: Notes, now: Notes, drift: Notes | undefined, flew: number, s
     }
     if (!old) {
       // Something new on the same screen; a new screen fades in as a whole (CSS).
-      if (screens.has(note.scope) && was.has(note.parent) && !thumb && key !== 'sheet' && inSight(note)) animate(node, [{ opacity: 0 }, { opacity: 1 }], SMALL_MS, EASE_IN_OUT)
+      // It waits a moment, or it would be read through whatever is still sliding out of its place.
+      if (screens.has(note.scope) && was.has(note.parent) && !thumb && key !== 'sheet' && inSight(note)) animate(node, [{ opacity: 0 }, { opacity: 0, offset: 0.35 }, { opacity: 1 }], SHEET_MS, EASE_IN_OUT)
       continue
     }
     // Where it was seen, if it was still moving.
@@ -126,7 +129,7 @@ function glide(was: Notes, now: Notes, drift: Notes | undefined, flew: number, s
       animate(node, [{ transform: `translate(${dx}px, ${dy}px) scale(${old.w / note.w}, ${old.h / note.h})` }, { transform: 'none' }], SHEET_MS, EASE_IN_OUT)
     } else if (old.scope !== note.scope) {
       continue
-    } else if (node.hasAttribute('data-morph') && old.node !== node) {
+    } else if (node.hasAttribute('data-swap') && old.node !== node) {
       node.style.transformOrigin = '0 0'
       animate(node, [{ transform: `translate(${dx}px, ${dy}px) scale(${old.w / note.w}, ${old.h / note.h})`, opacity: 0 }, { opacity: 0, offset: 0.25 }, { transform: 'none', opacity: 1 }], SHEET_MS, EASE_IN_OUT)
       ghost(old, note)
@@ -139,7 +142,10 @@ function glide(was: Notes, now: Notes, drift: Notes | undefined, flew: number, s
   }
   const here = scopeNow()
   for (const [key, old] of was) {
-    if (!now.has(key) && old.node.hasAttribute('data-row') && old.scope === here && !old.node.isConnected && inSight(old)) ghost(old)
+    if (now.has(key) || old.scope !== here || old.node.isConnected || !inSight(old) || old.node.matches('main, [data-sheet], [data-thumb], [data-pop], [data-orbit]')) continue
+    // Only the outermost of what left: its children go with it.
+    const parent = was.get(old.parent)
+    if (!parent || parent.node.isConnected) ghost(old)
   }
 }
 

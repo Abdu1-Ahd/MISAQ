@@ -24,7 +24,7 @@ export interface BadgeProps {
 export function Badge({ tone, icon, className, children }: BadgeProps) {
   icon ??= tone === 'paid' ? <PaidIcon /> : tone === 'pending' || tone === 'late' ? <PendingIcon /> : undefined
   return (
-    <span className={cn('inline-flex items-center gap-1 rounded-full px-3 py-1 text-sm font-bold whitespace-nowrap', toneClasses[tone], className)}>
+    <span className={cn('inline-flex items-center gap-1 transition-colors duration-300 rounded-full px-3 py-1 text-sm font-bold whitespace-nowrap', toneClasses[tone], className)}>
       {icon}
       {children}
     </span>

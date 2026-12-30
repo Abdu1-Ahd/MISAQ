@@ -78,6 +78,7 @@ export function PersonSheet({ detail, person, details, uid, now, back = '/dashbo
       scope={kameti.id}
       back={back}
       title={kameti.name}
+      titleKey={`kameti:${kameti.id}`}
       socket={<Seat face={person} state={who.state === 'member' ? 'member' : who.state} size={72} picture={who.picture} name={who.name} />}
       circle={
         // A swipe turns the circle, as the arrow keys do; every face is also a button.
@@ -92,15 +93,15 @@ export function PersonSheet({ detail, person, details, uid, now, back = '/dashbo
           }}
         >
           <Circle wide={desktop} seats={circleOf(detail, person, uid, now)} onPick={look} onMore={more}>
-            <p className="text-[min(2.25rem,12vw)] leading-tight font-extrabold lg:text-4xl"><Roll id={`person:${detail.kameti.id}:big`}>{words.big}</Roll></p>
+            <p data-morph={`count:${detail.kameti.id}`} className="text-[min(2.25rem,12vw)] leading-tight font-extrabold lg:text-4xl"><Roll id={`person:${detail.kameti.id}:big`}>{words.big}</Roll></p>
             <p className="text-[min(1rem,5.5vw)] leading-snug lg:text-base"><Roll id={`person:${detail.kameti.id}:small`}>{words.small}</Roll></p>
           </Circle>
         </div>
       }
     >
-      <div aria-live="polite" className="flex flex-col gap-3 text-center">
-        <h2 className="line-clamp-2 text-2xl font-extrabold wrap-anywhere">{who.name}</h2>
-        {turn && <p className={cn('flex min-h-13 items-center justify-center rounded-2xl px-3 text-base font-bold', tone ? tones[tone] : 'bg-mint-subtle')}>{turn}</p>}
+      <div data-flow aria-live="polite" className="flex flex-col gap-3 text-center">
+        <h2 data-morph={`person:${person}`} className="line-clamp-2 text-2xl font-extrabold wrap-anywhere">{who.name}</h2>
+        {turn && <p className={cn('transition-colors duration-300 flex min-h-13 items-center justify-center rounded-2xl px-3 text-base font-bold', tone ? tones[tone] : 'bg-mint-subtle')}>{turn}</p>}
         {phone && (
           <div className="flex items-center justify-between gap-3 rounded-2xl border border-border-subtle px-3 py-2">
             <span className="tnum text-lg font-bold">{toLocalMobile(phone).replace(/^(\d{4})/, '$1 ')}</span>

@@ -21,7 +21,7 @@ export function Input({ label, hint, error, hintClassName, prefix, trailing, cla
   const inputId = id ?? autoId
   const describedBy = error ? `${inputId}-error` : hint ? `${inputId}-hint` : undefined
   return (
-    <div className="flex flex-col gap-1.5">
+    <div data-flow className="flex flex-col gap-1.5">
       <label htmlFor={inputId} className="text-base font-semibold text-on-surface">
         {label}
       </label>
@@ -64,7 +64,7 @@ export function CurrencyInput({ label, hint, error, currencyLabel = 'Rs.', class
   const inputId = id ?? autoId
   const describedBy = error ? `${inputId}-error` : hint ? `${inputId}-hint` : undefined
   return (
-    <div className="flex flex-col gap-1.5">
+    <div data-flow className="flex flex-col gap-1.5">
       <label htmlFor={inputId} className="text-base font-semibold text-on-surface">
         {label}
       </label>

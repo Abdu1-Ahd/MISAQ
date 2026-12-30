@@ -264,7 +264,7 @@ export default function CreateKametiScreen() {
       }
       footer={!desktop && buttons}
     >
-      <form id="create-form" onSubmit={next} noValidate className="flex flex-col gap-3">
+      <form data-flow id="create-form" onSubmit={next} noValidate className="flex flex-col gap-3">
         {desktop ? (
           <>
             <div>

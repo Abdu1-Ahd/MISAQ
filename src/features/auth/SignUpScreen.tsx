@@ -120,7 +120,7 @@ export default function SignUpScreen() {
   const initial = name.trim()
   return (
     <AuthScreen title="Take your seat" tall={!connected && method === 'email'} socket={<Seat state={initial ? 'me' : 'you'} size={68} name={initial} />}>
-      <form onSubmit={submit} noValidate className="flex flex-col gap-2.5">
+      <form data-flow onSubmit={submit} noValidate className="flex flex-col gap-2.5">
         <Input label="Your name" maxLength={80} autoComplete="name" placeholder="e.g. Ayesha" value={name} onChange={(event) => setName(event.target.value)} error={tried ? errors.name : undefined} />
         <Input
           label="Mobile number"

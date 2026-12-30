@@ -27,7 +27,7 @@ export function SheetSeat({ detail, id, data }: { detail: KametiDetail; id: stri
   return (
     <button type="button" onClick={() => setParams({ person: id })} aria-label={who.name} className="flex flex-col items-center rounded-full text-ink">
       <Seat face={id} state={who.state} size={60} picture={who.picture} name={who.name} />
-      <span className="text-sm font-bold">{who.name}</span>
+      <span data-morph={`person:${id}`} className="text-sm font-bold">{who.name}</span>
     </button>
   )
 }
@@ -55,17 +55,21 @@ export function SyncNote() {
   )
 }
 
+/** The names last shown, per person: they stay while the list is read again, instead of popping back in. */
+const pillsSeen = new Map<string, KametiDetail['kameti'][]>()
+
 /** Computer only: back, one pill for each open Kameti, and the Archive. */
 function Pills({ current, back }: { current: string; back: string }) {
   const { pathname } = useLocation()
   const { managed = [], contributing = [] } = useDashboard()
+  if (managed.length || contributing.length) pillsSeen.set(current, [...managed, ...contributing].map(({ kameti }) => kameti))
   const pill = 'touch-target relative inline-flex max-w-52 shrink-0 items-center rounded-full border border-mint-border/60 px-4 text-base font-semibold transition-colors duration-[400ms]'
   return (
     <nav aria-label="Your Kametis" className="absolute inset-x-0 top-0 z-10 flex items-center gap-2 overflow-x-auto px-4 pt-5 pb-2 [scrollbar-width:none]">
       <Link to={back} aria-label="Back" className="touch-target flex shrink-0 items-center justify-center rounded-full">
         <ArrowLeft className="size-6" />
       </Link>
-      {[...managed, ...contributing].map(({ kameti }) => (
+      {pillsSeen.get(current)?.map((kameti) => (
         <Link
           key={kameti.id}
           to={`/kameti/${kameti.id}/${kameti.managerId === current ? 'manager' : 'contributor'}`}
@@ -107,12 +111,13 @@ export function KametiFrame({ data, tab, title, subtitle, back, actions, circle,
         scope={kameti.id}
         back={back}
         title={title}
+        titleKey={title === kameti.name ? `kameti:${kameti.id}` : undefined}
         subtitle={subtitle}
         actions={actions}
         circle={circle ?? <CornerCircle />}
         socket={socket}
         circleClassName={circle ? undefined : 'min-h-36 flex-none overflow-clip pb-8'}
-        footer={footer && <div className="flex w-full flex-col gap-2">{footer}</div>}
+        footer={footer && <div data-flow className="flex w-full flex-col gap-2">{footer}</div>}
       >
         {children}
       </CircleScreen>
@@ -126,6 +131,7 @@ export function KametiFrame({ data, tab, title, subtitle, back, actions, circle,
     <CircleScreen
       scope={kameti.id}
       top
+      footerKey="nav"
       socket={socket ?? <SheetSeat detail={detail} id={front} data={data} />}
       circle={
         <>
@@ -146,7 +152,7 @@ export function KametiFrame({ data, tab, title, subtitle, back, actions, circle,
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <h1 className="text-2xl font-extrabold wrap-anywhere">
+          <h1 data-morph={!tabs && title === kameti.name ? `kameti:${kameti.id}` : undefined} className="text-2xl font-extrabold wrap-anywhere">
             {tabs && <span className="sr-only">{kameti.name}: </span>}
             {tabs ? words.title : title}
           </h1>
@@ -170,7 +176,7 @@ export function KametiFrame({ data, tab, title, subtitle, back, actions, circle,
         </nav>
       )}
       {children}
-      {footer && <div className="sticky -bottom-6 mt-auto flex flex-col gap-2 bg-card py-2">{footer}</div>}
+      {footer && <div data-flow data-morph="action" className="sticky -bottom-6 mt-auto flex flex-col gap-2 bg-card py-2">{footer}</div>}
     </CircleScreen>
   )
 }
@@ -185,7 +191,7 @@ export function BigCircle({ data, front, onMore, middle }: { data: KametiData; f
   const seats = front === OPEN_FRONT ? circleOf(detail, front, data.uid!, data.now).slice(0, -1) : circleOf(detail, front, data.uid!, data.now)
   return (
     <Circle wide={desktop} seats={seats} onPick={(person) => setParams({ person })} onMore={onMore}>
-      <p className="text-[min(2.25rem,12vw)] leading-tight font-extrabold lg:text-4xl"><Roll id={`kameti:${data.detail!.kameti.id}:big`}>{words.big}</Roll></p>
+      <p data-morph={`count:${detail.kameti.id}`} className="text-[min(2.25rem,12vw)] leading-tight font-extrabold lg:text-4xl"><Roll id={`kameti:${data.detail!.kameti.id}:big`}>{words.big}</Roll></p>
       <p className="text-[min(1rem,5.5vw)] leading-snug lg:text-base"><Roll id={`kameti:${data.detail!.kameti.id}:small`}>{words.small}</Roll></p>
     </Circle>
   )

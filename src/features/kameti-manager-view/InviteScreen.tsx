@@ -87,7 +87,7 @@ function InviteBody({ kameti }: { kameti: Kameti }) {
     )
   }
   return (
-    <div className="flex flex-col items-center gap-3 pb-2 text-center">
+    <div data-flow className="flex flex-col items-center gap-3 pb-2 text-center">
       <div className="rounded-2xl border border-border-subtle bg-card p-3">
         {qr?.link === link ? <img src={qr.image} alt={`QR code for ${link}`} className="animate-enter size-40" /> : <div className="size-40" />}
       </div>

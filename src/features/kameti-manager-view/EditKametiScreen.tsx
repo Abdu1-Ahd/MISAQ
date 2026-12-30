@@ -102,7 +102,7 @@ export default function EditKametiScreen() {
         </>
       }
     >
-      <form id="edit-form" onSubmit={save} noValidate className="flex flex-col gap-5">
+      <form data-flow id="edit-form" onSubmit={save} noValidate className="flex flex-col gap-5">
         <Input label="Name" maxLength={60} value={form.name} onChange={(event) => update({ name: event.target.value })} error={nameError} />
         <AmountPicker amount={form.amount} other={form.other} onChange={(amount, other) => update({ amount, other })} />
         <div className="flex items-center justify-between gap-2">
