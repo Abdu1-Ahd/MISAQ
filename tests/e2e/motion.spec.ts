@@ -109,6 +109,7 @@ const moving = (page: Page, selector: string) =>
 async function atRest(page: Page) {
   await expect(page.locator('[data-overlay], .roll-rolling')).toHaveCount(0)
   await expect(page.locator('[data-face][style*="hidden"], [data-open-ring][style*="hidden"]')).toHaveCount(0)
+  await expect(page.locator('[data-morph][style*="opacity"]')).toHaveCount(0)
   await expect.poll(() => moving(page, '*')).toBe(0)
 }
 

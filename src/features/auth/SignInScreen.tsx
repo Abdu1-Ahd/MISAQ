@@ -61,7 +61,7 @@ export default function SignInScreen() {
   return (
     <AuthScreen title="Welcome back" socket={<Seat state="you" size={68} />}>
       <MethodToggle value={method} onChange={(next) => { setMethod(next); setError(null); setNotice(null) }} />
-      <form onSubmit={submit} noValidate className="flex flex-col gap-2.5">
+      <form data-flow onSubmit={submit} noValidate className="flex flex-col gap-2.5">
         {method === 'email' && (
           <>
             <Input label="Email" type="email" autoComplete="email" placeholder="name@example.com" value={email} onChange={(event) => setEmail(event.target.value)} />

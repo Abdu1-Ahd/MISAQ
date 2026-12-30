@@ -168,7 +168,7 @@ export default function ProfileScreen() {
         </>
       ) : (
         <>
-          <form onSubmit={save} noValidate className="flex flex-col gap-2">
+          <form data-flow onSubmit={save} noValidate className="flex flex-col gap-2">
             <PicturePicker row value={picture} onChange={(name) => { setTapped(true); setPicture(name) }} />
             <Input label="Name" maxLength={80} autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} error={profile && name ? nameError : undefined} />
             <Input

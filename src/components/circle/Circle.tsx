@@ -41,7 +41,7 @@ export function Circle({ seats, wide, mini, front, onPick, onMore, children, cla
     <div data-orbit className={cn('absolute', mini ? 'top-8 right-6 bottom-6 w-40' : 'inset-x-11 bottom-[42px] h-[min(var(--orbit-h,270px),calc(100%-42px-1.5rem))] lg:top-[15%] lg:right-0 lg:bottom-[5%] lg:left-24 lg:h-auto', className)}>
       {!mini && <div aria-hidden className="pointer-events-none absolute -inset-x-[19%] -inset-y-[19%] rounded-[50%] border border-white/5" />}
       <div data-ring aria-hidden className="pointer-events-none absolute inset-0 rounded-[50%] border border-dashed border-mint-border/70 bg-radial from-white/12 to-transparent to-70%" />
-      <div className="absolute inset-0 flex flex-col items-center justify-center text-center">{children}</div>
+      <div data-flow className="absolute inset-0 flex flex-col items-center justify-center text-center">{children}</div>
       {slots.map((slot, index) => {
         const seat = seatAt(index)
         const body = <Seat face={seat.id} state={seat.state} size={Math.round(slot.size * scale)} picture={seat.picture} name={seat.name} className="shadow-[0_6px_8px_rgb(0_20_15/0.35)]" />

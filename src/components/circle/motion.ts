@@ -4,19 +4,19 @@
 //   data-circle  the Kameti on screen (faces never fly between two)
 //   data-face    a person · data-more the "+N" bubble · data-orbit / data-ring the circle
 //   data-arrive  a screen you take your seat on · data-tag a label under a face
-//   data-open    a Kameti's row, with data-open-ring and data-open-name: it opens out into the circle
+//   data-open    a Kameti's row, with data-open-ring: the ring opens out into the circle
+// Words and blocks two screens share are morph.ts.
 
 import { canMove, EASE, SHEET_MS } from '../../utils/motion'
-import { follow, watchPlaces } from './follow'
+import { aims, boxOf, copy, flights, fly, retarget, type Box } from './flight'
+import { follow, scopeNow, watchPlaces } from './follow'
+import { morph, noteScreen } from './morph'
+
+export { retarget }
 
 export interface Point {
   x: number
   y: number
-}
-
-interface Box extends Point {
-  w: number
-  h: number
 }
 
 interface Face {
@@ -43,20 +43,6 @@ const STEPS = 12
 let before: Snapshot | undefined
 /** How long the faces now in the air take. */
 let flying = 0
-const flights = new Set<() => void>()
-/** For the faces in the air: look again at where each is going. */
-const aims = new Set<() => void>()
-
-/** The page changed under a flight (a phone number arrived and the sheet grew): land where the face is now. */
-export function retarget() {
-  for (const aim of aims) aim()
-}
-
-/** Centre and size of an element. */
-function boxOf(element: Element): Box {
-  const { left, top, width, height } = element.getBoundingClientRect()
-  return { x: left + width / 2, y: top + height / 2, w: width, h: height }
-}
 
 const onScreen = (box: Box) => box.w > 0 && box.y > -box.h && box.y < window.innerHeight + box.h
 const apart = (a: Box, b: Box) => Math.abs(a.x - b.x) > 2 || Math.abs(a.y - b.y) > 2 || Math.abs(a.w - b.w) > 2
@@ -86,8 +72,9 @@ function read(): Snapshot | undefined {
 }
 
 /** Note where everyone is. Called on every tap, swipe, key and phone Back. */
-export function snapshot() {
+export function snapshot(event?: Event) {
   before = read()
+  noteScreen(event)
 }
 
 /** A point on the orbit's own terms: angle, and distance with 1 on the dashed line. */
@@ -119,32 +106,6 @@ export function arc(from: Point, to: Point, orbit: Box): Point[] {
 function unroll(from: Point, to: Point, orbit: Box, order: number): Point[] {
   const angle = -Math.PI / 2 - Math.PI * order
   return [...arc(from, at(angle, 1, orbit), orbit), to]
-}
-
-/** A copy that travels above everything, so it passes in front of the sheet and is never clipped. */
-function copy(node: HTMLElement, box: Box) {
-  const clone = node.cloneNode(true) as HTMLElement
-  delete clone.dataset.face
-  clone.setAttribute('data-overlay', '')
-  Object.assign(clone.style, { position: 'fixed', left: `${box.x - box.w / 2}px`, top: `${box.y - box.h / 2}px`, width: `${box.w}px`, height: `${box.h}px`, margin: '0', zIndex: '60', pointerEvents: 'none', opacity: '1', visibility: 'visible', animation: 'none' })
-  clone.setAttribute('aria-hidden', 'true')
-  document.body.append(clone)
-  return clone
-}
-
-function fly(node: HTMLElement, frames: Keyframe[], duration: number, done?: () => void) {
-  const animation = node.animate(frames, { duration, easing: EASE, fill: 'both' })
-  const land = () => {
-    if (!flights.delete(land)) return
-    animation.cancel()
-    node.remove()
-    done?.()
-  }
-  flights.add(land)
-  animation.onfinish = land
-  // A page in the background may never finish: a face must not stay hidden.
-  setTimeout(land, duration + 200)
-  return animation
 }
 
 const frame = (point: Point, size: number, box: Box, opacity = 1): Keyframe => ({ transform: `translate(${point.x - box.x}px, ${point.y - box.y}px) scale(${size / box.w})`, opacity })
@@ -229,7 +190,9 @@ export function play(): boolean {
   // Those now behind "+N" go into it.
   if (more) {
     for (const face of gone.filter((face) => onScreen(face.box))) {
-      fly(copy(face.node, face.box), [frame(face.box, face.box.w, face.box), frame(more, more.w * 0.6, face.box, 0)], duration)
+      const into = copy(face.node, face.box)
+      into.dataset.flight = face.id
+      fly(into, [frame(face.box, face.box.w, face.box), frame(more, more.w * 0.6, face.box, 0)], duration)
     }
   }
 
@@ -239,31 +202,27 @@ export function play(): boolean {
   // The dashed ring narrows and fades as the line straightens, and the reverse.
   const narrow = { transform: 'scaleX(0.3)', opacity: 0 }
   const full = { transform: 'none', opacity: 1 }
-  if (kind === 'unroll' && old.ring) fly(copy(old.ring.node, old.ring.box), [full, narrow], duration)
-  else screen.querySelector('[data-ring]')?.animate([narrow, full], { duration, easing: EASE })
+  if (kind === 'unroll' && old.ring) {
+    const ring = copy(old.ring.node, old.ring.box)
+    ring.dataset.flightRing = ''
+    fly(ring, [full, narrow], duration)
+  } else screen.querySelector('[data-ring]')?.animate([narrow, full], { duration, easing: EASE })
   return true
 }
 
 /** The row last tapped, to open the next screen out of. */
-let opened: { id: string; at: number; ring: Box; node: HTMLElement; name?: { left: number; top: number; size: number; text: string } } | undefined
+let opened: { id: string; at: number; ring: Box; node: HTMLElement } | undefined
 
 function noteRow(event: Event) {
   const row = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-open]') : null
   const ring = row?.querySelector<HTMLElement>('[data-open-ring]')
   if (!row || !ring?.getBoundingClientRect().width) return
-  const name = row.querySelector<HTMLElement>('[data-open-name]')
-  opened = {
-    id: row.dataset.open!,
-    at: Date.now(),
-    ring: boxOf(ring),
-    node: ring,
-    name: name ? { left: name.getBoundingClientRect().left, top: name.getBoundingClientRect().top, size: parseFloat(getComputedStyle(name).fontSize), text: name.textContent ?? '' } : undefined,
-  }
+  opened = { id: row.dataset.open!, at: Date.now(), ring: boxOf(ring), node: ring }
 }
 
 /** A Kameti opens out of its row: the ring grows into the circle and the faces spread from it. */
 function openOut(screen: HTMLElement, orbit: Box) {
-  const { ring, node, name } = opened!
+  const { ring, node } = opened!
   opened = undefined
   const grown = Math.max(1, orbit.h / ring.w)
   fly(copy(node, ring), [frame(ring, ring.w, ring), frame(orbit, ring.w * grown, ring, 0)], SHEET_MS)
@@ -272,15 +231,6 @@ function openOut(screen: HTMLElement, orbit: Box) {
     const box = boxOf(seat)
     seat.animate([{ transform: `translate(${orbit.x - box.x}px, ${orbit.y - box.y}px) scale(0.3)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 500, delay: 60 + index * 25, easing: EASE, fill: 'backwards' })
   })
-  const title = screen.querySelector('h1')
-  if (!title || !name || title.textContent !== name.text) return
-  // Its own small lift would start the name 8px out of place.
-  for (const lift of title.parentElement?.getAnimations?.() ?? []) lift.cancel()
-  // The line under it waits, or the name would pass over it.
-  title.nextElementSibling?.animate([{ opacity: 0 }, { opacity: 0, offset: 0.6 }, { opacity: 1 }], SHEET_MS)
-  const box = title.getBoundingClientRect()
-  const small = name.size / parseFloat(getComputedStyle(title).fontSize)
-  title.animate([{ transformOrigin: '0 0', transform: `translate(${name.left - box.left}px, ${name.top - box.top}px) scale(${small})` }, { transformOrigin: '0 0', transform: 'none' }], { duration: SHEET_MS, easing: EASE })
 }
 
 /** Back the other way: the circle closes into the row it came from. */
@@ -293,7 +243,9 @@ function closeInto(old: Snapshot, row: HTMLElement) {
   row.style.visibility = 'hidden'
   fly(copy(row, box), [frame(orbit, box.w * grown, box, 0), frame(box, box.w, box)], SHEET_MS, () => (row.style.visibility = ''))
   for (const face of old.faces.filter((face) => onScreen(face.box))) {
-    fly(copy(face.node, face.box), [frame(face.box, face.box.w, face.box), frame(box, box.w * 0.3, face.box, 0)], SHEET_MS)
+    const into = copy(face.node, face.box)
+    into.dataset.flight = face.id
+    fly(into, [frame(face.box, face.box.w, face.box), frame(box, box.w * 0.3, face.box, 0)], SHEET_MS)
   }
 }
 
@@ -330,6 +282,8 @@ export function watchMotion() {
   window.addEventListener('click', noteRow, true)
   const unwatch = watchPlaces()
   // Runs after React has changed the page and before it is painted, so nothing flashes.
+  let scope = ''
+  let path = location.pathname
   const observer = new MutationObserver((records) => {
     if (records.every(ownChange)) return
     // Stops what is gliding first, so faces are aimed at where things will rest.
@@ -339,6 +293,13 @@ export function watchMotion() {
       // Faces made the trip: the row tapped a moment ago has nothing left to open.
       if (play()) opened = undefined
       else openOrClose()
+    }
+    // Another screen (or step): the old one fades out, and what both have travels.
+    const next = scopeNow()
+    if (next !== scope && !document.querySelector('main[data-loading]')) {
+      if (scope) morph(location.pathname === path)
+      scope = next
+      path = location.pathname
     }
     retarget()
     glide(flying)

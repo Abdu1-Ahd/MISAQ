@@ -73,12 +73,17 @@ Motion shows where something went or what changed. Faces only follow a tap, a sw
 | A Kameti opens out of its row, and closes back into it | 400 ms |
 | A pop-up slides up / away | 250 / 180 ms |
 | Something new fades, something gone leaves | 200 ms |
+| The old screen fades over the new one | 200 ms |
+| What two screens share travels from one to the other | 400 ms |
 | A press dims | 120 ms |
 
 - Numbers never count up from zero. Typed fields, phone numbers and invite codes never roll. Screen titles never roll.
 - The Home sheet and pop-ups follow the finger, and spring back if let go early.
 - With "reduce motion" on, faces fade in for 150 ms and everything else changes at once.
-- Screens mark what moves (`data-face`, `data-sheet`, `data-row`, `data-thumb`, `data-morph`, `data-pop`, `data-open`). The engines are `components/circle/motion.ts`, `components/circle/follow.ts` and `components/ui/Roll.tsx`. Timings live in `utils/motion.ts`.
+- Between screens: give both elements the same `data-morph` key and they travel, with no code per screen. `kameti:`, `person:` and `count:` keys move as words (a `person:` only within one Kameti); any other key (`mark`, `action`, `nav`) cross-fades as a block.
+- Within a screen: put `data-flow` on a box and its children glide, fade in and fade out. Mark containers, not items.
+- `tests/e2e/jumps.spec.ts` fails when something moves, appears or vanishes without motion.
+- Screens mark what moves (`data-face`, `data-sheet`, `data-row`, `data-flow`, `data-thumb`, `data-swap`, `data-morph`, `data-pop`, `data-open`). The engines are `components/circle/motion.ts`, `components/circle/follow.ts`, `components/circle/morph.ts` and `components/ui/Roll.tsx`. Timings live in `utils/motion.ts`.
 
 ## 7. Checks
 

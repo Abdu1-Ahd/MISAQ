@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { ChevronDown, ChevronUp, Plus, ScanLine, UserPlus } from 'lucide-react'
+import { ChevronDown, Plus, ScanLine, UserPlus } from 'lucide-react'
 import mark from '../../assets/app-icon.webp'
 import { ButtonLink, LoadingState } from '../../components'
 import { Circle } from '../../components/circle/Circle'
@@ -66,6 +66,7 @@ function Circles({ home, featured }: { home: Home; featured: KametiDetail }) {
   return (
     <CircleScreen
       scope={kameti.id}
+      view={open ? 'list' : undefined}
       circleClassName={open ? 'h-50 flex-none' : undefined}
       footer={<Actions />}
       socket={
@@ -80,7 +81,7 @@ function Circles({ home, featured }: { home: Home; featured: KametiDetail }) {
         open ? (
           <>
             <div className="relative z-10 mt-auto mb-auto w-1/2 px-4">
-              <p className="text-[min(2.25rem,12vw)] leading-tight font-extrabold lg:text-4xl"><Roll id={`home:${kameti.id}:big`}>{words.big}</Roll></p>
+              <p data-morph={`count:${kameti.id}`} className="text-[min(2.25rem,12vw)] leading-tight font-extrabold lg:text-4xl"><Roll id={`home:${kameti.id}:big`}>{words.big}</Roll></p>
               <p className="text-[min(1rem,5.5vw)] leading-snug lg:text-base"><Roll id={`home:${kameti.id}:small`}>{words.small}</Roll></p>
               <p className="text-base text-on-primary-soft">{kameti.name}</p>
             </div>
@@ -88,7 +89,7 @@ function Circles({ home, featured }: { home: Home; featured: KametiDetail }) {
           </>
         ) : (
           <Circle wide={desktop} seats={others} onPick={look} onMore={() => navigate(`/kameti/${kameti.id}/turns`, { state: { from: '/dashboard' } })}>
-            <p className="text-[min(2.25rem,12vw)] leading-tight font-extrabold lg:text-4xl"><Roll id={`home:${kameti.id}:big`}>{words.big}</Roll></p>
+            <p data-morph={`count:${kameti.id}`} className="text-[min(2.25rem,12vw)] leading-tight font-extrabold lg:text-4xl"><Roll id={`home:${kameti.id}:big`}>{words.big}</Roll></p>
             <p className="text-[min(1rem,5.5vw)] leading-snug lg:text-base"><Roll id={`home:${kameti.id}:small`}>{words.small}</Roll></p>
           </Circle>
         )
@@ -98,7 +99,7 @@ function Circles({ home, featured }: { home: Home; featured: KametiDetail }) {
       <Handle open={open} onChange={setListOpen} />
       {!open && (
         <div className="flex flex-col items-center text-center lg:items-start lg:text-left">
-          <h2 className="line-clamp-2 text-xl font-extrabold wrap-anywhere">{kameti.name}</h2>
+          <h2 data-morph={`kameti:${kameti.id}`} className="line-clamp-2 text-xl font-extrabold wrap-anywhere">{kameti.name}</h2>
           <p className="text-base text-ink-muted"><Roll>{words.line}</Roll></p>
         </div>
       )}
@@ -159,7 +160,7 @@ function Lists({ home: { managed, contributing, finished, uid, now } }: { home: 
       {finished.length > 0 && (
         <section>
           <button type="button" aria-expanded={archive} onClick={() => setParams(archive ? {} : { archive: '1' }, { replace: true })} className="flex min-h-13 w-full items-center justify-between rounded-2xl bg-mint-subtle px-3 text-base font-bold">
-            <Roll id="home:archive">{`Archive (${finished.length})`}</Roll>{archive ? <ChevronUp className="size-5 text-primary" /> : <ChevronDown className="size-5 text-primary" />}
+            <Roll id="home:archive">{`Archive (${finished.length})`}</Roll><ChevronDown className={cn('size-5 text-primary transition-transform duration-300', archive && 'rotate-180')} />
           </button>
           {archive && (
             <ul>
@@ -192,7 +193,7 @@ function Lists({ home: { managed, contributing, finished, uid, now } }: { home: 
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section>
+    <section data-flow>
       <h2 className="text-lg font-extrabold">{title}</h2>
       <ul>{children}</ul>
     </section>
@@ -225,7 +226,7 @@ function Welcome({ home }: { home: Home }) {
         <>
           {!desktop && <div className="relative z-10 px-4 pt-10">{words}</div>}
           <Circle wide={desktop} seats={seats}>
-            <img src={mark} alt="" className="size-16 rounded-2xl border-[1.5px] border-mint-border" />
+            <img data-morph="mark" src={mark} alt="" className="size-16 rounded-2xl border-[1.5px] border-mint-border" />
           </Circle>
         </>
       }

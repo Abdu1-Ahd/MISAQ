@@ -32,7 +32,7 @@ export function PersonRow({ face, state, picture, name, line, late, onOpen, chil
     <>
       <Seat face={face} state={state} size={40} picture={picture} name={name} />
       <span className="flex min-w-0 flex-1 flex-col text-left">
-        <span className="text-base font-bold wrap-anywhere">{name}</span>
+        <span data-morph={face && `person:${face}`} className="text-base font-bold wrap-anywhere">{name}</span>
         {line && <span className={cn('tnum text-base', late ? 'text-danger-dark' : 'text-ink-muted')}>{line}</span>}
       </span>
     </>
@@ -116,11 +116,11 @@ export function PaymentRows({ detail, period, uid, now, limit, withPaid, onOpen 
             onOpen={onOpen && (() => onOpen(member))}
           >
             {paid ? (
-              <button key="paid" data-morph={`paid:${member}`} type="button" onClick={() => void mark(member)} aria-label={`${name}, paid. Tap to mark Pending`} className="touch-target flex items-center rounded-full">
+              <button key="paid" data-swap={`paid:${member}`} type="button" onClick={() => void mark(member)} aria-label={`${name}, paid. Tap to mark Pending`} className="touch-target flex items-center rounded-full">
                 <Badge tone="paid">Paid</Badge>
               </button>
             ) : (
-              <button key="due" data-morph={`paid:${member}`} type="button" onClick={() => void mark(member)} aria-label={`${name}, pending. Got it`} className="touch-target flex items-center gap-2 rounded-button border border-mint-border bg-mint-subtle px-4 text-base font-bold text-primary">
+              <button key="due" data-swap={`paid:${member}`} type="button" onClick={() => void mark(member)} aria-label={`${name}, pending. Got it`} className="touch-target flex items-center gap-2 rounded-button border border-mint-border bg-mint-subtle px-4 text-base font-bold text-primary">
                 <Check className="size-5" /> Got it
               </button>
             )}
